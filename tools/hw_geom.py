@@ -43,9 +43,12 @@ def outer_border(n, shift, side):
     sbx = 640.0 - (s['top_w'] + s['top_w'] * s['wof']) / 2
     a, b = BORDER_W[n]
     top_y, bot_y = s['playline'] - s['height'], s['playline']
+    import wor_battle as B
+    kx = B.K3 if n == 3 else 1.0                 # our 3-highway gem containers: Scale.x K3 about local x 640
     pts = []
     for f, y in ((0.0, top_y), (1.0, bot_y)):
         x = stx - (stx - sbx) * f - (a + b * f)
+        x = 640.0 + kx * (x - 640.0)
         pts.append((x if side == 'left' else 1280.0 - x, y))
     return tuple((x + shift, y) for x, y in pts)
 

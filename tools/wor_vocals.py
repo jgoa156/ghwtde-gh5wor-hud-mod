@@ -43,7 +43,14 @@ ART = {
     'WoR_HUD_v_tube': (UI, 'vocal_starpower_tube'),
     'WoR_HUD_v_cap': (UI, 'vocals_meter_cap'),
     'WoR_HUD_v_ppfill': (UI, 'vocal_starpower_fill'),
+    # 2026-11-10 (user: "the vocals highway border is different in WoR"): WoR's top / bottom_outline_middle texture (a
+    # bright line, a thin second line under it and a soft shadow; the DE's outline_middle is one soft line)
+    'WoR_HUD_v_outline': (ZIG, 'outline'),
 }
+OUTLINE_TEX = 'WoR_HUD_v_outline'
+# WoR's lines are 1280 wide (the whole 16:9 canvas, uidesc_vocals_highway); the bright row is texel row 2 (the DE's
+# outline_middle: row 6), so the sprites go 4 units down to keep the bright line where it was (mock_vocal_wor_v1 row A)
+OUTLINE_W, OUTLINE_DY = 1280.0, 4.0
 SP_FILL = 'WoR_HUD_v_spfill'                 # WoR's star power fill colours (SP_PROFILE), turned for the segments
 SP_RGB = (0, 166, 255)                       # vocals_star_power_meter vocal_starpower_fill rgba
 FRAME_BLUE = (77, 95, 153)                   # vocals_hud_rgba[band 1]: the colour stripe
@@ -51,6 +58,8 @@ FRAME_BLUE = (77, 95, 153)                   # vocals_hud_rgba[band 1]: the colo
 MULT_RGB = {1: (255, 180, 180), 2: (243, 169, 64), 3: (128, 236, 68), 4: (175, 101, 238)}
 MULT_SP_RGB = (225, 240, 150)
 MULT_TEX = {n: f'WoR_HUD_vmult_{n}' for n in (1, 2, 3, 4)}
+MULT_GLOSS = 66                               # the xN box's gloss: white alpha at its top edge (2.05: 120 x 0.55,
+#                                               user 2026-11-10 "the gloss on top should be slightly darker")
 MULT_SP_TEX = {n: f'WoR_HUD_vmult_sp{n}' for n in (2, 4, 6, 8)}
 # the "xN" image (mock docs/mocks/mock_vocals_mult_v1.jpg, user 2026-10-27: "not wide enough and the colour is wrong"):
 # WoR's x (~12 tall, bottom left) and digit (~20 tall, its text font 1.2 wide + numeral_A1_b at 0.3 on top) fill the
@@ -72,11 +81,24 @@ HEALTH = (148, 462, 234, 487)
 GREEN = (205, 463, 233, 486)                 # the green lamp; red / amber at WoR's offsets in the meter art
 LAMP_DX = {'red': -34.9185 - 24.1856, 'amber': -5.58585 - 24.1856, 'green': 0.0}   # vocals_health_meter, meter texels
 NEEDLE = (226, 474, 235, 488)                # at full health
+# 2026-11-10 (user, WoR frames: "the streak meter needle on vocals is way bigger"; mock v1 approved "you did not create
+# the bigger needle"): WoR's needle is about twice ours against the lamps: 2x about its bottom centre
+NEEDLE_K = 2.0
+NEEDLE = ((NEEDLE[0] + NEEDLE[2]) / 2 - (NEEDLE[2] - NEEDLE[0]) * NEEDLE_K / 2, NEEDLE[3] - (NEEDLE[3] - NEEDLE[1]) * NEEDLE_K,
+          (NEEDLE[0] + NEEDLE[2]) / 2 + (NEEDLE[2] - NEEDLE[0]) * NEEDLE_K / 2, NEEDLE[3])
 NEEDLE_RANGE = 28.0 - (-55.0)                # meter units for health 0..2 (HUD_attach_widget_vocal_sp_combo_meter)
 SHEEN = (148, 462, 236, 475)
 COMBO = (241, 463, 279, 487)
 MULT_BOX = (241, 465, 281, 485)              # the "xN" image (40 x 20 canvas = 128 x 64 texels)
 PHRASE = (285, 465, 378, 487)
+# 2.05 (user 2026-11-10: "the streak meter (xN) BOX (along with the streak as well) should be slightly scaled down but
+# should still be centered"; mock_minor_v1 A approved): the xN box and the phrase box 0.9x about their own centres
+# (the grade word keeps the full box, PHRASE_FULL)
+BOX_K = 0.9
+PHRASE_FULL = PHRASE
+PHRASE = ((PHRASE[0] + PHRASE[2]) / 2 - (PHRASE[2] - PHRASE[0]) * BOX_K / 2, (PHRASE[1] + PHRASE[3]) / 2 - (PHRASE[3] - PHRASE[1]) * BOX_K / 2,
+          (PHRASE[0] + PHRASE[2]) / 2 + (PHRASE[2] - PHRASE[0]) * BOX_K / 2, (PHRASE[1] + PHRASE[3]) / 2 + (PHRASE[3] - PHRASE[1]) * BOX_K / 2)
+NIXIE_DIMS = ((COMBO[2] - COMBO[0]) * BOX_K, (COMBO[3] - COMBO[1]) * BOX_K)   # the xN sprite (plugin kVNixieW / H)
 # phrase end (2026-11-03): the DE has no live phrase progress, only the phrase's quality 0..1 when it ends (its script
 # ddb4a0e3, plugin swap -> WoR_HUD_vocal_phrase_end). WoR's grade flip (vocal_highway_hud_animate_feedback_spawned):
 # the multiplier and the phrase box fold away (scale y -> 0, 0.1 s), the grade word unfolds over both, holds 0.4 s,
@@ -88,7 +110,7 @@ GRADE_MIN = (0.0, 0.2, 0.4, 0.6, 0.8)
 GRADE_TEX = [f'WoR_HUD_vgrade_{i}' for i in range(len(GRADES))]
 # WoR footage (WOR_microphone_gameplay, 11-03): the word sits on the phrase box only (canvas 285..378 x 466..486), ~20 tall,
 # tight letters, squeezed to the box's width; the multiplier box folds away beside it
-WORD_BOX = (PHRASE[0], 464.0, PHRASE[2], 488.0)
+WORD_BOX = (PHRASE_FULL[0], 464.0, PHRASE_FULL[2], 488.0)
 WORD_H = 20.0                                                            # cap height of the word, canvas units
 PP_RGB = ((200, 200, 200), (245, 255, 0), (0, 255, 0))
 PP_STEPS = (0.6, 0.8)
@@ -109,13 +131,27 @@ SP_CAP = (145, 493.0 + SP_DY, 383, 501.0 + SP_DY)  # user 2026-10-27: 1 smaller,
 # 2026-11-04 (user, WoR screenshot vs ours; mock verify/mock_vocal_fix_v1.jpg): no border at all, the fill over the
 # tube's gloss at the tube's whole inner height, WoR's shinier colours (SP_PROFILE, rows measured top to bottom on the
 # WoR frame), a white tip at the fill's end, the 50 % mark 2 px (1.33 canvas units) thinner
-SP_FILL_X, SP_FILL_Y = (147.0, 381.0), (493.6 + SP_DY, 500.4 + SP_DY)
+# 2026-11-10 (user: "the vocals star power fill is also misaligned vertically"; band run frames: fill rows 91..101 at
+# 1080p, the tube's glass 88..99): the fill 1.5 units up into its tube (the tube itself stays)
+SP_FILL_DY = -1.5
+SP_FILL_X, SP_FILL_Y = (147.0, 381.0), (493.6 + SP_DY + SP_FILL_DY, 500.4 + SP_DY + SP_FILL_DY)
 SP_MARK = (262.67, 493.0 + SP_DY, 266.33, 501.0 + SP_DY)     # the strip's 50 % mark
 SP_PROFILE = [(48, 88, 97), (105, 176, 178), (165, 255, 255), (171, 255, 255), (151, 255, 255), (111, 212, 237),
               (60, 148, 211), (17, 76, 108)]
 SP_TIP_TEX = 'WoR_HUD_v_sptip'
 SP_TIP_LEN = 6.5                             # canvas units along the strip
 SP_Z = 4.0                                   # above the vocal highway's lines (its outline sprites: z 2)
+# 2026-11-10 (user: the strip "lacks the lightning when charged ... the same as in the other star power tubes except
+# it's horizontal"; WoR keeps it through the whole drain): a crackling bolt over each segment's fill, shown while the
+# strip is charged (>= 50 %, or star power on and not empty). The plugin finds it by its z, scales it like the fill and
+# steps through SP_BOLT_FRAMES textures (UI pak; the desc starts on the blank)
+SP_BOLT_FRAMES = 8
+SP_BOLT_TEX = [f'WoR_HUD_vsp_bolt{i}' for i in range(SP_BOLT_FRAMES)]
+SP_BOLT_Z = 0.1447
+SP_BOLT_FPS = 24.0
+SP_BOLT_AMP = 1.2                            # 2.05: the bolt's sideways reach, canvas units (was 2.1)
+SP_BOLT_GLOW = (1.15, 0.65, (150, 240, 255), 0.9)   # (width, blur, rgb, gain) in canvas units (was 2.6, 1.0, cyan, 1.6)
+SP_BOLT_CORE = (0.57, 0.18, (245, 255, 255), 2.0)
 # health meter (mock v5): an inner shadow (top + left) and a white gloss over the meter, and a blurred inner shadow in
 # each lamp cell
 METER_SHADE = 'WoR_HUD_v_meter_shade'
@@ -145,7 +181,49 @@ NOW_BAR_DX = 12.0
 # short-lived, so they stay a ball at the now line
 COMET_SCALE = 0.0
 COMET_SPARK = (0.5, 0.3)                     # singing sparks' start / end scale (the DE's 1.6 / 1.5 -> 0.5)
-COMET_SPARK_RGBA = ((255, 200, 60, 255), (255, 90, 0, 0))
+# 2026-11-10 (user: "THE FIREBALL IS WAY SMALLER ON WOR"; WoR's core ~11 units, ours ~17): 0.6x
+COMET_SPARK = (COMET_SPARK[0] * 0.6, COMET_SPARK[1] * 0.6)
+SP_SPARK = COMET_SPARK                       # the star power sparks keep this size (mock_vocal_fixes_v1 D: "as now")
+# 2.04 (user 2026-11-10 on run 125649: "align the fireball with the green strikeline and make it smaller, as well as
+# adjust its color"; mock_vocal_fixes_v1 C approved): 0.75x again, WoR's yellow (the sung trail's head, 255,255,51 in
+# WOR_microphone m033) instead of the orange fade; on the line: the DE anchors pitch_indicator (the comet and its
+# particles) at pitch_area's right edge (pos_anchor x 1), 10 units right of our now line at pitch_area's centre
+COMET_SPARK = (COMET_SPARK[0] * 0.75, COMET_SPARK[1] * 0.75)
+PITCH_INDICATOR_ANCHOR_X = 0.0               # the DE's 1.0
+# D ("the star in place of the fireball should be bigger"): the star particle's start scale (the DE's 0.35) x 1.6
+STAR_SCALE = 0.35 * 1.6
+STAR_LIFE = 0.5                              # 2.05: one star at a time (a new one every STAR_LIFE s, living as long)
+# 2.09 (user 2026-11-11: the star "has really few frames when spinning and it looks kinda distorted ... maybe more blue";
+# mock_star_v1 approved): the DE gives each new star a random angle and a random spin in -500..500 deg/s, so it jumped
+# twice a second: one fixed spin from a fixed angle, STAR_LIFE x STAR_SPIN = 2 x 72 deg (the 5-point star's symmetry),
+# so each new star takes over where the last one ended; WoR's bluer colour (m073 brightest 10 % 48,214,254; the DE's
+# 64,128,128 -> STAR_RGB, solved over the 2.09 line)
+STAR_SPIN = 288.0
+STAR_RGB = (60, 202, 218)
+# 2.10 (user 2026-11-11: "the fireball star should be spinning"; run band-20261111-023428's video, tools/star_spin.py):
+# the DE's particles cannot spin: min / max_rotation give each particle ONE random angle for its life. The star is now a
+# sprite of ours in pitch_indicator (the comet's point: it follows the pitch), the plugin turning it STAR_SPIN deg/s and
+# fading it in with the star power flag; the particle star is invisible. Its size: the particle's (64 x STAR_SCALE units,
+# tips 22.4 px from the centre in the video = mock_star_v1's 22.7)
+STAR_SPR_TEX = 'WoR_HUD_vstar_spr'
+STAR_SPR_DIMS = 64 * STAR_SCALE
+# 2.11 (user 2026-11-11: "the star needs to be blurrier"; mock_star_blur_v1 D approved): WoR's star is soft and
+# bright (fit on m073 at our size: ~3.3x our light, a glow around a star that keeps its shape): a soft copy (blur
+# STAR_SOFT units, light x1.3) + a wide glow copy (STAR_GLOW units, x2.0), baked into one texture on a 2x canvas
+# (the glow reaches past the star's own 64 px frame): the sprite twice as wide, the star itself the same size
+STAR_SOFT, STAR_GLOW = (1.5, 1.3), (5.0, 2.0)                   # (blur in units on screen, light x 2.10's)
+STAR_SPR_CANVAS = 2
+STAR_SPR_DIMS = STAR_SPR_DIMS * STAR_SPR_CANVAS
+STAR_SPR_Z = 10.6                            # over fireball_bg (10.5, hidden) in pitch_indicator
+# star power (user: "WoR turns the fireball into a spinning blue star"): the DE's scrolling_sp / static_sp tables carry
+# WoR's spinning sys_Particle_Star01 (64,128,128, rot +-500 deg/s), but the DE's lil_star texture is empty and the big
+# cyan Spark01 (1.5 / 0.5) buries it. The cyan sparks get the singing sparks' treatment (COMET_SPARK, no trail) and
+# the star a material of ours on WoR's Star03 (user: "only stroke, no fill", "the last one"; basic_gems 42235207,
+# luminance = coverage), 64 px like lil_star (a particle's size follows its texture)
+STAR_MAT = 'WoR_HUD_Mat_vstar'
+STAR_TEX_PATH = 'tex\\models\\highway\\wor_hud_vstar.dds'
+STAR_SRC = os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', '42235207.png')
+COMET_SPARK_RGBA = ((255, 240, 90, 255), (255, 215, 20, 0))   # 2.04: yellow (was 255,200,60 -> 255,90,0: orange)
 COMET_SPARK_TIME = 0.2
 # the now line (mock v3, user 2026-10-26): WoR's green crackling lightning, cyan in star power; ours rides in
 # pitch_area (x centre 10) from the top line to the bottom one (now_bar y 30 + pitch_area y 18 = 48 below the root;
@@ -154,13 +232,40 @@ COMET_SPARK_TIME = 0.2
 # and halo together, mock verify/mock_vocal_fix_v1.jpg) and a new bolt every frame (plugin 1.89, 60 a second) out of 8;
 # frames 4..7 ride in the UI pak (the theme pak is near its cap; the plugin sets them by name)
 NOW_FRAMES = 8
-NOW_W_SCALE = 0.40   # user 2026-11-06 (later): 0.22 too thin, 'turn it up to 28'; 2026-11-07: "slightly thicker", then 40
+NOW_STROKE_K = 0.32  # 2.09: the strokes' on-screen scale (2.05-2.08's NOW_W_SCALE, the line's tuned thickness)
+NOW_W_SCALE = 0.50   # 2.09: the sprite only (room for the zigzag; the strokes stay NOW_STROKE_K). 2.08: 0.32 = 2.05 (user 2026-11-10: "slightly thinner"; mock_minor_v1 D): 0.40 x 0.8. user 2026-11-06 (later): 0.22 too thin, 'turn it up to 28'; 2026-11-07: "slightly thicker", then 40
 #                          # user 2026-11-06: thinner again (0.55 -> 0.35 -> 0.22; WoR's is a hairline)
 NOW_TEX = [f'WoR_HUD_vnow_g{i}' for i in range(NOW_FRAMES)]
 NOW_SP_TEX = [f'WoR_HUD_vnow_c{i}' for i in range(NOW_FRAMES)]
-UI_TEX += NOW_TEX[4:] + NOW_SP_TEX[4:]
-NOW_GLOW, NOW_CORE = (20, 200, 20), (190, 255, 150)
-NOW_SP_GLOW, NOW_SP_CORE = (0, 190, 255), (210, 255, 255)
+UI_TEX += NOW_TEX[1:] + NOW_SP_TEX                 # 2.09: 128 wide; only the desc's NOW_TEX[0] in the theme pak
+UI_TEX += SP_BOLT_TEX                                       # set by the plugin by name
+# 2.08 (user 2026-11-10: "a full color calibration on vocals ... the correct star power strike line color and opacity";
+# mock_vocal_cal_v1 B): (40,160,10) (165,225,70) / (0,200,215) (110,235,245) + an SP halo; in game still too bright.
+# 2.09 (mock_line_cal_v1 approved, user: "proceed with everything, INCLUDING the 2 suggestions"): calibrated on CLEAN
+# measures (rows with nothing crossing the line; WoR frames on a plain background, excess over it) through a render
+# model checked against the 2.07 + 2.08 runs (tools/mock_line_cal_v2.py): WoR's green line is a modest core in a ~20-unit
+# green glow (a halo sprite out of star power, NOW_G_HALO_*), its SP line a core barely over a wide cyan halo (refitted
+# to WoR m073, the one clean SP frame); the bolt zigzags as WoR's (per-row offset of the brightest pixel: green 0.56,
+# SP 0.86 units; 2.08 0.26): NOW_ZIG x 2.08's amplitude
+NOW_ZIG = {'g': 2.55, 'sp': 3.57}
+NOW_GLOW, NOW_CORE = (10, 38, 7), (40, 54, 45)
+NOW_SP_GLOW, NOW_SP_CORE = (0, 64, 45), (30, 74, 52)
+# 2.11 (mock_sp_glow_v1 approved): with WoR_sp_bg under it (2.10) the SP glow was 1.3-1.5x WoR m073's from 2 units out
+# (the model vs that run 0.9): the halo refitted to m073's residual over the bolt, the bolt's core x1.5 (G, B) and its
+# own glow x1.1 so its per-row peak stays WoR's (34,197,172 vs 34,196,174); vs m073 16.1 -> 1.6
+NOW_SP_GLOW, NOW_SP_CORE = (0, 70, 50), (30, 111, 78)
+NOW_HALO_TEX, NOW_HALO_RGB, NOW_HALO_W = 'WoR_HUD_vnow_halo', (30, 205, 205), 64.0
+NOW_HALO_PROF = ((0, 0.62), (2, 0.60), (4, 0.50), (6, 0.44), (8, 0.38), (10, 0.30), (12, 0.21), (16, 0.125), (20, 0.06),
+                 (24, 0.024), (28, 0.01), (32, 0.0))
+NOW_HALO_RGB = (29, 197, 205)                                                  # 2.11 (mock_sp_glow_v1)
+NOW_HALO_PROF = ((0, .545), (2, .45), (4, .359), (6, .316), (8, .264), (10, .207), (12, .172), (14, .141), (16, .102),
+                 (20, .054), (24, .03), (28, .012), (32, 0.0))
+NOW_G_HALO_TEX, NOW_G_HALO_RGB, NOW_G_HALO_W = 'WoR_HUD_vnow_ghalo', (30, 255, 5), 48.0
+NOW_G_HALO_PROF = ((0, 0.40), (1, 0.40), (2, 0.35), (3, 0.30), (4, 0.265), (6, 0.20), (8, 0.153), (10, 0.114), (12, 0.082),
+                   (16, 0.043), (20, 0.012), (24, 0.0))
+# the highway in star power: WoR's turns dark blue (0,0,41 on its plain frames): a blue layer over the background (bG),
+# faded in with the flag (the texture holds the colour and opacity: over black it gives SP_BG_RGB x SP_BG_A)
+SP_BG_TEX, SP_BG_RGB, SP_BG_A = 'WoR_HUD_vsp_bg', (0, 0, 63), 0.65
 NOW_BOX = (10.0, 35.0 - 48.0, 28.0, 137.0 - 35.0)   # (x centre, top, width, height) in pitch_area
 # white arrowheads on both lines at the now line (mock v4: 10 x 13, on the lines, over the lightning)
 SPIKE_TEX = {'down': 'WoR_HUD_vspike_down', 'up': 'WoR_HUD_vspike_up'}
@@ -172,18 +277,52 @@ SPIKE_W, SPIKE_H = 13.0 * (40 + 2 * SPIKE_PAD[0]) / 40, 17.0 * (52 + SPIKE_PAD[1
 SP_GLOW_TEX = 'WoR_HUD_vsp_glow'
 SP_GLOW_X = (-221.0, 880.0)
 SP_GLOW_Y = (35.0, 173.0)
-SP_GLOW_H = 26.0
+# 2026-11-10 (user, WoR frames: "the highway star power glow only occurs in a gradient like way in the middle (with both
+# ends fading)", "the gradient glow is solely on top"; mock_vocal_wor_v1 approved): WoR's Create_Vocals_Star_Power_Effect,
+# sidebar01_glow01 (basic_gems 9ecd4133, a vertical bar fading at both ends) turned 90 deg, 1152 x 64 units, centred 200
+# units right of WoR's highway centre (canvas x 753 + 200), in Default_SP_FX_Color's cyan; the top line only
+SP_GLOW_SRC = os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', '9ecd4133.png')
+# 2.04 (user 2026-11-10 on run 125649: "fix the gradient on top of vocals (it seems not aligned, so it cuts abruptly in
+# the end to the right)"; mock_vocal_fixes_v1 A approved): 2.00's glow was turned the wrong way (dim at the now line,
+# brightest at its right end, sliced there by the 16:9 clip while the lines run on to the ultrawide edge). WoR
+# (m044 / m046 / m114) is brightest right after the now line and fades to the right. Now the texture is turned the
+# other way and laid over the whole 16:9 canvas (1280 wide, like the lines: the ultrawide add-on stretches full-width
+# sprites to the screen), its bright end at SP_GLOW_U0 of the width (under the vocal panel), fading to 0 at the right
+SP_GLOW_DIMS = (1280.0, 64.0)
+SP_GLOW_CX = 640.0                           # canvas x
+SP_GLOW_U0 = 0.30
+SP_GLOW_TEX_W = 512
+SP_GLOW_LINE_Y = 34.0                        # root y of the top line's bright row
+SP_GLOW_RGB, SP_GLOW_GAIN = (0, 255, 255), 0.85
 # the highway's background (the DE: white 0.3 tinted teal by its bg_rgba prop): WoR's dim dark
-HIGHWAY_BG_RGBA, HIGHWAY_BG_ALPHA = (0, 0, 0, 255), 0.45
+# (2026-11-10, user: "double check the opacity"; WoR frames ~0.65 black; mock approved "yes 0.65")
+HIGHWAY_BG_RGBA, HIGHWAY_BG_ALPHA = (0, 0, 0, 255), 0.65
 # notes (mock v5): WoR's thin yellow outline, rectangular, with a warm blur. The DE draws a note as one sprite with
 # the theme's sung-note texture (field c5e00a8d, a 32-row profile: tube rows 7..24) stretched along it, so the end
 # edges are in the texture: one texture per length band (the plugin picks the band from the sprite's width on screen),
 # each with ends ~3 canvas units wide. The connector between notes (field f6faf84b) is blank like WoR.
-NOTE_W = 256
+NOTE_W = 1024                                               # 2.07: 4x longer (was 256: < 1 texel a unit on long notes)
 NOTE_BANDS = [12.0 * 2 ** (i / 2) for i in range(12)]      # lower edges of the length bands, canvas units
 NOTE_TEX = [f'WoR_HUD_vnote_{i}' for i in range(len(NOTE_BANDS))]
-NOTE_RGB, NOTE_CORE, NOTE_GLOW = (255, 244, 60), (255, 255, 190), (255, 215, 70)
-NOTE_EDGE = 3.0                                             # outline thickness, canvas units
+# 2.08 (mock_vocal_cal_v1 B): WoR's sung fill 255,255,54 (video median; 2.07 255,244,60), unsung outline 255,233,57.
+# 2.07: (255, 244, 60), (255, 255, 190), (255, 215, 70)
+NOTE_RGB, NOTE_CORE, NOTE_GLOW = (255, 255, 54), (255, 255, 175), (255, 212, 35)
+NOTE_EDGE = 3.0                                             # outline thickness, canvas units (until 2.04)
+# 2.05 (user 2026-11-10 on WoR crops: notes "slightly more spaced", "slightly thinner, with the left and right borders
+# being thinner than top and bottom, those borders are slightly blurrier too"; mock_minor_v1 F approved; WoR's wall
+# centres 9.6..11.4 units apart, ours 14.9): 0.8x as tall, walls 2.6 (top / bottom) and 1.8 (ends), the ends 1.5 in
+# 2.06 (user 2026-11-10 after run band-20261110-204937: "you did not fix the size of the vocal notes"; measured in units
+# vs WoR's video: walls 11.3 apart (WoR 9-10), the inside 0.37 of the wall's brightness (WoR ~0: the 2.05 glow filled
+# it), back-to-back gap 3 (WoR ~7); mock_notes_v2 approved): 0.76x, walls 2.4 / 1.5, ends 5 units in (at most 15 % of
+# the band's middle length, short notes keep a body), a small glow (NOTE_GLOW_GROW wider than the walls, NOTE_GLOW_GAIN)
+# 2.07 (user on 2.06 in game: the "LEFT AND RIGHT BORDERS ... STILL NOT THINNER" and the hit fill smaller, not asked
+# for; mock_notes_v3 approved): the end walls 0.9 units, blurred 0.45 along the note (0.3 across), the glow 0.2 units
+# past the ends (0.6 past the top / bottom), NOTE_W 1024; the hit fill's reach is 2.05's again (note_fill_span,
+# FILL_OVERLAP_Y), not the outline's inside. Measured on renders: ends 1.5-1.8 units FWHM, top / bottom 3.5.
+NOTE_H_K, NOTE_EDGE_Y, NOTE_EDGE_X, NOTE_END_INSET = 0.76, 2.4, 0.9, 5.0
+NOTE_END_INSET_MAX = 0.15                                   # of the band's middle length
+NOTE_GLOW_BLUR, NOTE_WALL_BLUR = (0.9, 1.2), (0.45, 0.3)    # canvas units (along, across the note)
+NOTE_GLOW_GROW, NOTE_GLOW_GAIN = (0.2, 0.6), 1.0            # the glow outline's extra width (x, y units), its alpha gain
 NOTE_H_CANVAS = 15.0                                        # vocal_sung_note_height
 # lyrics (mock v3): WoR's scale 0.4 (the DE: 0.55 x 0.75); sung words WoR blue, the current one WoR yellow
 LYRIC_SCALE = (0.4, 0.4)
@@ -232,8 +371,8 @@ def health_desc():
     lamps = []
     for c, a in (('red', 0.0), ('amber', 1.0), ('green', 0.0)):           # a song starts at health 1 (amber)
         cx = gx + LAMP_DX[c] * s
-        lamps.append(_fit(f'lamp_{c}', f'WoR_HUD_v_{c}', (cx - gw / 2, gy - gh / 2, cx + gw / 2, gy + gh / 2), 0.14,
-                          alpha=a, blend='Add'))
+        lamps.append(_fit(f'lamp_{c}', f'WoR_HUD_v_{c}', (cx - gw / 2, gy - gh / 2, cx + gw / 2, gy + gh / 2), 0.147,
+                          alpha=a))
     # needle: health 2 at NEEDLE, health 0 NEEDLE_RANGE meter units left; the DE moves needle_src from (0,-105) to
     # (0,-5) in an anchor turned -90 deg (child (0, y) -> screen (y, 0)) and scaled k
     k = NEEDLE_RANGE * s / 100.0
@@ -245,15 +384,18 @@ def health_desc():
     src = E('needle_src', 'ContainerElement', pos=(0.0, -5.0), dims=(4, 4), just=(0, 0), z=0.5, children=[nd])
     anchor = E('needle_anchor', 'ContainerElement', pos=(anchor_x, ny), dims=(4, 4), just=(0, 0), scale=(k, k),
                rot=-90.0, z=0.5, children=[src])
-    # inner shadows: one over the meter (top + left edge, and the gloss), one per lamp cell, both above the lamps
+    # inner shadows: one over the meter (top + left edge, and the gloss), one per lamp cell
+    # 2026-11-10 (user, mock v1: "remove the gloss solely from the current rock meter status"): the lamps draw over the
+    # meter's gloss (the sheen and meter_shade's white) with plain blending, so the lit lamp is flat and the dark ones
+    # keep the gloss; each lamp cell's inner shadow stays over its lamp
     shades = [E('meter_shade', 'SpriteElement', pos=(HEALTH[0], HEALTH[1]), dims=(HEALTH[2] - HEALTH[0], HEALTH[3] - HEALTH[1]),
                 just=(-1, -1), z=0.145, texture=METER_SHADE)]
     for c in ('red', 'amber', 'green'):
         cx = gx + LAMP_DX[c] * s
-        shades.append(E(f'lamp_shade_{c}', 'SpriteElement', pos=(cx, gy), dims=(gw, gh), just=(0, 0), z=0.146,
+        shades.append(E(f'lamp_shade_{c}', 'SpriteElement', pos=(cx, gy), dims=(gw, gh), just=(0, 0), z=0.148,
                         texture=LAMP_SHADE))
     kids = [_fit('meter', 'WoR_HUD_v_health', HEALTH, 0.13), *lamps, *shades, anchor,
-            _fit('sheen', 'WoR_HUD_v_sheen', SHEEN, 0.15, alpha=0.7),
+            _fit('sheen', 'WoR_HUD_v_sheen', SHEEN, 0.142, alpha=0.7),
             _sink('red_rgba_sink'), _sink('red_glow_sink')]
     root = E('vocal_health', 'ContainerElement', dims=(1280, 720), just=(-1, -1), children=kids)
     props = [('side_meter_needle_pos', 'needle_src', 'Pos'), ('side_meter_needle_scale', 'needle_src', 'Scale'),
@@ -273,7 +415,7 @@ def _centred(e):
 # inside the tube's glass; 2026-11-07 (user: "the fill of the precision bar needs to go right by some pixels, it's not
 # aligned with its bar"): the visible glass is canvas ~289..374 (1v frames, 5x zoom), the fill started at 286 and would
 # run past the glass's right end when full
-PP_FILL_BOX = (PHRASE[0] + 3.5, PHRASE[1] + 1.0, PHRASE[2] - 3.0, PHRASE[3] - 1.0)
+PP_FILL_BOX = (PHRASE[0] + 3.5 * BOX_K, PHRASE[1] + 1.0 * BOX_K, PHRASE[2] - 3.0 * BOX_K, PHRASE[3] - 1.0 * BOX_K)
 # 1.89 (user 2026-11-04: the box must register while singing): the plugin drives the fill every frame from the DE's
 # vocal player object (hits / ticks so far x the phrase's elapsed part), WoR's white / yellow / green (PP_RGB at
 # PP_STEPS) by its level, empty again after each grade flip as in WoR; it finds the fill by this z (unique)
@@ -294,7 +436,7 @@ def mult_desc():
             *[_fit(f'div{i}', 'WoR_HUD_v_div', (x - 2.5, 461, x + 2.5, 489), 0.11) for i, x in enumerate(DIVIDERS)],
             # the box is baked into the "xN" images (MULT_STYLE): the combo art only under them
             _fit('combo', 'WoR_HUD_v_combo', COMBO, 0.13, alpha=0.0),
-            E('nixie', 'SpriteElement', pos=(cx, cy), dims=(COMBO[2] - COMBO[0], COMBO[3] - COMBO[1]),
+            E('nixie', 'SpriteElement', pos=(cx, cy), dims=NIXIE_DIMS,
               just=(0, 0), z=0.2, texture=MULT_TEX[1]),
             _centred(_fit('phrase_tube', 'WoR_HUD_v_tube', PHRASE, 0.13)),
             fill,
@@ -335,8 +477,11 @@ def sp_desc():
         # sibling (the DE's texture writes resize it, not the strip); the plugin copies its fill (scale y / x) onto
         # glow{i} every frame, like a multiplayer tube's level source
         src = E(f'glow{i}_src', 'SpriteElement', dims=(4, 4), just=(0, -1), alpha=0.0, z=0.13, texture='WoR_HUD_blank')
+        # the charged lightning over the fill (SP_BOLT_*): laid out like the fill, scaled with it by the plugin
+        bolt = E(f'bolt{i}', 'SpriteElement', pos=(0.0, 0.0), dims=(y1 - y0, seg), just=(0, -1), scale=(1.0, 0.0),
+                 alpha=0.0, z=SP_BOLT_Z, texture='WoR_HUD_blank', blend='Add')
         kids.append(E(f'seg{i}', 'ContainerElement', pos=(x0 + i * seg, (y0 + y1) / 2), dims=(4, 4), just=(0, 0),
-                      rot=-90.0, z=0.14, children=[fill, src, tip]))
+                      rot=-90.0, z=0.14, children=[fill, src, tip, bolt]))
     root = E('vocal_sp', 'ContainerElement', dims=(1280, 720), just=(-1, -1), children=kids)
     props = []
     for i in range(SP_SEGS):
@@ -388,6 +533,17 @@ def _mult_image(n, style):
     out.alpha_composite(Image.merge('RGBA', [Image.new('L', (W, H), c) for c in glow] + [a.point(lambda v: min(255, v * 2))]))
     out.alpha_composite(dg, (dx, dy))
     out.alpha_composite(x, (2 * S, H - x.height - 3 * S))
+    # 2026-11-10 (user, mock v1: "add more gloss specifically to the xN box"): a white gloss over the box's top half,
+    # strongest at the top edge, inside the box's rounded outline
+    g = Image.new('L', (W, H), 0)
+    dr = ImageDraw.Draw(g)
+    gh = round(0.5 * H)
+    for y in range(gh):
+        dr.line((0, S + y, W, S + y), fill=int(MULT_GLOSS * (1 - y / gh) ** 1.4))
+    shape = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(shape).rounded_rectangle((S, S, W - 1 - S, H - 1 - S), 3 * S, fill=255)
+    from PIL import ImageChops
+    out.alpha_composite(Image.merge('RGBA', [Image.new('L', (W, H), 255)] * 3 + [ImageChops.multiply(g, shape)]))
     return out.resize((256, 128), Image.LANCZOS)
 
 
@@ -456,27 +612,59 @@ def pp_rgb(q):
     return PP_RGB[sum(q >= s for s in PP_STEPS)]
 
 
-def _lightning(core, halo, seed):
-    """One frame of the now line: a jagged bolt with a soft halo (64 x 256 texels over NOW_BOX's 28 x 102 units)."""
+def _lightning(core, halo, seed, zig=1.0):
+    """One frame of the now line: a jagged bolt with a soft halo, 128 x 256 texels over the sprite (NOW_BOX[2] x
+    NOW_W_SCALE wide on screen, NOW_BOX[3] tall). 2.09: drawn in on-screen units (strokes NOW_STROKE_K of their 2.08
+    texture units, as 2.05-2.08 showed them), the zigzag zig x 2.08's, at 4x then downsampled"""
     import random
     from PIL import ImageDraw, ImageFilter
-    W, H = 64, 256
-    kx = W / NOW_BOX[2]
+    S = 4
+    W, H = 128 * S, 256 * S
+    kx = W / (NOW_BOX[2] * NOW_W_SCALE)                    # texels a unit on screen
     rnd = random.Random(seed)
     pts, y = [], 0.0
     while y < H:
-        pts.append((W / 2 + rnd.uniform(-2.2, 2.2) * kx, y))
+        pts.append((W / 2 + rnd.uniform(-2.2, 2.2) * NOW_STROKE_K * zig * kx, y))
         y += rnd.uniform(3, 7) * H / NOW_BOX[3]
     pts.append((W / 2, H))
+
+    def layer(width, blur, rgb, k):
+        m = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(m).line(pts, fill=255, width=max(1, round(width * NOW_STROKE_K * kx)))
+        m = m.filter(ImageFilter.GaussianBlur(blur * NOW_STROKE_K * kx)).point(lambda v: min(255, int(v * k)))
+        return Image.merge('RGBA', [Image.new('L', (W, H), c) for c in rgb] + [m])
+    out = layer(6, 3.5, halo, 1.4)                         # the halo fades out inside the texture
+    out.alpha_composite(layer(3, 1.2, halo, 2.0))
+    out.alpha_composite(layer(1, 0.4, core, 2.5))
+    return out.resize((W // S, H // S), Image.LANCZOS)
+
+
+def _sp_bolt(seed):
+    """One frame of the star power strip's charged lightning (mock_vocal_wor_v1 row C): a jagged bolt along the strip,
+    white core in a cyan glow, 32 texels across the strip x 256 along it (a segment: ~6.8 x 78 units; the texture's
+    rows run along the strip in the turned segment).
+    2.05 (user 2026-11-10: "the fill on the bottom must not move, solely the electric lightning"; mock_minor_v1 B
+    approved): the old bolt's wide halo (2.6 units, added over the fill) made the fill itself wobble; now a thin
+    bolt (SP_BOLT_AMP) with a narrow glow, the fill under it static."""
+    import random
+    from PIL import ImageDraw, ImageFilter
+    W, H = 32, 256
+    across, along = SP_FILL_Y[1] - SP_FILL_Y[0], (SP_FILL_X[1] - SP_FILL_X[0]) / SP_SEGS
+    kx, ky = W / across, H / along
+    rnd = random.Random(seed)
+    pts, y = [], 0.0
+    while y < H:
+        pts.append((W / 2 + rnd.uniform(-SP_BOLT_AMP, SP_BOLT_AMP) * kx, y))
+        y += rnd.uniform(2.0, 4.7) * ky
+    pts.append((W / 2 + rnd.uniform(-SP_BOLT_AMP, SP_BOLT_AMP) * kx, H))
 
     def layer(width, blur, rgb, k):
         m = Image.new('L', (W, H), 0)
         ImageDraw.Draw(m).line(pts, fill=255, width=max(1, round(width * kx)))
         m = m.filter(ImageFilter.GaussianBlur(blur * kx)).point(lambda v: min(255, int(v * k)))
         return Image.merge('RGBA', [Image.new('L', (W, H), c) for c in rgb] + [m])
-    out = layer(6, 3.5, halo, 1.4)                         # the halo fades out inside the texture
-    out.alpha_composite(layer(3, 1.2, halo, 2.0))
-    out.alpha_composite(layer(1, 0.4, core, 2.5))
+    out = layer(*SP_BOLT_GLOW)
+    out.alpha_composite(layer(*SP_BOLT_CORE))
     return out
 
 
@@ -501,30 +689,101 @@ def _spike(direction):
 
 
 def _sp_glow():
-    """A soft horizontal cyan band (32 x 64): the star power glow on a line."""
-    from PIL import ImageDraw, ImageFilter
-    m = Image.new('L', (32, 64), 0)
-    ImageDraw.Draw(m).rectangle((0, 28, 31, 35), fill=255)
-    m = m.filter(ImageFilter.GaussianBlur(7)).point(lambda v: min(255, int(v * 1.8)))
-    core = Image.new('L', (32, 64), 0)
-    ImageDraw.Draw(core).rectangle((0, 30, 31, 33), fill=255)
-    core = core.filter(ImageFilter.GaussianBlur(1))
-    out = Image.merge('RGBA', [Image.new('L', (32, 64), c) for c in NOW_SP_GLOW] + [m])
-    out.alpha_composite(Image.merge('RGBA', [Image.new('L', (32, 64), c) for c in (150, 250, 255)] + [core]))
-    return out
+    """WoR's star power glow on the top line: sidebar01_glow01 (white, its shape in alpha) turned -90 deg (bright end
+    left), from SP_GLOW_U0 to the right end of a SP_GLOW_TEX_W x 64 texture (the whole canvas width), in SP_GLOW_RGB."""
+    a = Image.open(SP_GLOW_SRC).convert('RGBA').rotate(-90, expand=True).getchannel('A')   # bright end left
+    a = a.point(lambda v: min(255, int(v * SP_GLOW_GAIN)))
+    x0 = int(round(SP_GLOW_TEX_W * SP_GLOW_U0))
+    full = Image.new('L', (SP_GLOW_TEX_W, a.height), 0)
+    full.paste(a.resize((SP_GLOW_TEX_W - x0, a.height), Image.LANCZOS), (x0, 0))
+    a = full
+    return Image.merge('RGBA', [Image.new('L', a.size, c) for c in SP_GLOW_RGB] + [a])
+
+
+def _star():
+    """WoR's Star03 for the star power comet's spinning star: its luminance as alpha on white, 64 x 64. Its inside is a
+    flat 63 (a faint fill), taken out (user: "only stroke, no fill"). 2.09 (mock_star_v1): only the inside (flood-filled
+    from the centre) is taken out; 2.04-2.08 subtracted 63 everywhere, which also cut the stroke's soft outer glow off
+    (a thin, aliased, uneven stroke)."""
+    import numpy as np
+    a = np.asarray(Image.open(STAR_SRC).convert('L')).astype(float)
+    h, w = a.shape
+    inside = np.zeros_like(a, bool)
+    stack = [(h // 2, w // 2)]
+    while stack:
+        y, x = stack.pop()
+        if 0 <= y < h and 0 <= x < w and not inside[y, x] and a[y, x] <= 72:
+            inside[y, x] = True
+            stack += [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]
+    out = a.copy()
+    out[inside] = 0.0
+    edge = np.zeros_like(inside)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            edge |= np.roll(np.roll(inside, dy, 0), dx, 1)
+    ring = edge & ~inside                                    # the stroke's inner edge: the fill level off (no step)
+    out[ring] = np.clip(a[ring] - 63, 0, 255) * 255 / 192
+    lum = Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((64, 64), Image.LANCZOS)
+    return Image.merge('RGBA', [Image.new('L', lum.size, 255)] * 3 + [lum])
+
+
+def _star_spr():
+    """the star power star sprite (2.11, mock_star_blur_v1 D): _star's alpha centred on a STAR_SPR_CANVAS x canvas
+    (128 px), the soft and glow copies (gaussian, in units on screen: the canvas is STAR_SPR_DIMS units wide) summed with
+    their lights; -> (RGBA white + alpha, peak). The sum peaks at 1.0 (an alpha can carry it whole: no scaling)"""
+    import numpy as np
+    from scipy import ndimage
+    a = np.asarray(_star().getchannel('A')).astype(float) / 255
+    n = a.shape[0] * STAR_SPR_CANVAS
+    c = np.zeros((n, n))
+    o = (n - a.shape[0]) // 2
+    c[o:o + a.shape[0], o:o + a.shape[1]] = a
+    px_u = n / STAR_SPR_DIMS                                  # texture px a unit
+    out = sum(g * ndimage.gaussian_filter(c, sg * px_u) for sg, g in (STAR_SOFT, STAR_GLOW))
+    k = float(out.max())
+    assert k <= 1.0 + 1e-6, k                                 # over 1 the alpha would clip the star's light
+    alpha = Image.fromarray((out * 255).round().clip(0, 255).astype(np.uint8))
+    return Image.merge('RGBA', [Image.new('L', alpha.size, 255)] * 3 + [alpha]), k
+
+
+def star_texture_pngs(out_dir):
+    """[(texture key, png)] for the gem paks: the star power comet's star (STAR_TEX_PATH)."""
+    import zlib
+    os.makedirs(out_dir, exist_ok=True)
+    p = os.path.join(out_dir, 'wor_hud_vstar.png')
+    _star().save(p)
+    return [(~zlib.crc32(STAR_TEX_PATH.lower().encode()) & 0xffffffff, p)]
+
+
+def star_material_group(spark_group):
+    """The star's material: WoR's spark material group (ImmediateMode_UI, UI_Col_Tex_2D, Add) renamed, on STAR_TEX_PATH."""
+    import re
+    g = spark_group.replace('StructQBKey name = sys_Particle_Spark01_sys_Particle_Spark01', f'StructQBKey name = {STAR_MAT}')
+    g = re.sub(r'textureproperty = \S+', lambda m: 'textureproperty = ' + STAR_TEX_PATH, g)
+    assert STAR_MAT in g and 'wor_hud_vstar.dds' in g
+    return g
 
 
 NOTE_S = 4                                                   # note textures are drawn at 4x, then downsampled
 
 
-def _note_outline(i):
-    """Band i's outline in the 4x drawing: (edge_x, edge_y, box), box = the outer rectangle's inclusive pixels."""
-    W, H, S = NOTE_W, 32, NOTE_S
+def _note_k(i):
+    """band i's texels per canvas unit in the 4x drawing: (along the note at the band's middle length, across it)"""
     mid = NOTE_BANDS[i] * 2 ** 0.25                          # geometric middle of the band
-    k = H / (NOTE_H_CANVAS * 32 / 17)                        # texels per canvas unit, vertically
-    edge_y = max(1, round(NOTE_EDGE * k * S))
-    edge_x = max(1, round(NOTE_EDGE * W / mid * S))
-    return edge_x, edge_y, (edge_x // 2, 7 * S, W * S - 1 - edge_x // 2, 24 * S)
+    return NOTE_W / mid * NOTE_S, 32 / (NOTE_H_CANVAS * 32 / 17) * NOTE_S
+
+
+def _note_outline(i):
+    """Band i's outline in the 4x drawing: (edge_x, edge_y, box), box = the outer rectangle's inclusive pixels.
+    2.05: NOTE_H_K of the DE's tube rows 7..24 about their middle, the end walls NOTE_EDGE_X wide, the top and bottom
+    NOTE_EDGE_Y, the ends NOTE_END_INSET units in from the sprite's ends."""
+    W, S = NOTE_W, NOTE_S
+    kx, ky = _note_k(i)
+    edge_y = max(1, round(NOTE_EDGE_Y * ky))
+    edge_x = max(1, round(NOTE_EDGE_X * kx))
+    inset = round(min(NOTE_END_INSET, NOTE_END_INSET_MAX * NOTE_BANDS[i] * 2 ** 0.25) * kx)
+    cy, half = (7 + 24) * S / 2, (24 - 7) * S / 2 * NOTE_H_K
+    return edge_x, edge_y, (edge_x // 2 + inset, round(cy - half), W * S - 1 - edge_x // 2 - inset, round(cy + half))
 
 
 def note_interior(i):
@@ -536,30 +795,50 @@ def note_interior(i):
     return (x0 + ex + 1) / w, (x1 - ex) / w, (y0 + ey + 1) / h, (y1 - ey) / h
 
 
+def note_fill_span(i):
+    """2.07: the hit fill's reach along band i's sprite (left, right fractions): 2.05's rectangle inside (256 texels,
+    the ends 1.5 units in, end walls 1.8), so the 2.06 / 2.07 outline (ends 5 units in) doesn't shorten the fill."""
+    W, S = 256, NOTE_S
+    kx = W / (NOTE_BANDS[i] * 2 ** 0.25) * S
+    ex, inset = max(1, round(1.8 * kx)), round(1.5 * kx)
+    x0, x1 = ex // 2 + inset, W * S - 1 - ex // 2 - inset
+    return (x0 + ex + 1) / (W * S), (x1 - ex) / (W * S)
+
+
 def _note(i):
     """Note texture for length band i: the DE's 32-row profile (tube rows 7..24) as WoR's yellow outline with a warm
-    blur, end edges NOTE_EDGE units wide for a note of the band's middle length."""
+    blur, sized for a note of the band's middle length.
+    2.05 (user 2026-11-10: "slightly thinner, with the left and right borders being thinner than top and bottom, those
+    borders are slightly blurrier too"; mock_minor_v1 F approved): the blurs in canvas units on both axes (the sprite is
+    stretched along the note, so texels differ per axis): NOTE_GLOW_BLUR glow, NOTE_WALL_BLUR on the walls."""
     from PIL import ImageDraw, ImageFilter
     W, H = NOTE_W, 32
     S = NOTE_S
-    k = H / (NOTE_H_CANVAS * 32 / 17)                        # texels per canvas unit, vertically
+    kx, ky = _note_k(i)
     edge_x, edge_y, box = _note_outline(i)
     big = (W * S, H * S)
 
-    def outline(fill, ex, ey, inset=0):
+    def outline(ex, ey):
         m = Image.new('L', big, 0)
         dr = ImageDraw.Draw(m)
-        x0, y0, x1, y1 = box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset
-        dr.rectangle((x0, y0, x1, y0 + ey), fill=fill)
-        dr.rectangle((x0, y1 - ey, x1, y1), fill=fill)
-        dr.rectangle((x0, y0, x0 + ex, y1), fill=fill)
-        dr.rectangle((x1 - ex, y0, x1, y1), fill=fill)
+        x0, y0, x1, y1 = box
+        dr.rectangle((x0, y0, x1, y0 + ey), fill=255)
+        dr.rectangle((x0, y1 - ey, x1, y1), fill=255)
+        dr.rectangle((x0, y0, x0 + ex, y1), fill=255)
+        dr.rectangle((x1 - ex, y0, x1, y1), fill=255)
         return m
-    glow = outline(255, edge_x + 2 * S, edge_y + S).filter(ImageFilter.GaussianBlur(2.8 * k * S))
-    out = Image.merge('RGBA', [Image.new('L', big, c) for c in NOTE_GLOW] + [glow.point(lambda v: min(255, int(v * 1.35)))])
-    out.alpha_composite(Image.merge('RGBA', [Image.new('L', big, c) for c in NOTE_RGB] + [outline(255, edge_x, edge_y)]))
-    out.alpha_composite(Image.merge('RGBA', [Image.new('L', big, c) for c in NOTE_CORE] +
-                                    [outline(255, max(1, edge_x // 3), max(1, edge_y // 3), inset=edge_y // 3)]))
+
+    def blur(m, sigma):
+        sx, sy = sigma if isinstance(sigma, tuple) else (sigma, sigma)
+        return m.filter(ImageFilter.GaussianBlur((sx * kx, sy * ky)))
+
+    def layer(rgb, m):
+        return Image.merge('RGBA', [Image.new('L', big, c) for c in rgb] + [m])
+    glow = blur(outline(round(edge_x + NOTE_GLOW_GROW[0] * kx), round(edge_y + NOTE_GLOW_GROW[1] * ky)), NOTE_GLOW_BLUR)
+    out = layer(NOTE_GLOW, glow.point(lambda v: min(255, int(v * NOTE_GLOW_GAIN))))
+    out.alpha_composite(layer(NOTE_RGB, blur(outline(edge_x, edge_y), NOTE_WALL_BLUR)))
+    core = blur(outline(max(1, round(max(0.3, NOTE_EDGE_X / 3) * kx)), max(1, round(max(0.3, NOTE_EDGE_Y / 3) * ky))), 0.15)
+    out.alpha_composite(layer(NOTE_CORE, core.point(lambda v: v // 2)))
     return out.resize((W, H), Image.LANCZOS)
 
 
@@ -611,12 +890,22 @@ def textures():
     out[SP_FILL] = _sp_fill()
     out[SP_TIP_TEX] = _sp_tip()
     out[PAINT_TEX] = _paint_tex()
-    out[FILL_TEX] = _fill_tex()
+    out.update({FILL_TEXS[i]: _fill_tex(i) for i in range(len(FILL_TEXS))})
+    out.update({TRAIL_TEX[i]: _trail_tex(i) for i in range(len(TRAIL_TEX))})
+    out[NOW_HALO_TEX] = _now_halo(NOW_HALO_RGB, NOW_HALO_W, NOW_HALO_PROF)
+    out[NOW_G_HALO_TEX] = _now_halo(NOW_G_HALO_RGB, NOW_G_HALO_W, NOW_G_HALO_PROF)
+    out[SP_BG_TEX] = Image.new('RGBA', (8, 8), SP_BG_RGB + (round(255 * SP_BG_A),))
+    out[STAR_SPR_TEX] = _star_spr()[0]
+    out[SPK_SRC_TEX] = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
+    for k, name in zip('lmr', SPK_TEX):
+        out[name] = _spk_piece(k)
+    out[SPK_TEX[3]] = _spk_fill()
     for i in range(NOW_FRAMES):
-        out[NOW_TEX[i]] = _lightning(NOW_CORE, NOW_GLOW, 11 + i)
-        out[NOW_SP_TEX[i]] = _lightning(NOW_SP_CORE, NOW_SP_GLOW, 11 + i)
+        out[NOW_TEX[i]] = _lightning(NOW_CORE, NOW_GLOW, 11 + i, NOW_ZIG['g'])
+        out[NOW_SP_TEX[i]] = _lightning(NOW_SP_CORE, NOW_SP_GLOW, 11 + i, NOW_ZIG['sp'])
     out.update({SPIKE_TEX[k]: _spike(k).resize((32, 64), Image.LANCZOS) for k in SPIKE_TEX})   # power-of-two sizes
     out[SP_GLOW_TEX] = _sp_glow()
+    out.update({SP_BOLT_TEX[i]: _sp_bolt(31 + i) for i in range(SP_BOLT_FRAMES)})
     out.update({NOTE_TEX[i]: _note(i) for i in range(len(NOTE_TEX))})
     out[METER_SHADE] = _shade(HEALTH[2] - HEALTH[0], HEALTH[3] - HEALTH[1], 1.0, 1.0, True, 1.2).resize((512, 128), Image.LANCZOS)
     out[LAMP_SHADE] = _shade(GREEN[2] - GREEN[0], GREEN[3] - GREEN[1], 2.5, 1.0, False, 2.6).resize((128, 128), Image.LANCZOS)
@@ -629,8 +918,9 @@ def textures():
 
 def sources():
     s = {name: {'src': os.path.join(d, n + '.png'), 'box': None, 'flip': False} for name, (d, n) in ART.items()}
-    for name in NOW_TEX + NOW_SP_TEX + list(SPIKE_TEX.values()) + NOTE_TEX + [SP_GLOW_TEX, METER_SHADE, LAMP_SHADE,
-                                                                              SP_FILL, SP_TIP_TEX, PAINT_TEX, FILL_TEX]:
+    for name in NOW_TEX + NOW_SP_TEX + list(SPIKE_TEX.values()) + NOTE_TEX + SP_BOLT_TEX + [
+            SP_GLOW_TEX, METER_SHADE, LAMP_SHADE, SP_FILL, SP_TIP_TEX, PAINT_TEX, SPK_SRC_TEX, NOW_HALO_TEX, NOW_G_HALO_TEX, SP_BG_TEX, STAR_SPR_TEX] + SPK_TEX + \
+            FILL_TEXS + TRAIL_TEX:
         s[name] = {'src': 'generated (tools/wor_vocals.py)', 'box': None, 'flip': False}
     for n in MULT_TEX:
         s[MULT_TEX[n]] = {'src': 'fontgrid_text_a1 + fontgrid_numeral_A1_b', 'text': f'x{n}', 'style': str(n), 'box': None, 'flip': False}
@@ -653,11 +943,37 @@ def theme_extra():
                 + ''.join(f'\t\t\t\t\t\t{t}\n' for t in names) + '\t\t\t\t\t]\n\t\t\t\t}\n')
     out += f'\t\t\t\tStructQBKey c5e00a8d = {NOTE_TEX[len(NOTE_TEX) // 2]}\n'
     out += '\t\t\t\tStructQBKey f6faf84b = WoR_HUD_blank\n'
+    out += f'\t\t\t\tStructQBKey a53e0834 = {SPK_SRC_TEX}\n'   # 2.01: spoken notes (the plugin draws WoR bumps)
     return out
 
 
 def _qb_rgba(c):
     return ':a{' + ''.join(f'%i({v})' for v in c) + ':a}'
+
+
+PHRASE_LIST = 'WoR_HUD_phrase_qualities'
+PHRASE_FX = 'vocals_end_phrase_NO_fx'
+
+
+def phrase_qualities(vocals_text):
+    """2.04 (user 2026-11-10 on run 135230 t144, mock_phrase_end_v1 approved): no phrase-end burst. The DE's grade list
+    for HUD themes (ad5f7542, scripts/guitar/vocals.qb; every theme row names it in field 0x2b2e42e6) gives AVERAGE /
+    SOLID / EXCELLENT vocals_end_phrase_GOOD_comet_fx (streaks + a spark burst in the grade's colour: EXCELLENT a green
+    blob on the now line) and SLOPPY / ROUGH the BAD one (red sparks). WoR's own list has vocals_end_phrase_NO_fx on
+    every grade. Ours: the DE list under our name with NO_fx on every row; texts, colours, health and scoring as the DE.
+    vocals_score_percent_to_text reads the theme row's list (build.py points our row at this one)."""
+    import re
+    i = vocals_text.index('SectionArray ad5f7542')
+    j = vocals_text.index('{', i)
+    depth = 0
+    for k in range(j, len(vocals_text)):
+        depth += {'{': 1, '}': -1}.get(vocals_text[k], 0)
+        if depth == 0:
+            break
+    de = vocals_text[i:k + 1]
+    out, n = re.subn(r'StructQBKey fx_script = \S+', f'StructQBKey fx_script = {PHRASE_FX}', de)
+    assert n == de.count('StructHeader') == 6, n
+    return out.replace('SectionArray ad5f7542', f'SectionArray {PHRASE_LIST}', 1)
 
 
 def global_sections(fx_text):
@@ -700,6 +1016,72 @@ def global_sections(fx_text):
     wor = re.sub(r'StructQBKey material = sys_Particle_Spark01_sys_Particle_Spark01\s*StructArray start_color\s*\{\s*ArrayInteger\s*\[\s*255\s+128\s+0\s+255\s*\]\s*\}'
                  r'(?:(?!StructQBKey material).)*?StructFloat time = [-\d.]+', base, wor, flags=re.S)
     assert n_base == 2, n_base
+    # star power (scrolling_sp / static_sp): the cyan sparks (128,255,255 at 1.5 / 0.5, a trail) as small as the
+    # singing ones and without the trail, in their own colours; the star on our Star03 material
+    n_sp = 0
+
+    def sp_spark(m):
+        nonlocal n_sp
+        n_sp += 1
+        blk = re.sub(r'(StructFloatX2 start_scale\s*\{\s*Floats \[)[^\]]*(\])', rf'\g<1>{SP_SPARK[0]:.5f}, {SP_SPARK[0]:.5f}\g<2>', m.group(0), count=1)
+        blk = re.sub(r'(StructFloatX2 end_scale\s*\{\s*Floats \[)[^\]]*(\])', rf'\g<1>{SP_SPARK[1]:.5f}, {SP_SPARK[1]:.5f}\g<2>', blk, count=1)
+        blk, nv = re.subn(r'StructFloat velocity = [-\d.]+', 'StructFloat velocity = 0.00', blk, count=1)
+        blk, nt = re.subn(r'StructFloat time = [-\d.]+', f'StructFloat time = {COMET_SPARK_TIME:.2f}', blk, count=1)
+        assert nv == nt == 1, (nv, nt)
+        # 2.10 (user 2026-11-11: "the fireball should be hidden when the star is there"): in star power the star alone,
+        # these sparks (the white-hot ball in its middle) invisible: start and end colour alpha 0
+        blk, na = re.subn(r'(StructArray (?:start|end)_color\s*\{\s*ArrayInteger\s*\[\s*\d+\s+\d+\s+\d+\s+)\d+', r'\g<1>0', blk)
+        assert na == 2, na
+        return blk
+    wor = re.sub(r'StructQBKey material = sys_Particle_Spark01_sys_Particle_Spark01\s*StructArray start_color\s*\{\s*ArrayInteger\s*\[\s*128\s+255\s+255\s+255\s*\]\s*\}'
+                 r'(?:(?!StructQBKey material).)*?StructFloat time = [-\d.]+', sp_spark, wor, flags=re.S)
+    assert n_sp == 2, n_sp
+    wor, n_star = re.subn(r'StructQBKey material = sys_Particle_Star01_sys_Particle_Star01\b', f'StructQBKey material = {STAR_MAT}', wor)
+    assert n_star == 2, n_star
+    # 2.04: the star bigger (STAR_SCALE: its start scale; it shrinks to 0)
+    wor, n_ss = re.subn(r'(StructQBKey material = ' + STAR_MAT + r'(?:(?!StructQBKey material).)*?StructFloatX2 start_scale\s*\{\s*Floats \[)[^\]]*(\])',
+                        lambda m: f'{m.group(1)}{STAR_SCALE:.5f}, {STAR_SCALE:.5f}{m.group(2)}', wor, flags=re.S)
+    assert n_ss == 2, n_ss
+    # 2.05 (user 2026-11-10: "THE SINGLE STAR (we currently have 3)"; mock_minor_v1 E approved): the DE's emitter makes a
+    # star every 0.05 s living 1 s, shrinking and fading, so several copies overlap. One at a time: a new star every
+    # STAR_LIFE s living as long, at its full size and colour all its life, not drifting
+    n_one = 0
+
+    def one_star(m):
+        nonlocal n_one
+        n_one += 1
+        blk = m.group(0)
+        # 2.09: WoR's bluer colour, one fixed spin from a fixed angle (mock_star_v1)
+        col = re.search(r'StructArray start_color\s*\{\s*ArrayInteger\s*\[([^\]]*)\]', blk).group(1)
+        nums = iter(STAR_RGB + (0,))                 # 2.10: invisible (the sprite WoR_sp_star draws the star)
+        col = re.sub(r'\d+', lambda _: str(next(nums)), col)
+        blk, f = re.subn(r'(StructArray start_color\s*\{\s*ArrayInteger\s*\[)[^\]]*(\])', lambda mm: mm.group(1) + col + mm.group(2), blk, count=1)
+        blk, g = re.subn(r'StructFloat start_angle_spread = [-\d.]+', 'StructFloat start_angle_spread = 0.00', blk, count=1)
+        # min / max_rotation: one random angle per particle (no spin: run band-20261111-023428's video): 0
+        blk, h = re.subn(r'StructFloat min_rotation = [-\d.]+', 'StructFloat min_rotation = 0.00', blk, count=1)
+        blk, i = re.subn(r'StructFloat max_rotation = [-\d.]+', 'StructFloat max_rotation = 0.00', blk, count=1)
+        assert f == g == h == i == 1, (f, g, h, i)
+        blk, a = re.subn(r'(StructArray end_color\s*\{\s*ArrayInteger\s*\[)[^\]]*(\])', lambda mm: mm.group(1) + col + mm.group(2), blk, count=1)
+        blk, b = re.subn(r'(StructFloatX2 end_scale\s*\{\s*Floats \[)[^\]]*(\])', lambda mm: f'{mm.group(1)}{STAR_SCALE:.5f}, {STAR_SCALE:.5f}{mm.group(2)}', blk, count=1)
+        blk, c = re.subn(r'StructFloat emit_rate = [-\d.]+', f'StructFloat emit_rate = {STAR_LIFE:.2f}', blk, count=1)
+        blk, d = re.subn(r'StructFloat velocity = [-\d.]+', 'StructFloat velocity = 0.00', blk, count=1)
+        blk, e = re.subn(r'StructFloat time = [-\d.]+', f'StructFloat time = {STAR_LIFE:.2f}', blk, count=1)
+        assert a == b == c == d == e == 1, (a, b, c, d, e)
+        return blk
+    wor = re.sub(r'StructQBKey material = ' + STAR_MAT + r'(?:(?!StructQBKey material).)*?StructFloat time = [-\d.]+', one_star, wor, flags=re.S)
+    assert n_one == 2, n_one
+    # the flying streaks around it (the DE's VH_SP_FX01 emitters, 2 per star power table): invisible (none in WoR)
+    n_fx = 0
+
+    def no_streak(m):
+        nonlocal n_fx
+        n_fx += 1
+        blk, k = re.subn(r'(StructArray (?:start|end)_color\s*\{\s*ArrayInteger\s*\[\s*\d+\s+\d+\s+\d+\s+)\d+', r'\g<1>0', m.group(0))
+        assert k == 2, k
+        return blk
+    wor = re.sub(r'StructQBKey material = VH_SP_FX01\s*StructArray start_color(?:(?!StructQBKey material).)*?StructArray end_color\s*\{[^}]*\}',
+                 no_streak, wor, flags=re.S)
+    assert n_fx == 4, n_fx
     return '\n'.join([wor, 'SectionInteger WoR_HUD_vocal_sp 0\n', 'SectionInteger WoR_HUD_get_ready 0\n',
                       'SectionInteger WoR_HUD_phrase_start 0\n', 'SectionInteger WoR_HUD_phrase_end 0\n',
                       'SectionInteger WoR_HUD_phrase_ms 0\n'])
@@ -988,14 +1370,60 @@ PAINT_WOR = {
 # sung-note fill (sprite paint, WoR_HUD_vocal_create_paint): texture, height in the note container (notes 15 tall with
 # 3-unit outlines), WoR's yellow / star power cyan
 PAINT_TEX = 'WoR_HUD_vpaint'
-FILL_TEX, FILL_POOL = 'WoR_HUD_vfill', 24          # 1.92: the plugin's own sung-note fill (sprites in note_scale)
+# 2.08 (user 2026-11-10: "you still didn't add the blur to the trailing already past portions of notes (including past
+# notes as well)"; mock_vocal_cal_v1 C approved): the fill is soft on all four edges, a box of the stretch blurred
+# FILL_BLUR units (sigma; WoR's past fills rise 10-90 % over ~4 units), so its texture holds the ends: one per length
+# band (FILL_BANDS lower edges; the plugin picks by the stretch's length and lays the sprite FILL_PAD wider each side)
+FILL_BLUR = 1.5
+FILL_PAD = 3.0 * FILL_BLUR
+FILL_BANDS = [2 ** (i / 2) for i in range(19)]      # 1 .. 512 units
+FILL_TEXS = [f'WoR_HUD_vfill_{i}' for i in range(len(FILL_BANDS))]
+# the trail (WoR: the stretch just sung swells behind the now line, 23-28 units tall 8 units back, 22-24 at 30, 16-19
+# at 60, the note's ~15 at 100, blurred): a sprite on each fill's right end, min(TRAIL_D, stretch) long, (1 + TRAIL_K
+# (1 - d / TRAIL_D)) the fill's height d units back, blurred TRAIL_BLUR; fading out over TRAIL_FADE s once the stretch
+# stops growing. One texture per length (TRAIL_LENS; the shape is cut at the stretch's start, not squeezed)
+TRAIL_D, TRAIL_K, TRAIL_BLUR, TRAIL_FADE = 85.0, 0.75, 2.0, 0.25
+TRAIL_PAD = 3.0 * TRAIL_BLUR
+TRAIL_LENS = sorted({round(min(TRAIL_D, 2.0 * 2 ** (i / 4)), 3) for i in range(23)})
+TRAIL_TEX = [f'WoR_HUD_vtrail_{i}' for i in range(len(TRAIL_LENS))]
+UI_TEX += FILL_TEXS[1:] + TRAIL_TEX[1:]              # set by the plugin by name (the theme pak is near its cap;
+                                                     # the desc's own textures, [0] and the halo, stay in the theme pak)
+FILL_TEX, FILL_POOL = FILL_TEXS[0], 24          # 1.92: the plugin's own sung-note fill (sprites in note_scale)
 PAINT_H = 11.0
 # 1.94 (user 2026-11-07: "the filled boxes never can be outside the box, need to be the exact same color as the border
 # and needs to be as tall as the rectangle itself so it touches the walls"): the fill is the outline's own colour (in
 # star power too: the outlines stay yellow), solid, laid over the rectangle's inside (note_interior) and FILL_OVERLAP
 # canvas units into each wall so no dark seam shows between the fill and the walls
-PAINT_RGB, PAINT_SP_RGB = NOTE_RGB, (120, 255, 255)
+PAINT_RGB, PAINT_SP_RGB = NOTE_RGB, (56, 255, 255)   # 2.08: WoR's SP sung fill 56,255,255 (2.07 (120, 255, 255))
 FILL_OVERLAP = 0.75
+# 2.05 (user 2026-11-10: "the notes are kind of blurred when they're played in WOR original"; mock_minor_v1 F): the
+# fill covers the top and bottom walls and FILL_SPILL beyond them, its top and bottom edges soft (FILL_TEX fades over
+# its outer FILL_SOFT units); the ends stay as before (FILL_OVERLAP into the end walls, hard)
+FILL_SPILL, FILL_SOFT = 1.0, 1.4
+FILL_OVERLAP_Y = 2.6 + FILL_SPILL                      # 2.07: 2.05's (its NOTE_EDGE_Y 2.6), the hit fill's height as 2.05
+# 2.01 spoken notes (user 2026-11-10: "Mock spoken notes" -> docs/mocks/mock_spoken_wor_v1.png, approved: "spaced
+# trapezoids for each word just like WOR"). WoR (WOR_microphone_gameplay.mp4, 720p = 1 px a unit; vocals_highway scripts)
+# draws no bar in the highway: the bottom outline itself rises into a flat-topped bump per spoken word, the line under
+# it cut (vocals_spoken_word_mask_bar: outline_mask, multiply = black at the line's own coverage), the sung part a
+# yellow bar at the base inside the bump (cyan in star power), a missed word an empty bump. The DE's spoken sprites
+# (theme field a53e0834) get a blank texture of our own, so the plugin finds them and lays a pool of 4-piece bumps
+# (left cap, stretched middle, right cap, fill: root children) over them, every word its own full-size bump: flat top
+# SPK_TOP_MIN wide (the word's length when longer) from the word's start, caps outside, at least SPK_GAP of line
+# between bumps (an overlapping one is pushed right; the push is kept per word, so a bump never jumps back).
+SPK_SRC_TEX = 'WoR_HUD_vspk_src'
+SPK_TEX = ['WoR_HUD_vspk_l', 'WoR_HUD_vspk_m', 'WoR_HUD_vspk_r', 'WoR_HUD_vspk_f']
+SPK_POOL = 12
+SPK_H, SPK_CAP, SPK_TOP_MIN, SPK_GAP = 11.0, 4.5, 32.0, 8.0     # canvas units (WoR f0240: base 41, top 32, 11 high)
+SPK_LINE_TOP = 133.0                         # root y of bottom_outline_middle (OUTLINE_TEX: bright row 2.5 units down)
+SPK_PIECE_Y, SPK_PIECE_H = SPK_LINE_TOP - 15.0, 32.0             # the pieces' top (root y) and height
+SPK_MARGIN = 2.0                             # flat base line left of a left cap (right of a right cap) in its piece
+SPK_CAP_W = 8.0                              # cap piece width: margin + cap + 1.5 of flat top
+SPK_PX = 4                                   # texels per canvas unit
+SPK_FILL_H = 16.0                            # fill sprite height (bar 5.5 units + its glow), centred SPK_FILL_DY below the bright row
+SPK_FILL_DY = 0.25
+SPK_FILL_RGB, SPK_FILL_SP_RGB = NOTE_RGB, (40, 220, 255)
+
+
 PAINT_SWAPS = [('vocals_setup_paint_material', 'WoR_HUD_vocal_paint_setup', 'off'),
                ('vocals_paint_star_power_on', 'WoR_HUD_vocal_paint_sp_on', 'on'),
                ('vocals_paint_star_power_off', 'WoR_HUD_vocal_paint_sp_off', 'off')]
@@ -1086,10 +1514,150 @@ def _paint_tex():
     return Image.fromarray(np.dstack([rgb, rgb, rgb, al]).astype(np.uint8), 'RGBA')
 
 
-def _fill_tex():
-    """1.94: the plugin's sung-note fill: solid opaque white (tinted to the outline's colour), hard edges, so it meets
-    the walls with no fade or gradient."""
-    return Image.new('RGBA', (16, 16), (255, 255, 255, 255))
+def fill_height():
+    """the fill sprite's nominal height (canvas units): the rectangle's inside + FILL_OVERLAP_Y up and down"""
+    ih = (note_interior(0)[3] - note_interior(0)[2]) * NOTE_H_CANVAS * 32 / 17   # the inside's height, canvas units
+    return ih + 2 * FILL_OVERLAP_Y
+
+
+def _box_blur(n, length, pad, sigma):
+    """n samples over [0, length + 2 pad]: a box [pad, pad + length] blurred by a Gaussian of sigma (units)"""
+    import math
+    import numpy as np
+    x = (np.arange(n) + 0.5) / n * (length + 2 * pad)
+    r = math.sqrt(2) * sigma
+    erf = np.vectorize(math.erf)
+    return 0.5 * (erf((x - pad) / r) - erf((x - pad - length) / r))
+
+
+def fill_mid(i):
+    """band i's middle length (canvas units)"""
+    return FILL_BANDS[i] * 2 ** 0.25
+
+
+def _fill_tex(i):
+    """1.94: the plugin's sung-note fill: white (tinted to the outline's colour). 2.08: the stretch's box blurred
+    FILL_BLUR units on all four edges, for band i's middle length; the sprite spans the box + FILL_PAD each side (the
+    plugin lays it so). 2.05-2.07: one 16 x 64 texture, top / bottom FILL_SOFT smoothstep, hard ends."""
+    import numpy as np
+    L = fill_mid(i)
+    w = 64 if L < 16 else 128 if L < 64 else 256 if L < 160 else 512
+    h = 64
+    al = np.outer(_box_blur(h, fill_height(), FILL_PAD, FILL_BLUR), _box_blur(w, L, FILL_PAD, FILL_BLUR))
+    wh = np.full((h, w), 255.0)
+    return Image.fromarray(np.dstack([wh, wh, wh, (al * 255).round().clip(0, 255)]).astype(np.uint8), 'RGBA')
+
+
+def trail_height():
+    """the trail sprite's nominal height: the fill's at its tallest (1 + TRAIL_K) + TRAIL_PAD each side"""
+    return fill_height() * (1 + TRAIL_K) + 2 * TRAIL_PAD
+
+
+def _trail_tex(i):
+    """2.08: the swell behind the now line for a stretch TRAIL_LENS[i] long (right end = the line): (1 + TRAIL_K (1 -
+    d / TRAIL_D)) the fill's height at d units back, blurred TRAIL_BLUR; the sprite spans it + TRAIL_PAD each side"""
+    import numpy as np
+    from PIL import ImageFilter
+    L, fh = TRAIL_LENS[i], fill_height()
+    W, H = L + 2 * TRAIL_PAD, trail_height()
+    k = 6.0                                                    # px a unit while drawing
+    m = np.zeros((int(round(H * k)), int(round(W * k))))
+    xs = (np.arange(m.shape[1]) + 0.5) / k - TRAIL_PAD          # units from the stretch's start
+    ys = (np.arange(m.shape[0]) + 0.5) / k - H / 2
+    for j, x in enumerate(xs):
+        if 0 <= x <= L:
+            hh = fh * (1 + TRAIL_K * max(0.0, 1 - (L - x) / TRAIL_D)) / 2
+            m[np.abs(ys) <= hh, j] = 1.0
+    im = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(TRAIL_BLUR * k))
+    a = im.resize((128 if W < 40 else 256, 64), Image.LANCZOS)
+    wh = Image.new('L', a.size, 255)
+    return Image.merge('RGBA', (wh, wh, wh, a))
+
+
+def _now_halo(rgb, width, prof):
+    """the now line's wide glow (2.08 star power, 2.09 also green): rgb, alpha by distance from the centre (prof, units)
+    over width units; uniform along the line (additive)"""
+    import numpy as np
+    w, h = 128, 16
+    d = np.abs((np.arange(w) + 0.5) / w * width - width / 2)
+    dd, aa = zip(*prof)
+    al = np.repeat((np.interp(d, dd, aa) * 255)[None, :], h, 0)
+    planes = [np.full((h, w), float(c)) for c in rgb]
+    return Image.fromarray(np.dstack(planes + [al]).astype(np.uint8), 'RGBA')
+
+
+def _spk_profile():
+    """WoR's outline texture's centre column (16 rows, 1 unit each): rgb, alpha (0..1)"""
+    import numpy as np
+    a = np.asarray(Image.open(os.path.join(ZIG, 'outline.png')).convert('RGBA')).astype(float)
+    col = a[:, a.shape[1] // 2]
+    return col[:, :3], col[:, 3] / 255.0
+
+
+def _spk_piece(kind):
+    """A spoken bump piece, SPK_PX texels a unit, SPK_PIECE_H tall from root y SPK_PIECE_Y: the outline profile laid
+    along the bump's path (by distance, so the slanted cap keeps the line's thickness) over the cut (black at the
+    line's own coverage: the line under the bump hidden). kind: 'l' (base, cap up, top), 'm' (top only), 'r'."""
+    import numpy as np
+    rgb, al = _spk_profile()
+    yb = SPK_LINE_TOP + 2.5 - SPK_PIECE_Y          # the bright row's centre, piece units
+    yt = yb - SPK_H
+    w = SPK_CAP_W if kind != 'm' else 4.0
+    if kind == 'm':
+        segs = [((-100.0, yt), (100.0, yt))]
+    else:
+        x0 = SPK_MARGIN
+        segs = [((-100.0, yb), (x0, yb)), ((x0, yb), (x0 + SPK_CAP, yt)), ((x0 + SPK_CAP, yt), (100.0, yt))]
+    ss = 4
+    W, H = int(w * SPK_PX), int(SPK_PIECE_H * SPK_PX)
+    xs = (np.arange(W * ss) + 0.5) / (SPK_PX * ss)
+    ys = (np.arange(H * ss) + 0.5) / (SPK_PX * ss)
+    X, Y = np.meshgrid(xs, ys)
+    best = np.full(X.shape, 1e9)
+    sd = np.zeros(X.shape)
+    for (ax, ay), (bx, by) in segs:
+        dx, dy = bx - ax, by - ay
+        L = (dx * dx + dy * dy) ** 0.5
+        tt = np.clip(((X - ax) * dx + (Y - ay) * dy) / (L * L), 0, 1)
+        dist = np.hypot(ax + tt * dx - X, ay + tt * dy - Y)
+        n = (-dy / L, dx / L)                               # the side below the path
+        side = np.where((X - ax) * n[0] + (Y - ay) * n[1] >= 0, 1.0, -1.0)
+        k = dist < best
+        best[k], sd[k] = dist[k], (side * dist)[k]
+    r = 2.5 + sd - 0.5                                     # texel row coordinate (row centres at k + 0.5)
+
+    def sample(arr, rr):
+        i = np.floor(rr).astype(int)
+        f = rr - i
+        a0 = np.where((i >= 0) & (i < len(arr)), arr[np.clip(i, 0, len(arr) - 1)], 0.0)
+        a1 = np.where((i + 1 >= 0) & (i + 1 < len(arr)), arr[np.clip(i + 1, 0, len(arr) - 1)], 0.0)
+        return a0 * (1 - f) + a1 * f
+    pa = sample(al, r)
+    prgb = np.dstack([sample(rgb[:, c] * al, r) for c in range(3)])   # premultiplied
+    # the cut: black at the base line's coverage, where the bump is (right of the margin; all of the middle)
+    cut = sample(al, Y - (yb - 2.5) - 0.5)
+    if kind != 'm':
+        cut = cut * np.clip((X - SPK_MARGIN) * SPK_PX, 0, 1)
+    out_a = (pa + cut * (1 - pa)).reshape(H, ss, W, ss).mean(axis=(1, 3))
+    out_rgb = prgb.reshape(H, ss, W, ss, 3).mean(axis=(1, 3))           # black adds nothing (premultiplied)
+    un = np.where(out_a[..., None] > 1e-4, out_rgb / np.maximum(out_a[..., None], 1e-4), 0)
+    im = Image.fromarray(np.dstack([np.clip(un, 0, 255), np.clip(out_a * 255, 0, 255)]).astype(np.uint8), 'RGBA')
+    return im.transpose(Image.FLIP_LEFT_RIGHT) if kind == 'r' else im
+
+
+def _spk_fill():
+    """The sung part of a spoken bump: a white bar 5.5 units tall (tinted by the plugin) with a soft glow above and
+    below, SPK_FILL_H tall, uniform across (the plugin stretches it)"""
+    import numpy as np
+    H = int(SPK_FILL_H * SPK_PX)
+    y = (np.arange(H) + 0.5) / SPK_PX - SPK_FILL_H / 2       # units from the centre
+    core = np.clip((2.75 - np.abs(y)) * SPK_PX / 1.5, 0, 1)
+    glow = 0.28 * np.exp(-np.maximum(np.abs(y) - 2.75, 0) ** 2 / (2 * 1.0 ** 2))
+    a = np.maximum(core, glow)
+    v = 255 * (0.82 + 0.18 * np.clip(1 - np.abs(y) / 2.0, 0, 1))
+    col = np.repeat(v[:, None], 16, 1)
+    al = np.repeat((a * 255)[:, None], 16, 1)
+    return Image.fromarray(np.dstack([col, col, col, al]).astype(np.uint8), 'RGBA')
 
 
 def _panel_in_v1(d, dy):
@@ -1142,24 +1710,45 @@ def vocal_highway_desc(de_text):
     d = desc_edit.set_elem(d, 'lyrics', pos=(303.0, LYRICS_Y))
     d = desc_edit.set_elem(d, 'now_bar', pos=(121.0 + NOW_BAR_DX, 30.0))     # the DE's: (121, 30)
     d = desc_edit.set_elem(d, 'fireball_bg', scale=(COMET_SCALE, COMET_SCALE))
+    # 2.04: the comet and its particles on the now line (pitch_indicator's x anchor: pitch_area's centre, as the line)
+    d = _edit_first(d, 'pitch_indicator', lambda blk: _anchor_x(blk, PITCH_INDICATOR_ANCHOR_X))
+    # WoR's lines (OUTLINE_TEX): the middle pieces across the whole 16:9 canvas, the DE's end caps hidden
+    for lid in ('top_outline_middle', 'bottom_outline_middle'):
+        d = _edit_first(d, lid, lambda blk: _outline(blk, -x))
+    for lid in ('top_outline_left', 'top_outline_right', 'bottom_outline_left', 'bottom_outline_right'):
+        d = _edit_first(d, lid, lambda blk: _set_alpha(blk, 0.0))
     # the highway's background: WoR's dim dark; its bg_rgba prop (the DE's teal) lands on a hidden stand-in
     d = _edit_first(d, 'bG', lambda blk: _rgba(blk, HIGHWAY_BG_RGBA, HIGHWAY_BG_ALPHA))
     d = _retarget_to_new_root_child(d, 'bg_rgba', 'WoR_bg_sink')
+    # 2.09: WoR's highway turns dark blue in star power: a layer over bG (its box), under the notes and lyrics (z 1).
+    # z is absolute across the desc: at 0.5 (the 2.09 run, band-20261111-004252) it covered the SP halo (WoR_now_halo,
+    # 0.45) and tied with the line (0.5): the SP glow ~0.6x WoR's. 0.3: over bG (0), under the line's sprites (>= 0.44)
+    d = wor_mp._append_children(d, 'window', [E('WoR_sp_bg', 'SpriteElement', pos=(0.0, 34.0), dims=(1280.0, 104.0),
+                                                 just=(-1, -1), z=0.3, alpha=0.0, texture=SP_BG_TEX).render(0)])
     d = wor_mp._append_children(d, 'root', [E('WoR_bg_sink', 'SpriteElement', dims=(4, 4), alpha=0.0,
                                                texture='WoR_HUD_blank').render(0)])
     # the now line (the plugin steps through the frames, green or cyan by WoR_HUD_vocal_sp) and the arrowheads
     xc, top, w, h = NOW_BOX
-    kids = [E('WoR_now_line', 'SpriteElement', pos=(xc, top), dims=(w * NOW_W_SCALE, h), just=(0, -1), z=0.5, texture=NOW_TEX[0],
+    kids = [E('WoR_now_halo', 'SpriteElement', pos=(xc, top), dims=(NOW_HALO_W, h), just=(0, -1), z=0.45, alpha=0.0,
+              texture=NOW_HALO_TEX, blend='Add').render(0),   # 2.08: star power only (the plugin fades it with the flag)
+            E('WoR_now_ghalo', 'SpriteElement', pos=(xc, top), dims=(NOW_G_HALO_W, h), just=(0, -1), z=0.44, alpha=1.0,
+              texture=NOW_G_HALO_TEX, blend='Add').render(0),   # 2.09: out of star power (the plugin fades it out in SP)
+            E('WoR_now_line', 'SpriteElement', pos=(xc, top), dims=(w * NOW_W_SCALE, h), just=(0, -1), z=0.5, texture=NOW_TEX[0],
               blend='Add').render(0),
             E('WoR_spike_top', 'SpriteElement', pos=(xc, top - 1.0), dims=(SPIKE_W, SPIKE_H), just=(0, -1), z=0.6,
               texture=SPIKE_TEX['down']).render(0),
             E('WoR_spike_bottom', 'SpriteElement', pos=(xc, top + h + 1.0), dims=(SPIKE_W, SPIKE_H), just=(0, 1), z=0.6,
               texture=SPIKE_TEX['up']).render(0)]
     d = wor_mp._append_children(d, 'pitch_area', kids)
-    # star power glow bands (the plugin fades them in while WoR_HUD_vocal_sp is set)
-    glows = [E(f'WoR_sp_glow_{i}', 'SpriteElement', pos=(SP_GLOW_X[0], y), dims=(SP_GLOW_X[1] - SP_GLOW_X[0], SP_GLOW_H),
-               just=(-1, 0), z=2.5, alpha=0.0, texture=SP_GLOW_TEX, blend='Add').render(0)
-             for i, y in enumerate(SP_GLOW_Y)]
+    # 2.10: the spinning star power star (the plugin turns it and fades it in with the flag)
+    d = wor_mp._append_children(d, 'pitch_indicator', [E('WoR_sp_star', 'SpriteElement', pos=(0.0, 0.0),
+                                                         dims=(STAR_SPR_DIMS, STAR_SPR_DIMS), just=(0, 0), anchor=(0, 0),
+                                                         z=STAR_SPR_Z,   # at the container's centre, as fireball_bg
+                                                         alpha=0.0, rgba=STAR_RGB + (255,), texture=STAR_SPR_TEX,
+                                                         blend='Add').render(0)])
+    # star power glow on the top line (the plugin fades it in while WoR_HUD_vocal_sp is set)
+    glows = [E('WoR_sp_glow_0', 'SpriteElement', pos=(SP_GLOW_CX - x, SP_GLOW_LINE_Y), dims=SP_GLOW_DIMS,
+               just=(0, 0), z=2.5, alpha=0.0, texture=SP_GLOW_TEX, blend='Add').render(0)]
     # sung-note fill pool (1.92, user 2026-11-06: "fill the rectangles exactly where they're hit ... a separate logic"):
     # hidden sprites the plugin lays over the stretch of a note that crossed the now line while the singer was on
     # pitch. 1.93: in the root (1.92's in note_scale, created 0 wide, never drew), 1 wide at creation, above the
@@ -1168,6 +1757,17 @@ def vocal_highway_desc(de_text):
     # right end; z 2.2 over the notes (z 2: at 1.5 the notes' dark inside covered it), under the SP glow bands (2.5))
     glows += [E(f'WoR_fill_{i}', 'SpriteElement', pos=(0.0, 0.0), dims=(1.0, PAINT_H), just=(-1, 0), z=2.2, alpha=0.0,
                 rgba=PAINT_RGB + (255,), texture=FILL_TEX).render(0) for i in range(FILL_POOL)]
+    # 2.08 trails (mock_vocal_cal_v1 C): one per fill slot, just over the fills
+    glows += [E(f'WoR_trail_{i}', 'SpriteElement', pos=(0.0, 0.0), dims=(1.0, PAINT_H), just=(-1, 0), z=2.21, alpha=0.0,
+                rgba=PAINT_RGB + (255,), texture=TRAIL_TEX[0]).render(0) for i in range(FILL_POOL)]
+    # 2.01 spoken bumps (hidden; the plugin lays them over the DE's spoken notes): above the lines (z 2), the fill above
+    # the pieces, under the sung-note fills (2.2)
+    for i in range(SPK_POOL):
+        for k, name in enumerate(SPK_TEX):
+            dims = (SPK_CAP_W, SPK_PIECE_H) if k in (0, 2) else (1.0, SPK_PIECE_H) if k == 1 else (1.0, SPK_FILL_H)
+            glows.append(E(f'WoR_spk_{i}_{"lmrf"[k]}', 'SpriteElement', pos=(0.0, 0.0), dims=dims,
+                           just=(-1, 0) if k == 3 else (-1, -1), z=2.05 if k < 3 else 2.08, alpha=0.0,
+                           texture=name).render(0))
     # WoR's "Get Ready!" (hidden; WoR_HUD_vocal_get_ready shows it), centred on screen between the highway's lines
     glows.append(E('WoR_get_ready', 'SpriteElement', pos=(640.0 - x + GET_READY_NUDGE[0], (SP_GLOW_Y[0] + SP_GLOW_Y[1]) / 2 + GET_READY_NUDGE[1]), dims=GET_READY_DIMS,
                    just=(0, 0), z=3.0, alpha=0.0, texture=GET_READY_TEX).render(0))
@@ -1213,6 +1813,33 @@ def _rgba(blk, rgba, alpha):
     blk = re.sub(r'StructFloat alpha = \S+', f'StructFloat alpha = {alpha:.2f}', blk, count=1)
     return re.sub(r'(StructArray rgba\s*\{\s*ArrayInteger\s*\[)[^\]]*(\])',
                   lambda mm: mm.group(1) + '\n' + ''.join(f'\t{v}\n' for v in rgba) + mm.group(2), blk, count=1)
+
+
+def _set_alpha(blk, alpha):
+    import re
+    blk, n = re.subn(r'StructFloat alpha = \S+', f'StructFloat alpha = {alpha:.2f}', blk, count=1)
+    assert n == 1
+    return blk
+
+
+def _outline(blk, x0):
+    """A highway line piece as WoR's: OUTLINE_TEX, OUTLINE_W wide from root x x0, OUTLINE_DY lower."""
+    import re
+    blk, n1 = re.subn(r'StructQBKey texture = \S+', f'StructQBKey texture = {OUTLINE_TEX}', blk, count=1)
+    blk, n2 = re.subn(r'(StructFloatX2 dims\s*\{\s*Floats \[)[-\d.]+, ([-\d.]+)(\])',
+                      lambda mm: f'{mm.group(1)}{OUTLINE_W:.5f}, {mm.group(2)}{mm.group(3)}', blk, count=1)
+    blk, n3 = re.subn(r'(StructFloatX2 Pos\s*\{\s*Floats \[)[-\d.]+, ([-\d.]+)(\])',
+                      lambda mm: f'{mm.group(1)}{x0:.5f}, {float(mm.group(2)) + OUTLINE_DY:.5f}{mm.group(3)}', blk, count=1)
+    assert n1 == n2 == n3 == 1, (n1, n2, n3)
+    return blk
+
+
+def _anchor_x(blk, ax):
+    """the element's pos_anchor x (its first pos_anchor array)"""
+    import re
+    out, n = re.subn(r'(StructArray pos_anchor\s*\{\s*ArrayFloat\s*\[\s*)[-\d.]+', lambda m: f'{m.group(1)}{ax:.5f}', blk, count=1)
+    assert n == 1
+    return out
 
 
 def _edit_first(d, lid, fn):

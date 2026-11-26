@@ -153,8 +153,9 @@ def main():
 
     # ---- DE sources
     _, tb = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'tb.pak.xen'), work,
-                              only={'0x29ebe78e.qb.xen', '0xbb76de6b.qb.xen', 'vocals_highway_fx.qb.xen'})
+                              only={'0x29ebe78e.qb.xen', '0xbb76de6b.qb.xen', 'vocals_highway_fx.qb.xen', 'vocals.qb.xen'})
     vocals_fx = next(v for k, v in tb.items() if k.endswith('vocals_highway_fx.qb.xen'))
+    vocals_qb = next(v for k, v in tb.items() if os.path.normpath(k) == os.path.normpath('scripts/guitar/vocals.qb.xen'))
     themes = block(tb['0x29ebe78e.qb.xen'], 'SectionStruct 0x8ef7f1be')
     choices = block(tb['0xbb76de6b.qb.xen'], 'SectionArray 0x1f644846')
     wtp_dir, wtp = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'hud_ghwt_withtime.pak.xen'), work)
@@ -243,6 +244,9 @@ def main():
     extra += wor_vocals.theme_extra()        # vocalist multiplier images (tools/wor_vocals.py)
     wor, n = re.subn(r'StructString 0x3fb45eb1 = "[^"]*"', f'StructString 0x3fb45eb1 = "{wor_vocals.VH_NAME}"', wor)
     assert n == 1, 'theme row: no vocal highway desc field'
+    # 2.04: the phrase grade list without the phrase-end burst (tools/wor_vocals.py phrase_qualities)
+    wor, n = re.subn(r'StructQBKey 0x2b2e42e6 = \S+', f'StructQBKey 0x2b2e42e6 = {wor_vocals.PHRASE_LIST}', wor)
+    assert n == 1, 'theme row: no phrase quality list field'
     wor, n = re.subn(r'StructQBKey vocal_lyric_font = \S+', f'StructQBKey vocal_lyric_font = {wor_vocals.LYRIC_FONT}', wor)
     if not n:
         extra += f'\t\t\t\tStructQBKey vocal_lyric_font = {wor_vocals.LYRIC_FONT}\n'
@@ -298,6 +302,14 @@ def main():
     # multiplier: GH3:WoR's images, one copy cropped out of each 2048x256 strip
     for new_id, src in wor_1g.MULT_NORMAL + wor_1g.MULT_SP:
         ship(new_id, os.path.join(paths.GH3WOR_PNG, src + '.png'), (1, 1, 155, 138), wor_1g.BADGE_TEX)
+    # 2.04: each badge keeps its ring + arm; the stick (the same in all eight) is its own texture (wor_1g.split_badge)
+    stick = os.path.join(work, wor_1g.MULT_STICK + '.png')
+    for k, (new_id, src) in enumerate(wor_1g.MULT_NORMAL + wor_1g.MULT_SP):
+        wor_1g.split_badge(os.path.join(work, new_id + '.png'), stick if k == 0 else None)
+        sources[new_id]['split'] = 'ring'
+    pngs.append(stick)
+    sources[wor_1g.MULT_STICK] = {'src': os.path.join(paths.GH3WOR_PNG, wor_1g.MULT_NORMAL[0][1] + '.png'),
+                                  'box': (1, 1, 155, 138), 'flip': False, 'split': 'stick'}
     # WoR's numeral font, converted from the Xbox format (same layout, PC texture), shipped in the theme pak
     for font_id, src in list(wor_1g.FONT_SRC.items()) + list(wor_vocals.FONT_SRC.items()):   # + WoR's lyric font
         wor_font.convert(src, os.path.join(pak_src, font_id + '.fnt.xen'))
@@ -429,7 +441,8 @@ def main():
     # the charged top glow (2026-10-28: the needle-shaped cap hooked left of the fill; WoR's is a compact level band
     # across the fill top): soft ellipses, core and halo, drawn level and turned to WoR's slope by the sprites (SP_CAP_ROT)
     wor_art.glow_ellipse(caps[0], wor_1g.SP_CAP_CORE_SIZE, wor_1g.SP_NEON_TOP_CORE, wor_1g.SP_NEON_CORE_BLUR[0])
-    wor_art.glow_ellipse(caps[1], wor_1g.SP_CAP_HALO_SIZE, wor_1g.SP_NEON_RGB, wor_1g.SP_NEON_HALO[0])
+    wor_art.glow_ellipse(caps[1], wor_1g.SP_CAP_HALO_SIZE, wor_1g.SP_NEON_RGB, wor_1g.SP_NEON_HALO[0],
+                          gain=wor_1g.SP_CAP_HALO_GAIN)
     # the bottom glow has its own colour and spread (user 2026-10-28: "fix the color and blur spread of the cyan arc
     # in the bottom"; WoR's is a broad saturated cyan band): the sprite reuses the baked bottom neon built above
     bottom = Image.open(nh).convert('RGBA')
@@ -516,7 +529,7 @@ def main():
     # Scripts first: the compiler was seen to silently drop a Script placed after the large desc sections.
     src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), themes2, choices2, *layouts,
                        *descs, *dark_secs, sp_highway_colours(), wor_ui.pill_theme_struct(), wor_ui.loading_desc(), wor_battle.layout_struct(),
-                       *wor_menus.sections(ui_wtde), wor_vocals.global_sections(vocals_fx), 'SectionInteger WoR_HUD_sp_sfx_set 0']) + '\n'
+                       *wor_menus.sections(ui_wtde), wor_vocals.global_sections(vocals_fx), wor_vocals.phrase_qualities(vocals_qb), 'SectionInteger WoR_HUD_sp_sfx_set 0']) + '\n'
     open(os.path.join(OUT, f'{MOD_NAME}.txt'), 'w', encoding='utf-8').write(src)
     open(os.path.join(OUT, 'Mod.ini'), 'w').write(mod_ini('GH5 / Warriors of Rock HUD', MOD_DESCRIPTION, VERSION))
     sdk('compile', f'{MOD_NAME}.txt', cwd=OUT)
@@ -1105,12 +1118,14 @@ def dark_metal_sections(work):
         if DRUM_FILL_RGBA:
             arr, _ = recolour_materials(arr, DRUM_FILL_MATERIALS, DRUM_FILL_RGBA)
         if key == '0x345d04a2':
-            for name in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS + wor_yourock.GLOW_MATS:
+            for name in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS + wor_yourock.GLOW_MATS + (wor_vocals.STAR_MAT,):
                 assert f'StructQBKey name = {name}\n' not in text, f'{name} already in the DE materials'
             groups = ''.join(wor_material_group(n) + '\n' for n in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS)
             # the YOU ROCK glow's static one-cell materials, built on WoR's spark material (tools/wor_yourock.py)
-            groups += ''.join(g + '\n' for g in wor_yourock.material_groups(
-                wor_material_group('sys_Particle_Spark01_sys_Particle_Spark01')))
+            spark = wor_material_group('sys_Particle_Spark01_sys_Particle_Spark01')
+            groups += ''.join(g + '\n' for g in wor_yourock.material_groups(spark))
+            # the vocal star power comet's spinning star (WoR's Star03, tools/wor_vocals.py STAR_MAT)
+            groups += wor_vocals.star_material_group(spark) + '\n'
             end = arr.rindex(']')
             arr = arr[:end] + groups + arr[end:]
         secs.append(arr.replace(f'SectionArray {key}', f'SectionArray {new}', 1))
@@ -1213,7 +1228,7 @@ def build_border_gempak_one(work, src_name, dst_name, with_bolt):
     img = open(os.path.join(tdir, wor_1g.BORDER_TEX_NAME + '.img.xen'), 'rb').read()
     recs.append(texdict.record(int(qbkey(wor_1g.BORDER_TEX_NAME), 16), img[img.index(b'DDS '):]))
     # WoR's highway star power effect textures (SP_HIGHWAY_TEXTURES), keyed like the DE's highway textures
-    for key, src_png in SP_HIGHWAY_TEXTURES + tuple(wor_yourock.texture_pngs()):
+    for key, src_png in SP_HIGHWAY_TEXTURES + tuple(wor_yourock.texture_pngs()) + tuple(wor_vocals.star_texture_pngs(tdir)):
         png_k = os.path.join(tdir, f'sphwy_{key:08x}.png')
         shutil.copy(src_png, png_k)
         run(['node', os.path.join(TOOLS, 'png2img.js'), tdir, png_k], TOOLS)

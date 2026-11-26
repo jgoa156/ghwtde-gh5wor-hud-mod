@@ -118,7 +118,12 @@ GAMERTAG_TEX = 'WoR_HUD_gamertag_bg'
 # User 2026-10-22: they must touch, corrected for the thickness: the user's clip (1:15) showed a 22.5 px gap there at
 # 30, so 30 - 22.5 / 2 makes the borders meet at the bottom edge.
 SEP = 22.0                              # 19 -> 22 (user 2026-10-22): the borders, lowered (wor_1g.BORDER_DY), must not touch
-SEP3 = 15.0                             # 3 instrument highways: x_offset_p3 + this (Pos x 1.8, ~22 px each at the bottom;
+SEP3 = 3.4                              # 15.0 -> 3.4 with K3 (user approved mock_vocal_cal_v1 A, 2026-11-10)
+K3 = 0.945                              # 3 instrument highways drawn 0.945 as wide (WoR b020: rings 95 px apart vs
+                                        # our 100.5; at 1.0 + SEP3 15 the outer corners sat ~9 units outside 16:9),
+                                        # by the gem container's Scale.x about the highway centre (local x 640), so
+                                        # highway, gems, nowbar, strings, sidebars and FX narrow together.
+# history of SEP3 (3 instrument highways: x_offset_p3 + this (Pos x 1.8, ~22 px each at the bottom;
                                         # capture 2026-10-22: border lines 25.5 apart vs 55.5 on the 2-player highways)
                                         # 12.5 -> 15.0 (user approved mock_3highway_sep_v1, 2026-11-09): at 12.5 the borders
                                         # overlapped to canvas y 711.6; at 15.0 they meet at 717.2 like 2 highways (717.1)
@@ -905,6 +910,15 @@ def scripts():
             '\t\t:i $change$$x_offset_p3$ = (~$WoR_HUD_xoff3_stock$)\n'
             '\t:i endif\n'
             '\t:i $WoR_HUD_get_highway_pos_and_scale_orig$ isNull\n'
+            # 3 instrument highways, our theme: K3 as wide (mock_vocal_cal_v1 A). The container (just left top at Pos)
+            # scales about its origin, so the highway centre (local x 640) is moved back by 640 (1 - K3).
+            f'\t:i if {is_ours}\n'
+            '\t\t:i if (%GLOBAL%$num_non_vocals_players$ = %i(3))\n'
+            f'\t\t\t:i %GLOBAL%$Scale$ = (((%GLOBAL%$Scale$->%vec2(1.0,0.0)) * %vec2({K3:.4f},0.0)) + '
+            '((%GLOBAL%$Scale$->%vec2(0.0,1.0)) * %vec2(0.0,1.0)))\n'
+            f'\t\t\t:i %GLOBAL%$Pos$ = (%GLOBAL%$Pos$ + %vec2({640.0 * (1 - K3):.4f},0.0))\n'
+            '\t\t:i endif\n'
+            '\t:i endif\n'
             '\t:i return$Pos$ = %GLOBAL%$Pos$$Scale$ = %GLOBAL%$Scale$\n'
             '\t:i endfunction\n]\n\n'
             'SectionFloat WoR_HUD_xoff_stock 0.00000\n\n'

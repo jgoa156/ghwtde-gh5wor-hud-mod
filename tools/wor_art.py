@@ -569,7 +569,7 @@ def glow_tint(src_png, out_png, rgb, gain=1.0):
     Image.fromarray(out, 'RGBA').save(out_png)
 
 
-def glow_ellipse(out_png, size, rgb, blur, frame=64):
+def glow_ellipse(out_png, size, rgb, blur, frame=64, gain=1.0):
     """A soft filled ellipse of `size` (w, h texels) in `rgb`, centred in a `frame` px square, blurred by `blur` and
     back to full strength at its peak (2026-10-28: the star power tube's charged top glow, WoR's compact band)."""
     import cv2
@@ -579,7 +579,7 @@ def glow_ellipse(out_png, size, rgb, blur, frame=64):
                 cv2.LINE_AA)
     if blur > 0:
         m = cv2.GaussianBlur(m, (0, 0), blur)
-    m = np.clip(m / max(1e-3, m.max()), 0, 1)
+    m = np.clip(m / max(1e-3, m.max()) * gain, 0, 1)   # gain > 1: a broader full-strength core
     out = np.zeros((frame, frame, 4), np.uint8)
     out[..., :3] = rgb
     out[..., 3] = (m * 255 + 0.5).astype(np.uint8)

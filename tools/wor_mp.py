@@ -76,6 +76,11 @@ def _one_player():
 # ---- star power tube
 SP_SEGMENTS = 6
 MP_FILL_Z, MP_SRC_Z = 3.0515, 3.0525      # unique draw priorities: how the plugin finds our fill and the level source
+# 2026-11-10 (user, band run: "the star power is slightly vertically misaligned on all highways, it spills a little bit
+# out in the bottom"; 3 highways: the fill's bottom arc ~3 px under the glass end, mock_vocal_wor_v1 row D approved):
+# on a turned tube (the band highways; the 1-player and guitar + vocals tubes are not turned) the plugin moves the fill
+# this far up along the tube axis (tube units: 0.727 x 1.5 = 1.09 px each at 1080p)
+MP_FILL_LIFT = 3.0
 
 
 def sp_desc():
@@ -188,18 +193,37 @@ def side_desc(n):
 
 
 # ---- multiplier + note-streak lights
-def mult_desc():
+def mult_name(n):
+    """the multiplier desc for n highways (2.04: the ring's counter-rotation depends on the rail map)"""
+    return MULT_NAME if n <= 1 else f'wor_mult_mp{n}_ghwor'
+
+
+def mult_rail_rot(n):
+    """the right rail map's rotation on n highways (the same on every highway of a layout)"""
+    rots = {round(HG.similarity(n, s, 'right')[1], 6) for s in HG.shifts(n)}
+    assert len(rots) == 1, (n, rots)
+    return rots.pop()
+
+
+def mult_desc(n=1):
     """The 1-player multiplier desc (badge, stick, five lights, glows, background: g1 coordinates) + the face-off
-    alias stand-in."""
+    alias stand-in. 2.04 (user 2026-11-10: "the streak meters (xN boxes) on highways for 3 players are tilted";
+    mock_vocal_fixes_v1 B): the instance turns with the rail map (+3.14 deg on 2 highways, +7.08 on 3); the ring
+    (nixie, its anchor at the stick's end) turns back by as much, so it stands upright like WoR's, while the stick and
+    the lights follow the rail."""
     dg = _one_player()
     root = copy.deepcopy(dg.ROOTS['wor_mult_1g_ghwor'])
+    if n > 1:
+        nixie = next(c for c in root.children if c.local_id == 'nixie')
+        nixie.rot = nixie.rot - mult_rail_rot(n)
     root.children.append(_dummy('mult_die_standin'))
     props = list(dg.PROPS['wor_mult_1g_ghwor'])
-    return desc(MULT_NAME, root, props, aliases=[('alias_player_multiplier', 'mult_die_standin')])
+    return desc(mult_name(n), root, props, aliases=[('alias_player_multiplier', 'mult_die_standin')])
 
 
 def descs():
-    return [sp_desc(), mult_desc()] + [side_desc(n) for n in sorted(SIDE_NAMES)]
+    ns = sorted({n for n, _ in LAYOUTS.values()})
+    return [sp_desc()] + [mult_desc(n) for n in ns] + [side_desc(n) for n in sorted(SIDE_NAMES)]
 
 
 def textures(battle_textures):
@@ -362,7 +386,7 @@ def placements(config, d=None):
             (px, py), sc, rot = inst
             d = ((1.0 - k) * OVERLAP_1P[side] - out) * (1.0 if side == 'left' else -1.0)
             return (px + d, py), sc, rot
-        out += [(g, 'player_meter', MULT_NAME, inward(instance(right, o, g1), 'right', right[0]), zm, 1.0),
+        out += [(g, 'player_meter', mult_name(n), inward(instance(right, o, g1), 'right', right[0]), zm, 1.0),
                 (g, 'Star_Power', SP_NAME, inward(instance(right, o, ROOT_CAL), 'right', right[0], outw), zt, 0.0),
                 (g, 'BAND_side_meter', SIDE_NAMES[n], inward(instance(left, o, ROOT_CAL), 'left', left[0], outw), zt, 0.0)]
     return out

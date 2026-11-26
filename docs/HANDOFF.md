@@ -14,7 +14,340 @@ Start here in a new session. History: `docs/MODLOG.md` (latest sections at the e
 - Runs are muted (the harness does it). The user said "this time we're gonna do a full band run": band = `--lineup 3g1v`.
 - `tests/results/capture_band.done` blocks a second run: delete it before each run you are allowed to make.
 
-## 2026-11-10: vocal / band corrections, mock v1 WAITING FOR APPROVAL (nothing built)
+## 2026-11-10: vocal / band corrections, mock v1 APPROVED, BUILT (plugin 2.00), not tested in game, not committed
+
+Approved with: gloss off ONLY the lit lamp, more gloss on the xN box, needle 2x, background 0.65. Done (tools/wor_vocals.py,
+build.py, tools/wor_mp.py, gen_plugin_names.py, plugin 2.00): WoR `outline` lines 1280 wide (caps hidden, +4 down),
+bG 0.65, SP glow top line only (sidebar01_glow01 turned, 1152x64 at canvas x 953), comet sparks x0.6 incl. the SP cyan
+ones (no trail), star = our material WoR_HUD_Mat_vstar on Star03 (inside 63 removed: stroke only; You Rock's
+lil_star untouched), strip fill 1.5 up, needle 2x, lamps plain-blended over the gloss (z 0.147, shades 0.148, sheen
+0.142), xN gloss (MULT_GLOSS), strip charged lightning (bolt{i} per segment, z SP_BOLT_Z, plugin vocal_sp_bolt), turned
+band tubes' fill lifted MP_FILL_LIFT 3 along the axis (plugin fill_anchor). Built + installed; 25/25 offline tests
+passed before the last star tweak (the re-run was still going when the session hit its limit).
+2026-11-10 (next session): installed plugin = plugin/build (sha256 49be7df5c328...), mod data installed 05:30 after
+the last source edit (05:22), names.h regenerated unchanged; offline 25/25 on the final sources. Waiting on the
+user's go-ahead for the in-game run.
+**IN-GAME RUN DONE (user: "doing a full run will properly test it"):** band-20261110-063120 (3g1v, muted, full song,
+--sp-states, --until 300 --every 2; plugin 2.00 in the log; save restored + verified, ini hash = backup; song over
+by t186, results screen t194..t300). Checked in the frames: outline lines across the whole 2560 frame (the ultrawide
+stretch works, t100/t140); SP glow on the top line only, fading at its ends (t110/t140); comet small, the Star03
+stroke star visible around it in star power (t110/t140); panel needle 2x, lit lamp without gloss, strip lightning
+on through the drain (t104..t168); band SP tubes' fill bottom inside the glass end on all 3 highways (t136/t140);
+band streak shows under the score (411 at t140); practice guards 1 + 2 logged at load.
+SPOKEN NOTES CAPTURED: the song's last words "Thank you very much" are spoken (t178, t180): still the DE's red bars
+mid-highway (px ~1360..1666 in t178, canvas x ~693..804). This is the capture the WoR trapezoid mock needs (mock before the change).
+**SPOKEN MOCK v1 (user: "Mock spoken notes"):** tools/mock_spoken_wor_v1.py -> docs/mocks/mock_spoken_wor_v1.png (on
+063120 t178/t180; WoR crops in docs/mocks/wor_spoken_ref.png from WOR_microphone_gameplay.mp4). WoR measured at 720p
+(1 px = 1 unit): no bar in the highway; the bottom outline (whole profile) rises into a flat-topped bump ~11 units
+high, line cut under it (WoR's spoken mask); ONE FULL-SIZE WoR TRAPEZOID PER WORD, SPACED (user: "spaced
+trapezoids for each word just like WOR"; not joined, not shrunk to the word): flat top 32 units (or the word's
+length when longer) from the word's start, caps 4.5 units outside, >= 8 units of line between bumps (min_gap; an
+overlapping bump is pushed right, so a fast phrase runs past its DE notes: "much" ends ~80 units late here); sung = a yellow bar at the base inside
+the bump per note (cyan in SP), missed = empty. Sent for approval; nothing implemented yet.
+**SPOKEN NOTES IMPLEMENTED (user: "Approve, implement"), plugin 2.01 INSTALLED (sha256 5e528506e49a...), mod data
+installed, offline 25/25; NOT seen in game yet.** tools/wor_vocals.py SPK_*: theme field a53e0834 = WoR_HUD_vspk_src
+(blank 8x8: the DE's spoken sprites draw nothing, the plugin finds them by it); a pool of 12 bumps in the highway root
+(WoR_spk_<i>_l/m/r/f: left cap 8 x 32 units, middle 1 x 32 stretched, right cap, fill 1 x 16; z 2.05 / 2.08), pieces
+from WoR's outline.png laid along the bump path by distance (the slant keeps the line's thickness) over a black cut at
+the line's own alpha (= WoR's outline_mask multiply). Root geometry: bottom_outline_middle top y 133 (bright row
+135.5), pieces from y 118. Plugin (vocal_spoken_note / _tick / _piece): live spoken words sorted by left end; bump =
+flat top from the word's start, max(word, 32) wide, caps 4.5 outside, >= 8 of line after the bump before (push set
+once per word); fill = part of the word passed at the now line while g_vsung_line (vocal_fill_tick's lead-corrected
+on-pitch state: NOT verified that the counters count spoken words), yellow NOTE_RGB, cyan if in SP at its first fill;
+alpha = edge_alpha(bump centre). Log lines to check: "vocals: spoken note ..." and "vocals: spoken bump for ...
+pushed ...". CHECK in game (a spoken-word song, e.g. the 063120 song's last words at ~t176..t182): bumps on the
+bottom line, the line cut under them, no red bars; bumps not jumping; the caps meeting the line without a seam.
+**IN-GAME RUN band-20261110-091900 (2.01; 3g1v, muted, --sp-states --from 90 --until 200 --every 2; foreground
+Chrome maximized on the other monitor, not full screen; save restored + verified, ini hash = backup):** spoken bumps
+WORK: 5 bumps for "Thank you ve-ry much" on the bottom line (t176/t178), line cut under them, no red bars, caps meet
+the line cleanly, flat tops 33 units (WoR 32); the bot vocalist counts as sung, so the passed bumps fill yellow (t180:
+"much" ~95% filled), so g_vsung_line does cover spoken words (bot at least). Log: 5 "spoken note" lines, all first
+seen at left 993.0 (the spawn spot), pushes 0 / 25.2 / 7.8 / 31.9 / 56.3. BUG: the line between bumps was ~5 units,
+not 8: the push was taken at the spawn spot, before the engine placed the word. **2.02 INSTALLED (sha256
+c4f2872b70c5...), not seen in game:** the push waits 50 ms after first sight (and for the word before), the bump
+hidden until pushed. Also seen: in the left edge fade (t180) the faded black cut lets the line show through the
+bumps (expected with a fade; recheck in the next run).
+**RUN band-20261110-095611 (2.02; 3g1v muted, --from 170 --until 190 --every 1; front window Claude, not full
+screen; save restored + verified, ini hash = backup; harness: foreground held 35/36):** spacing FIXED: line between
+bumps 7.0..7.7 units measured on the bright rows (= 8 with the anti-aliased ends), identical in t188 / t189 (no
+jumps); pushes 0 / 27.8 / 13.8 / 41.9 / 70.0. The words came at t187..t189 this run. New: t189 the fill showed in the
+pushed "you" bump while it was still right of the now line (the fill follows the word's timing, the bump is pushed).
+"Thank" (push 0) passed the line unfilled in t189 (the bot may not have hit it; t180 of 091900 had it filled).
+**2.03 INSTALLED (sha256 6f93ae02c9c7...):** the fill shown = min(sung part of the word, part of the
+bump's top that crossed the now line). Offline 25/25.
+**IN-GAME RUN band-20261110-125649 (2.03; 3g1v, muted, --sp-states --from 176 --until 194 --every 1; foreground Chrome
+maximized, not full screen; foreground held 36/36; save restored + verified, ini hash = backup): FILL TIMING OK.** The
+words came later this run (t193 coming, t194 crossing; t187..t189 in 095611, so the launch-to-song time varies by a few
+s: next time use --until 198). t194: the 3 passed bumps filled yellow, the crossing one filled exactly up to the now
+line, nothing filled right of it; same 5 pushes as 095611 (0 / 27.8 / 13.8 / 41.9 / 70.0), gaps ~8 units. Not seen yet:
+the end of "much" (the last frame was t194) and a cyan (SP) fill.
+User on 125649: "Trapezoids look good". Then four fixes -> **MOCK v1 docs/mocks/mock_vocal_fixes_v1.png
+(tools/mock_vocal_fixes_v1.py <dir with wor_mic\ + wor_band\ ffmpeg frames>), WAITING FOR APPROVAL:**
+- A, "fix the gradient on top of vocals (not aligned, cuts abruptly in the end to the right)": our SP glow
+  (_sp_glow: 9ecd4133 rotate(90)) is turned the wrong way: dim at the now line, brightest at its right end, and sliced
+  at px 2240 (the 16:9 edge: a non-full-width root sprite is clipped there; the 1280-wide lines get the ultrawide
+  add-on's full-width stretch and run to 2560). WoR m044/m046/m114: brightest right after the now line, fading right.
+  Mock: turned the other way (rotate(-90)), laid over the full stretched width, bright end at 0.30 of the width (under
+  the vocal panel), fading to 0 at the right edge. Plan: a 1280-wide sprite (canvas 0..1280, so the add-on stretches it
+  like the lines) with the profile baked into the texture from u 0.30; check the panel draws over its start.
+- B, "the streak meters (xN boxes) on highways for 3 players are tilted": wor_mp.placements gives the multiplier
+  descinterface the right rail's similarity rot (+7.078 deg on 3 highways, +3.141 on 2), so the disc + digits lean
+  clockwise; WoR b020 (3 highways): upright. Mock: the disc turned back about its centre (fitted at (857.6,734.7),
+  (1505.5,734.6), (2153.6,734.7), r 27.4), stick and lights on the rail. Plan: split WoR_HUD_mult_* into a stick sprite
+  and a disc sprite (the disc = the texture inside r ~40 crop px of the disc centre ~(115,95)); per-highway-count mult
+  descs with the disc's rot = turn - rail rot.
+- C, "align the fireball with the green strikeline, make it smaller, adjust its color": ours (t185) centred x 943.5 vs
+  the line 929.5 (9 units right), core radius ~7.5 px, colour 255,200,60 -> 255,90,0 (orange). WoR m033/m050: the
+  sung trail's yellow head (255,255,51) on the line. Mock: on the line, 0.75x, (255,236,40) with a pale core.
+- D, "the star in place of the fireball should be bigger": ours ~16 units (t184), also 9 units right of the line.
+  Mock: Star03 stroke 1.6x, on the line, the spark as now.
+**APPROVED ("Approve, implement"), BUILT + INSTALLED (mod data only; plugin unchanged, 2.03 stays), offline 25/25,
+NOT seen in game:**
+- A: wor_vocals SP_GLOW_DIMS (1280, 64) at SP_GLOW_CX 640 (full canvas width -> the ultrawide add-on's full-width
+  stretch, like the lines); _sp_glow: 9ecd4133 rotate(-90) (bright end left) stretched over [SP_GLOW_U0 0.30, 1] of a
+  512x64 texture. CHECK: the glow reaches the right edge fading out; its bright start (px ~768..900 on 2560) is under
+  the vocal panel (if it draws over the panel, raise SP_GLOW_U0 or lower its z below the panel).
+- B: wor_1g.split_badge (build.py after shipping the 8 badges): each WoR_HUD_mult_* keeps the ring + arm (inside
+  BADGE_RING r 41 of (113.5, 96.5) or the BADGE_ARM box), the stick -> WoR_HUD_mult_stick (identical in all 8);
+  player_meter gets nixie_stick (z 0.049: not the plugin's badge z 0.05) under nixie. wor_mp.mult_desc(n): descs
+  wor_mult_mp2_ghwor / wor_mult_mp3_ghwor (hud_1g1v keeps wor_mult_mp_ghwor) with nixie.rot -= the rail map's rot
+  (pivot = the stick's end, the nixie anchor). CHECK: 3 band highways' x boxes upright, the arm still on the stick, the
+  lights along the rail; 2-highway layouts too; battle visors unchanged (they already cut the stick).
+- C: COMET_SPARK x0.75 (base sparks 0.225 -> 0.135), COMET_SPARK_RGBA (255,240,90) -> (255,215,20,0); pitch_indicator
+  pos_anchor x 1 -> 0 (PITCH_INDICATOR_ANCHOR_X; the comet + particles at pitch_area's centre = the now line).
+  CHECK: the ball on the green line (x ~929.5 px in 2560 frames), yellow, smaller.
+- D: STAR_SCALE 0.56 (the star particle's start scale, the DE's 0.35); SP sparks keep SP_SPARK (0.3 / 0.18).
+**IN-GAME RUN band-20261110-135230 (3g1v, muted, --sp-states --from 100 --until 146 --every 2; foreground an IDE
+window, not full screen; foreground held 27/27; save restored + verified, ini hash = backup; plugin 2.03): ALL FOUR
+WORK** (sheet docs/mocks/run_2.04_vocal_fixes.png). A: SP at t107..t110 / t136..t138, the glow brightest past the now
+line, fading to ~0 at px 2500, nothing over the vocal panel. B: the three band rings upright (t108 vs 125649 t180), arm
+on the stick, lights along the rail. C: the ball on the green line (t100, t140, t146), small, yellow. D: the star on
+the line, bigger (t107..t110, t136). NEW SIGHTING: t144 (phrase end, "friends") a big green blob on the now line
+(~120 x 110 px, drippy edges: looks like vocal_fireball_bg tinted green, i.e. the DE's phrase-end flash on
+fireball_bg); 063120 t154 had green vertical streaks at the old comet x instead. Not asked about yet; report it.
+**t144 EXPLAINED (user: "Look into it"):** the game's phrase-end burst, not our change (only its position moved:
+it is parented to pitch_indicator, which 2.04 put on the line). scripts/guitar/vocals.qb vocal_phrase_qualities
+(DE, checksum ad5f7542) gives each grade an fx_script: AVERAGE / SOLID / EXCELLENT -> vocals_end_phrase_GOOD_comet_fx
+(Drumhit1 streaks 0 -> (5,25) + Spark01 burst 1 -> 0.5, tinted the grade's rgba: EXCELLENT = 0,255,0, hence green),
+SLOPPY / ROUGH -> BAD_comet_fx (red sparks). WoR's own vocals.qb (ghwor-extract/qb/scripts/guitar/vocals.qb.xen,
+decompiled) has the same three scripts but EVERY grade (6 rows: 0, 0.1, 0.2, 0.4, 0.6, 0.8) uses
+vocals_end_phrase_NO_fx: WoR never shows the burst. Proposed fix (needs a mock + approval): the WoR theme's own
+phrase-quality list (vocals_score_percent_to_text takes the HUD theme struct's list when present) = the DE table
+with fx_script = vocals_end_phrase_NO_fx on every row; texts, colours and scoring unchanged.
+Path verified (DE tb): the phrase-end handler (vocals_highway_fx script ddb4a0e3) calls vocals_score_percent_to_text,
+which reads the theme row's 0x2b2e42e6 (a QBKey naming a global array; every stock row and our copied WT+ row say
+ad5f7542) and returns text, rgba and fx_script (local 5db67e47); then vocals_end_phrase runs fx_script on
+pitch_indicator (+ the border flash with the grade rgba, kept). Implementation plan: build.py emits a global
+WoR_HUD_phrase_qualities (ad5f7542 copied from tb's scripts/guitar/vocals.qb, fx_script -> NO_fx) and sets our row's
+0x2b2e42e6 to it. MOCK docs/mocks/mock_phrase_end_v1.png (tools/mock_phrase_end_v1.py): now t142 / t144 vs the
+effect removed vs WoR m041 / m060 (EXCELLENT!, nothing at the line). User: "Approve, implement".
+IMPLEMENTED + INSTALLED (2.04, mod data only; plugin unchanged): wor_vocals.phrase_qualities() copies ad5f7542 from
+tb's scripts/guitar/vocals.qb as SectionArray WoR_HUD_phrase_qualities (0x1efed87e) with fx_script =
+vocals_end_phrase_NO_fx on all 6 rows (asserted); build.py extracts vocals.qb.xen with the theme table and sets our row's
+0x2b2e42e6 to it (asserted once). Verified on the installed WoR_HUD.qb.xen decompiled: the 4 stock rows keep
+ad5f7542, ours = 0x1efed87e, rows SLOPPY! / SLOPPY! / ROUGH / AVERAGE / SOLID / EXCELLENT! all NO_fx. Offline tests
+25/25.
+**IN-GAME RUN band-20261110-190639 (3g1v, muted, --sp-states --from 138 --until 150 --every 1; foreground the Claude
+window, not full screen; foreground held 29/29; save restored + verified, ini sha1 = backup): WORKS** (sheet
+docs/mocks/run_2.04_phrase_end.png). Two phrase ends graded EXCELLENT! ("highway" t144, "friends" t146): no streaks, no
+burst at the now line; at t144 the highway's border lines tinted green for a moment (the kept border flash,
+vocals_highway_border_flash_spawned). SP (t138..t140) and the comet on the line unchanged.
+**FULL-SONG RUN band-20261110-191223 (user: "run full song again"; 3g1v, muted, --sp-states --until 300 --every 2;
+foreground held 39/41: the 2 misses at the outro, desktop visible t192/t194; game quit by itself after 223 s; save
+restored + verified, ini sha1 = backup): song over by t180, YOU ROCK t182..t184, results t198/t200.** All six graded
+phrase ends were EXCELLENT! (t102, t146, t150, t152, t164, t178; sheet docs/mocks/run_2.04_full_song_phrase_ends.png):
+no streaks, no burst at the now line in any. t178: the border flash green, spoken notes as WoR trapezoids ("Thank you
+very much"). Rest of the HUD as in 135230: SP glow on the top line (t108..t112, t136..t140, t164..t168), band rings
+upright, comet / star on the line, no errors in the plugin log (only the two practice-guard lines at load).
+**USER 2026-11-10 "we're down to minor artifacts" (with WoR crops):** xN box + streak box slightly smaller, centred, xN
+gloss darker; vocal SP strip charged: the fill must not move, only the lightning; band SP tube: top + bottom glows
+glowier, lightning 2x junctions (speed ok, also the vocal line's); vocal now line slightly thinner; in SP the line SP
+blue with THE SINGLE star (we show ~3); notes slightly more spaced, thinner, end walls thinner than top/bottom,
+blurrier, sung notes blurred. Measured (user crops, 102 units between the lines): WoR wall centres 9.6..11.4 units
+apart vs ours 14.9; WoR side walls ~4.5 px FWHM, dimmer, vs top ~6 px. Ours in SP: the DE's star emitter makes a star
+every 0.05 s living 1 s (shrinking copies) + VH_SP_FX01 streaks. MOCK docs/mocks/mock_minor_v1.png
+(tools/mock_minor_v1.py <folder of the user crops 4/6/7/8.png>) proposes: A xN + phrase box 0.9x about their centres,
+xN gloss x0.55; B strip: static fill (uncharged rows) + a thin bolt (core 0.8, glow 1.6, amp 1.2 units), no wide
+halo; C SP_ARC tile 55 -> 27, end glows 1.7x brighter, wider; D NOW_W_SCALE 0.40 -> 0.32; E one star at a time (emit
+every 1 s, life 1 s, no shrink, velocity 0), VH_SP_FX01 streaks off; F notes 0.8x tall, walls top/bottom 2.6, ends
+1.8 units, softer, ends 1.5 units in, sung fill soft (blur 1.2 units over the walls). User: "Approve, implement".
+IMPLEMENTED + INSTALLED (mod 2.05 + plugin 2.05, sha1 7a463851..., hash-verified in the game folder; offline 25/25):
+A wor_vocals BOX_K 0.9 (PHRASE about its centre, PP_FILL_BOX insets scaled, NIXIE_DIMS 34.2 x 21.6 -> gen kVNixieW/H;
+the grade word keeps PHRASE_FULL), MULT_GLOSS 66. B _sp_bolt: SP_BOLT_AMP 1.2, SP_BOLT_GLOW / SP_BOLT_CORE (no wide
+halo). C wor_1g SP_ARC tile 27, SP_CAP_HALO_SIZE (20, 8) + SP_CAP_HALO_GAIN 1.7 (wor_art.glow_ellipse gain), bottom
+SP_BOTTOM_TRACE halo 2.2 / 4.4. D NOW_W_SCALE 0.32. E global_sections: the star blocks (both SP tables) emit_rate =
+time = STAR_LIFE 0.5, end colour = start, end scale = STAR_SCALE, velocity 0; the 4 VH_SP_FX01 blocks alpha 0 (checked
+in the decompiled install). F _note_k / _note_outline / _note: NOTE_H_K 0.8, NOTE_EDGE_Y 2.6, NOTE_EDGE_X 1.8,
+NOTE_END_INSET 1.5, blurs in units on both axes (NOTE_GLOW_BLUR 2.0, NOTE_WALL_BLUR 0.16); kVNoteIn regenerated
+(inside rows 0.375..0.602); sung fill: _fill_tex soft top/bottom (FILL_SOFT 1.4), plugin y reach kVFillOverlapY 3.6
+(= NOTE_EDGE_Y + FILL_SPILL 1.0), x as before.
+SEEN IN GAME (user: "Run full song"): run band-20261110-204313 was all black + "screen grab failed" ~t131 (screen
+locked/display off; save restored + verified, ini hash ok); re-run band-20261110-204937 good (99 frames, song ends ~t205,
+black frames after it are transitions; plugin log 2.05, 0 errors). Sheet docs/mocks/run_2.05_minor.png: A boxes 0.9
+centred, darker gloss; B charged strip = static fill + thin moving bolt; C tube denser junctions + brighter caps; D thinner
+line; E one SP star, no streaks; F thinner notes with gaps, thin end walls, soft sung fill. 
+USER: "you did not fix the size of the vocal notes" / "I seriously doubt you implemented everything". Audit 2.04 vs 2.05
+(same frames): xN box 55x33 -> 50x31 px (digit 30 -> 28), strip's charged fill sideways std 33 -> <=18 (bottom rows 0-1),
+now line half-height width 5.7 -> 4.1 px, one star, tube denser: done. NOTES MISSED: in units vs WoR's video (wor_mic,
+1 px a unit; both highways ~102 units): wall spacing WoR 9-10 / 2.04 14.0 / 2.05 11.3; inside / wall peak WoR ~0-0.07 /
+0.26 / 0.37 (the 2.05 glow filled it: a grey bar); back-to-back gap WoR ~7 / 3 / 3 (the 1.5 inset eaten by the glow).
+MOCK docs/mocks/mock_notes_v2.png (tools/mock_notes_v2.py <run> <folder with wor_mic/>: re-draws the run's unsung notes
+with the texture pipeline; calibration re-draw of 2.05 matches spacing 11 / inside 0.40): proposed spacing 10, inside 0,
+gap +3.3 (-> ~6.3). User: "Approve, implement". 2.06 IMPLEMENTED + INSTALLED: NOTE_H_K 0.76, NOTE_EDGE_Y 2.4,
+NOTE_EDGE_X 1.5, NOTE_END_INSET 5.0 (capped at NOTE_END_INSET_MAX 0.15 of the band's middle length), NOTE_GLOW_BLUR 1.2,
+NOTE_WALL_BLUR 0.3, NOTE_GLOW_GROW (1.0, 0.6), NOTE_GLOW_GAIN 1.0 (was hard-coded +2/+1 units, x1.35); build textures =
+the mock's (max texel diff 0); kVFillOverlapY 3.4; kVNoteIn y unchanged (0.375..0.602), x per band; plugin 2.06 sha1
+c801b557..., wor_hud_ui.pak sha1 c1862b9e... (both hash-verified in the game folder); offline 25/25.
+2.06 IN GAME (run band-20261110-213544: the user stopped it at 48 s, no frames; save restored + verified, ini ok): USER "LEFT
+AND RIGHT BORDERS OF THE VOCAL NOTES ARE STILL NOT THINNER AND YOU MADE THE NOTE PRECISION HIT TUBE SMALLER, WHICH I DIDNT
+... ASK FOR". Causes: 256-texel textures stretched along the note (band 11: 0.4 texels a unit) + the glow 1.0 unit past the
+ends vs 0.6 past the top -> ends 2.3-3.5 units FWHM vs top 3.5; the plugin clamps the hit fill to the outline's inside, the
+5-unit end inset cut ~7 units off it (and kVFillOverlapY 3.6 -> 3.4). NEVER let an outline change move the hit fill again.
+MOCK docs/mocks/mock_notes_v3.png (tools/mock_notes_v3.py <run> <folder with wor_mic/>): ends 1.5-1.8 vs top 3.5 at every
+length; fill = 2.05's reach. User: "Approve, implement". 2.07 IMPLEMENTED + INSTALLED: NOTE_W 1024, NOTE_EDGE_X 0.9,
+NOTE_WALL_BLUR (0.45, 0.3), NOTE_GLOW_BLUR (0.9, 1.2), NOTE_GLOW_GROW (0.2, 0.6); note_fill_span(i) = 2.05's inside (256
+texels, ends 1.5 in, walls 1.8) -> gen kVFillIn[12][2], used by the plugin's note_inside for x (y still kVNoteIn);
+FILL_OVERLAP_Y 3.6 fixed (2.05). Build textures = mock (max texel diff 0), fill span = mock's 2.05. The note textures live
+in hud_ghwor.pak (+295 KB, sha1 2d1499d1...), plugin 2.07 sha1 42bb2af0..., WoR_HUD.qb 397564b1... (all hash-verified
+in the game folder); offline 25/25.
+2.07 SEEN IN GAME (user "Run full song"): run band-20261110-223324, 83 frames, save restored + verified, ini ok, log 2.07
+0 errors. Medians over the unsung notes t100..t198: end wall FWHM 2.0 units vs top 4.0 (2.05: 6.0 vs 5.3); the same sung
+note's fill 100 x 20 px (2.05: 99 x 21; the 1 px = 2.05's thicker outline under the fill's soft edge). Sheet
+docs/mocks/run_2.07_notes.png.
+USER on 2.07 (screenshot 10.webp): "the 2 left and right highways in 3 highways are slipping slightly out of frame, we
+also need to a full color calibration on vocals ... the correct yellow tone, as well as the correct star power strike line
+color and opacity; also you still didn't add the blur to the trailing already past portions of notes (including past
+notes as well)". MOCK docs/mocks/mock_vocal_cal_v1.png (tools/mock_vocal_cal_v1.py <run> <folder with wor_mic/ wor_band/>),
+user "Approve, implement". 2.08 IMPLEMENTED + INSTALLED (NOT seen in game yet):
+- A, 3 highways: wor_battle.K3 0.945 + SEP3 15.0 -> 3.4. Done in WoR_HUD_get_highway_pos_and_scale (our theme, 3
+  non-vocal players): Scale.x x K3 and Pos.x + 640 (1 - K3) = 35.2, so the gem container (highway, gems, nowbar,
+  strings, sidebars, FX) narrows about the highway centre. hw_geom.outer_border scales n = 3 the same way, so the wor_mp
+  side pieces follow. Outer corners ~24 units inside 16:9 (2.07: 9 outside). NOTE: with the border scaled too the
+  borders meet at canvas y ~721, not the 717 the mock text said (the mock picture used this same transform).
+- B, colours: NOTE_RGB/CORE/GLOW (255,255,54) (255,255,175) (255,212,35); PAINT_SP_RGB (56,255,255); NOW_CORE/GLOW
+  (165,225,70) (40,160,10); NOW_SP_CORE/GLOW (110,235,245) (0,200,215); the SP line halo WoR_now_halo (NOW_HALO_*,
+  72 units wide, additive, alpha profile from WoR) behind the line in pitch_area, faded with the SP flag by the plugin
+  (vocal_sp_glow). A fill begun in star power is now cyan (kPaintSpRgba; was always yellow).
+- C, soft past fills + trail: the fill is the stretch's box blurred 1.5 units on all four edges, one texture per length
+  band (FILL_TEXS / FILL_BANDS 1..512, sprite FILL_PAD 4.5 wider each side); trail sprites WoR_trail_<i> (one per fill
+  slot) on the fill's right end, min(85, stretch) long, 1 + 0.75 (1 - d/85) the fill's height, blurred 2 units, faded
+  over 0.25 s once the stretch stops growing (TRAIL_*; texture picked by length, kVTrailTex / kVTrailLen). Band
+  textures [1:] ride in the UI pak (theme pak 4.07 MB of 4 MiB).
+- check: tools/check_vocal_cal_208.py -> docs/mocks/check_2.08_vocal_cal.png (built textures with the plugin's layout vs
+  the mock's demo: same shapes, mean diff ~9/255 on the fills; halo profile exact).
+- plugin 2.08 sha1 22ba9629..., hud_ghwor.pak ffea8592..., wor_hud_ui.pak 9dfc081f..., WoR_HUD.qb 287f6baa... (all
+  hash-verified in the game folder); offline 25/25.
+2.08 SEEN IN GAME (user "Run full song"): run band-20261110-232741, 106 frames (black after t184: song over), save
+restored + verified, ini fad65c35 ok, log 2.08 0 errors. Sheet docs/mocks/run_2.08_vocal_cal.png. Highways: outer ones
+fully inside 16:9. Sung fill median 254,253,54 (WoR 255,255,54); SP fill 60,255,255 (WoR 56,255,255); SP halo beyond
+the core 122,80,60,44,33,25,13,6 every 4 units (WoR 120,79,60,45,34,25,14,7). Line cores measured at WoR's scale (crop
+downscaled to 1 px a unit, brightest column): green 105,189,40 (2.07 109,222,77; WoR 84,168,13), SP 81,252,251
+(2.07 119,232,248; WoR 26,208,219). The cores are still brighter than WoR in game (the mock's render underestimated the
+additive bolt by ~15-20 and the halo adds under the SP core): a 2.09 correction (bolt core / glow scaled down) needs a mock.
+User "Yes, mock it" -> docs/mocks/mock_line_cal_v1.png (tools/mock_line_cal_v1.py <2.08 run> <folder with wor_mic/>).
+Findings: the earlier line numbers were polluted (notes / fills / trail crossing the line; WoR's see-through highway
+showing the venue video; cutscene frames). Clean measure = rows with nothing crossing, WoR frames with a plain background
+only, excess over it. WoR's GREEN line also glows ~20 units each side (23 frames on black); the one clean WoR SP frame
+is m073. Render model 'point' (bilinear per pixel, Add) matches 2.07 + 2.08 in game within 6.3 (mean). PROPOSED (awaiting
+approval): NOW_CORE (41,52,51) NOW_GLOW (10,37,7) + a green halo sprite (G_HALO: rgb 30,255,5, 48 wide, shown out of SP);
+NOW_SP_CORE (32,70,50) NOW_SP_GLOW (0,60,44); SP halo refitted to m073 (SP_HALO2: rgb 30,205,205, 64 wide). Model profiles
+match WoR within ~10 at every distance, per-row peaks within 3. Not proposed: WoR's bolt zigzags ~3x ours; WoR's highway
+turns dark blue (0,0,41) in star power.
+USER: "proceed with everything, INCLUDING the 2 suggestions" (+ the spinning star "looks like shit ... few frames when
+spinning ... distorted? not sure if it actually matches? maybe more blue too?").
+2.09 IMPLEMENTED + INSTALLED (NOT seen in game): docs/mocks/mock_line_cal_v2.png (tools/mock_line_cal_v2.py <2.08 run>
+<folder with wor_mic/>): wor_vocals._lightning now draws in on-screen units at 4x, 128 x 256 (NOW_STROKE_K 0.32 = the
+strokes' tuned size, NOW_W_SCALE 0.50 = the sprite only), zigzag NOW_ZIG g 2.55 / sp 3.56 x 2.08's (wobble = WoR's 0.56 /
+0.86 units); colours NOW_GLOW/CORE (10,38,7) (40,54,45), NOW_SP_GLOW/CORE (0,64,45) (30,74,52); green glow sprite
+WoR_now_ghalo (NOW_G_HALO_*, plugin fades it OUT in SP: vocal_sp_glow(e, true)); SP halo refitted (rgb 30,205,205, 64
+wide); the blue SP highway WoR_sp_bg (SP_BG_*, 0,0,63 at 0.65 = 0,0,41 over black; in the window over bG, z 0.5, faded in
+with the flag). Model (2.08 generator) vs 2.07 + 2.08 runs 6.3; all NOW frames but NOW_TEX[0] in the UI pak (theme pak
+3.97 MB). WARNING learned: a slice edit whose end marker came BEFORE its start duplicated ~9 KB of wor_vocals.py (the
+2.08 colour block came back after the 2.09 one); fixed, check slice markers' order.
+plugin 2.09 sha1 00683399..., hud_ghwor.pak 7a57386e..., wor_hud_ui.pak dbec4c7d..., WoR_HUD.qb b62ebc29... (all
+hash-verified in the game folder); offline 25/25.
+STAR (mock only, awaiting approval): docs/mocks/mock_star_v1.png (tools/mock_star_v1.py). Causes: _star subtracted 63
+from every pixel to drop Star03's inner fill and so also deleted its outer glow (thin aliased stroke); the DE emitter gives
+each new star (every 0.5 s since 2.05) a random angle and spin -500..500 deg/s, so it jumps twice a second. Proposed: only
+the flood-filled inside removed (glow kept), spin fixed 288 deg/s from angle 0 (0.5 s x 288 = 2 x 72 deg: seamless), colour
+64,128,128 -> 60,202,218 (WoR m073 brightest 10 % 48,214,254; proposed over the 2.09 line 47,210,253).
+2026-11-11 USER "Approve star, run song": STAR IMPLEMENTED (wor_vocals._star = mock_star_v1.star_tex_new, texture diff 0;
+STAR_SPIN 288 / STAR_RGB 60,202,218; one_star sets start+end colour, start_angle_spread 0, min/max_rotation 288). No plugin
+change (still 2.09, sha1 00683399...). gems paks ghwor 79322fd0 / gh3 c322ebd3 / ghwt 35576c73 / flat 0be4de0a, QB
+e6cf624b, hud_ghwor 7a57386e, ui dbec4c7d: built = installed. Offline 25/25.
+FULL SONG band-20261111-004252 (106 frames, save restored verified, ini fad65c3544cc, log 2.09 / 0 errors).
+tools/measure_209.py <2.09 run> <2.08 run> <folder with wor_mic/>; sheet docs/mocks/run_2.09_star.png. Line core / glow
+at 0/2/4/6/8 units (green rows of G): WoR g 146/103/61/45/31, 2.09 g 143/97/65/49/38 (MATCH; 2.08 188/34/0/0/0);
+WoR sp 137/117/84/69/58, 2.09 sp 116/106/53/33/30 (TOO DIM: halo ~0.6x), model predicted 189/101/75/79(-8u).
+CAUSE (seen on the sheet): WoR_sp_bg (normal blend, alpha .65, z 0.5 in window) is drawn OVER WoR_now_halo (z 0.45) and
+ties with the line (z 0.5): the halo is mostly covered by the blue. Fix (not done, needs the user's OK): the bg below
+the halo (z < 0.44, above the vocal highway's own black). Blue bg itself OK (0,0,41 measured, = SP_BG). Star: glow
+kept, bluer (stroke 70,229,254 vs 2.08 66,253,254); the old brightest-10 % measure saturates on the comet's white core.
+USER "Yes, fix and re-run": WoR_sp_bg z 0.5 -> 0.3 (QB b6671981). FULL SONG band-20261111-021659 (81 frames, save
+verified, ini fad65c3544cc, log 2.09 / 0 errors); sheet docs/mocks/run_2.09b_sp_glow.png. SP line now 188/154/105/91/78
+(G at 0/2/4/6/8 u) = the model's prediction, but WoR 137/117/84/69/58: now ~1.35x TOO BRIGHT (the 2.09 halo refit was
+solved with the halo under the blue). Green unchanged (match). Needs a recalibration mock (user OK first).
+USER (mid-run): "the fireball star should be spinning and the fireball should be hidden when the star is there".
+2.10 BUILT + INSTALLED (not run): star min/max_rotation 288/288 -> 0/144 (they read as birth / death ANGLES swept
+over the life, not a speed: 288/288 stood still, the DE's -500..500 = 2000 deg/s "few frames"; to confirm on video);
+SP sparks (cyan Spark01 in scrolling_sp / static_sp: the white-hot ball) start/end alpha 0. QB 48bad9e6, paks unchanged,
+offline 25/25. OPEN: t136 in both runs shows the ball with NO star (star gaps?): with the ball hidden that moment
+shows nothing; check on the 2.10 run's video (capture_band --video).
+USER "Yes, run with video": FULL SONG + VIDEO band-20261111-023428 (3g1v.mkv from T+90 s; save verified, ini
+fad65c3544cc, log 2.09 / 0 errors). tools/star_spin.py <run> <from> <to> [png]: the star's angle per video frame (5-fold
+phase). RESULT: the fireball is gone in star power (OK). The star does NOT spin: each star keeps ONE angle all its 0.5 s
+life, a different one per star (~0, 40, 29, 24 deg): min/max_rotation are a RANDOM STATIC ANGLE per particle (no
+angular velocity in the DE's particles at all; 288/288 = always 288 = 0 mod 72; the DE's -500..500 = a random angle
+per star, its "spin" was stars replacing each other at random angles). start_angle_spread is not the sprite's angle.
+Star present through star power (no gaps beyond SP start / end). PROPOSED (needs the user's OK): the star as a sprite in
+pitch_indicator (moves with the comet), our Star03 texture, STAR_RGB, Add, faded by the SP flag (vocal_sp_glow) and
+turned by the plugin's set_rot at STAR_SPIN 288 deg/s; the particle star hidden.
+USER "Yes, build it" + "Run with video": 2.10 BUILT + INSTALLED + RUN. WoR_sp_star (STAR_SPR_TEX WoR_HUD_vstar_spr =
+_star(), theme pak; 35.84 units = the particle's size; pos_anchor (0,0) like fireball_bg - the helper's default (-1,-1)
+put it 12 units off, caught before the run; z 10.6, Add, rgba STAR_RGB) in pitch_indicator; plugin 2.10: kVStarSpr ->
+vocal_sp_glow + set_rot(fmod(now() * kVStarSpin, 2 pi)); particle star alpha 0, rotation 0/0. Plugin fb081b2a, hud_ghwor
+cd06211c, QB f86f9419, ui dbec4c7d, gems unchanged; offline 25/25.
+FULL SONG + VIDEO band-20261111-030401 (save verified, ini fad65c3544cc, log 2.10 / 0 errors, foreground 44/47).
+Video: the star SPINS (~290 deg/s over 0.93 s, counter-clockwise on screen; the video repeats some frames), tips 23.0 px
+from the centre (particle 22.9), centred on the line (x 61.3 vs 61.2), follows the pitch; no fireball. Sheet
+docs/mocks/run_2.10_star_spin.png (30 consecutive frames). OPEN: SP line glow ~1.35x WoR's (recalibration mock).
+USER "Yes, mock it": docs/mocks/mock_sp_glow_v1.png (tools/mock_sp_glow_v1.py <run 021659> <folder with wor_mic/>),
+AWAITING APPROVAL. Model (L2.render, halo + blue layer) vs the z 0.3 game 0.9 (G, B, 0..20 u): trusted. WoR reference
+m073 ONLY (the other "SP" frames: cutscenes m127-130, yellow note m092, notes / fills glowing beside the line - my
+earlier 12-frame "WoR sp" medians were polluted). 2.10 vs m073: bolt OK at the line (1.07x), glow 1.3-1.5x from 2 u.
+Proposed: NOW_HALO_RGB (30,205,205) -> (29,197,205), NOW_HALO_PROF -> ((0,.545),(2,.45),(4,.359),(6,.316),(8,.264),
+(10,.207),(12,.172),(14,.141),(16,.102),(20,.054),(24,.03),(28,.012),(32,0)); NOW_SP_CORE (30,74,52) -> (30,111,78),
+NOW_SP_GLOW (0,64,45) -> (0,70,50) (bolt row peak 34,197,172 = WoR 34,196,174). Error vs m073 16.1 -> 1.6.
+USER "the star needs to be blurrier": docs/mocks/mock_star_blur_v1.png (tools/mock_star_blur_v1.py <run 030401>
+<folder with wor_mic/>), AWAITING A PICK. Fit (texture rotated / placed / gaussian + gain, line columns and per-column
+glow out): 2.10 game blur 0.1-0.2 u, size 35.8 (fit OK), light ~155; WoR m073 at our size: one blur 5.6 u, light ~520
+(x3.3) but that renders a blob (C); WoR's star stays star-shaped: a soft star + a glow copy (2-layer fit unstable on one
+smeared frame). Variants B 1.5 u; C one blur 5.6 x3.3; D soft 1.5 (x1.3) + glow 5 (x2.0) (closest to WoR, recommended);
+E soft 2.5 + glow 6. Implementation: bake both layers into the sprite's texture on a 2x canvas (128 px, dims x2) so the
+glow is not cut; check the alpha stays <= 1 (else raise the rgb). The SP glow mock (above) is also still awaiting approval.
+USER "D, plus the glow mock": 2.11 BUILT + INSTALLED (NOT run). wor_vocals: NOW_SP_CORE/GLOW, NOW_HALO_RGB/PROF =
+mock_sp_glow_v1's (that mock now hard-codes the 2.10 values); star: _star_spr() = _star's alpha on a 2x canvas (128 px),
+gaussian STAR_SOFT (1.5 u, x1.3) + STAR_GLOW (5 u, x2.0), peak 1.0 (asserted <= 1), STAR_SPR_DIMS 71.68 (x2: the star
+itself the same size); built texture vs mock D max 0.005 alpha (1.1 levels). Plugin unchanged (2.10, fb081b2a; names.h
+keys the same). hud_ghwor 0b783632 (3,989,504 bytes < 4 MiB), wor_hud_ui 30af3f81, QB 40981408, gems unchanged: built =
+installed. Offline 25/25.
+USER "Run with video": run 1 band-20261111-040015 quit by itself at 21 s during the boot (exit 0, no dump, plugin log
+stopped after the boot hooks, ReShade device reset 1 s before; save restored verified): a one-off (2.11 adds only
+12 KB to the theme pak) - the retry ran clean. FULL SONG + VIDEO band-20261111-040147 (106 frames, foreground 56/56,
+save verified, ini fad65c3544cc, log 2.10 / 0 errors). SP line glow vs m073 (mean |err| G,B 0..20 u): 2.10 16.1 ->
+2.11 2.9 (mock 1.6). Star (one-blur fit, same fitter): game sigma 2.6-2.9 u, gain 445-506, size 35.7-35.9 vs mock D
+2.83 / 483 / 35.9: matches; still spins. Sheet docs/mocks/run_2.11_star_glow.png.
+Not committed yet (user: commit + push only when asked).
+2026-11-25 re-check on the 2.11 run 040147: spoken notes (done in 2.01-2.03, user "Trapezoids look good") still right
+- t174: 5 spaced trapezoids for "Thank you ve-ry much", no red bars; log: 5 spoken notes, pushes 0 / 27.8 / ... as
+125649. Ultrawide done: both vocal lines span x 0..2559 at 2560x1080. Not seen yet (no song moment for it): a cyan
+spoken fill in SP, and the fill with a real singer (the bot counts as sung).
+FULL-SONG RUN band-20261126-015039 (user "RUN THE SONG"; 3g1v muted, --sp-states --until 300 --every 2; foreground Beeper
+windowed, held 53/53; save restored verified, ini fad65c3544cc; log 2.10 / 0 errors, 5 spoken notes): all clean. SP
+t108-110 / t136-138 / t164-166 (star on the line, blue bg, glow), spoken t176 coming as 5 trapezoids, t178 four filled
+yellow + "much" filled up to the now line, t180 gone; YOU ROCK t182, results t192 (5 stars). Sheets
+docs/mocks/run_2.11b_full_song.png, run_2.11b_spoken.png.
+OPEN: commit + push (when asked); the 370 ms vocal lag question for the user.
 User feedback (WoR frames in the session) -> docs/mocks/mock_vocal_wor_v1.png (tools/mock_vocal_wor_v1.py, drawn on
 band-20261110-034744). Findings, all measured on that run (2560x1080, 1.5 px per canvas unit):
 - **Vocal highway lines:** WoR draws top_outline_middle / bottom_outline_middle with texture `outline` (z_in_game,

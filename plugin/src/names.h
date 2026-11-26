@@ -125,8 +125,8 @@ static const float kLevelPt[65][2] = {
 // charging top edge (glow[0]) for level i / 64: centre x at the level's height, x scale vs its base (kEdgeSX)
 static const float kEdgeSX = 1.29938f, kEdgeSY = 0.96250f;
 static const float kEdgeFit[65][2] = {
-	{ 895.91f, 1.0524f }, { 894.65f, 1.0524f }, { 893.40f, 1.0524f }, { 892.14f, 1.0524f },
-	{ 890.69f, 1.0238f }, { 889.36f, 1.0167f }, { 888.11f, 1.0167f }, { 886.84f, 1.0143f },
+	{ 895.96f, 1.0762f }, { 894.70f, 1.0762f }, { 893.45f, 1.0762f }, { 892.19f, 1.0762f },
+	{ 890.79f, 1.0333f }, { 889.36f, 1.0167f }, { 888.11f, 1.0167f }, { 886.84f, 1.0143f },
 	{ 885.24f, 0.9810f }, { 883.94f, 0.9810f }, { 882.66f, 0.9786f }, { 881.41f, 0.9786f },
 	{ 880.16f, 0.9786f }, { 878.71f, 0.9595f }, { 877.04f, 0.9619f }, { 875.76f, 0.9643f },
 	{ 874.51f, 0.9643f }, { 873.04f, 0.9429f }, { 871.59f, 0.9286f }, { 870.34f, 0.9286f },
@@ -202,16 +202,41 @@ static const uint32_t kVSpGlow = 0x1bbc4b8d;
 static const uint32_t kVocalSpFlag = 0xa9aedfd3;
 static const float kStreakNumZ = 13.2013f;   // the note streak under the score (shown from 10)
 static const float kPaintH = 11.00f;
-static const uint32_t kPaintRgba = 0xff3cf4ff;   // r, g, b, a bytes
-static const uint32_t kPaintSpRgba = 0xffffff78;
-static const uint32_t kVFill = 0xa0242c74;   // WoR_HUD_vfill: 1.92 sung-note fill pool
+static const uint32_t kPaintRgba = 0xff36ffff;   // r, g, b, a bytes
+static const uint32_t kPaintSpRgba = 0xffffff38;
+static const uint32_t kVFill = 0x62710102;   // WoR_HUD_vfill_0: 1.92 sung-note fill pool
+// 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite
+// FILL_PAD wider than the stretch each side; the trail behind the now line, one texture per length
+static const uint32_t kVFillTex[19] = { 0x62710102, 0x15763194, 0x8c7f602e, 0xfb7850b8, 0x651cc51b, 0x121bf58d, 0x8b12a437, 0xfc1594a1, 0x6caa8930, 0x1badb9a6, 0xd1ae11c0, 0xa6a92156, 0x3fa070ec, 0x48a7407a, 0xd6c3d5d9, 0xa1c4e54f, 0x38cdb4f5, 0x4fca8463, 0xdf7599f2 };
+static const float kVFillBand[19] = { 1.000f, 1.414f, 2.000f, 2.828f, 4.000f, 5.657f, 8.000f, 11.314f, 16.000f, 22.627f, 32.000f, 45.255f, 64.000f, 90.510f, 128.000f, 181.019f, 256.000f, 362.039f, 512.000f };
+static const float kVFillPad = 4.500f;
+static const uint32_t kVTrailTex[23] = { 0x5ae3471c, 0x2de4778a, 0xb4ed2630, 0xc3ea16a6, 0x5d8e8305, 0x2a89b393, 0xb380e229, 0xc487d2bf, 0x5438cf2e, 0x233fffb8, 0x2b99bee5, 0x5c9e8e73, 0xc597dfc9, 0xb290ef5f, 0x2cf47afc, 0x5bf34a6a, 0xc2fa1bd0, 0xb5fd2b46, 0x254236d7, 0x52450641, 0x00b4ed26, 0x77b3ddb0, 0xeeba8c0a };
+static const float kVTrailLen[23] = { 2.000f, 2.378f, 2.828f, 3.364f, 4.000f, 4.757f, 5.657f, 6.727f, 8.000f, 9.514f, 11.314f, 13.454f, 16.000f, 19.027f, 22.627f, 26.909f, 32.000f, 38.055f, 45.255f, 53.817f, 64.000f, 76.109f, 85.000f };
+static const float kVTrailD = 85.00f, kVTrailK = 0.750f, kVTrailPad = 6.000f, kVTrailFade = 0.250f;
+static const uint32_t kVNowHalo = 0x6e53f219;   // WoR_HUD_vnow_halo: 2.08 SP line halo
+static const uint32_t kVNowGHalo = 0x65a59f30;   // WoR_HUD_vnow_ghalo: 2.09 green line glow (out of SP)
+static const uint32_t kVSpBg = 0xb9a11352;   // WoR_HUD_vsp_bg: 2.09 the blue highway in SP
+static const uint32_t kVStarSpr = 0xf7c59266;   // WoR_HUD_vstar_spr: 2.10 the spinning SP star
+static const float kVStarSpin = 5.026548f;   // rad/s (288 deg/s)
+// 2.01: spoken notes as WoR bumps on the bottom line (tools/wor_vocals.py SPK_*): the DE spoken sprites (blank texture),
+// the pool pieces (left cap, middle, right cap, fill), geometry (root units) and the fill colours
+static const uint32_t kVSpkSrc = 0x884ed9a9;   // WoR_HUD_vspk_src
+static const uint32_t kVSpk[4] = { 0x67f9cf28, 0x10feffbe, 0x9df6f24b, 0x872c2636 };
+static const int kVSpkPool = 12;
+static const float kVSpkH = 11.00f, kVSpkCap = 4.50f, kVSpkTopMin = 32.00f, kVSpkGap = 8.00f;
+static const float kVSpkPieceY = 118.00f, kVSpkMargin = 2.00f, kVSpkCapW = 8.00f;
+static const float kVSpkFillY = 135.75f;   // the fill centre (root y)
+static const uint32_t kVSpkRgba = 0xff36ffff;
+static const uint32_t kVSpkSpRgba = 0xffffdc28;
 // 1.94: each note band's rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),
 // and how far the fill reaches into the walls (canvas units)
-static const float kVNoteIn[12][4] = { { 0.31543f, 0.68457f, 0.33594f, 0.64062f }, { 0.22363f, 0.77637f, 0.33594f, 0.64062f }, { 0.15918f, 0.84082f, 0.33594f, 0.64062f }, { 0.11230f, 0.88770f, 0.33594f, 0.64062f }, { 0.08008f, 0.91992f, 0.33594f, 0.64062f }, { 0.05664f, 0.94336f, 0.33594f, 0.64062f }, { 0.04004f, 0.95996f, 0.33594f, 0.64062f }, { 0.02832f, 0.97168f, 0.33594f, 0.64062f }, { 0.01953f, 0.98047f, 0.33594f, 0.64062f }, { 0.01562f, 0.98438f, 0.33594f, 0.64062f }, { 0.01074f, 0.98926f, 0.33594f, 0.64062f }, { 0.00781f, 0.99219f, 0.33594f, 0.64062f } };
-static const float kVFillOverlap = 0.750f;
+static const float kVNoteIn[12][4] = { { 0.24463f, 0.75537f, 0.37500f, 0.60156f }, { 0.21704f, 0.78296f, 0.37500f, 0.60156f }, { 0.19727f, 0.80273f, 0.37500f, 0.60156f }, { 0.15723f, 0.84277f, 0.37500f, 0.60156f }, { 0.11157f, 0.88843f, 0.37500f, 0.60156f }, { 0.07910f, 0.92090f, 0.37500f, 0.60156f }, { 0.05566f, 0.94434f, 0.37500f, 0.60156f }, { 0.03955f, 0.96045f, 0.37500f, 0.60156f }, { 0.02808f, 0.97192f, 0.37500f, 0.60156f }, { 0.01953f, 0.98047f, 0.37500f, 0.60156f }, { 0.01416f, 0.98584f, 0.37500f, 0.60156f }, { 0.01025f, 0.98975f, 0.37500f, 0.60156f } };
+// 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline
+static const float kVFillIn[12][2] = { { 0.29492f, 0.70508f }, { 0.20801f, 0.79199f }, { 0.14844f, 0.85156f }, { 0.10547f, 0.89453f }, { 0.07422f, 0.92578f }, { 0.05273f, 0.94727f }, { 0.03711f, 0.96289f }, { 0.02637f, 0.97363f }, { 0.01953f, 0.98047f }, { 0.01465f, 0.98535f }, { 0.00977f, 0.99023f }, { 0.00684f, 0.99316f } };
+static const float kVFillOverlap = 0.750f, kVFillOverlapY = 3.600f;   // 2.05: up / down
 static const float kVNowRootX = 118.000f;   // 1.93: the visible now line, highway root x
 static const float kVLineL = -221.00f, kVLineR = 880.00f;   // the highway lines' ends (root x)
-static const float kVNixieZ = 0.2f, kVNixieW = 38.00f, kVNixieH = 24.00f;
+static const float kVNixieZ = 0.2f, kVNixieW = 34.20f, kVNixieH = 21.60f;
 static const uint32_t kVMultTex[8] = { 0xc894491c, 0x519d18a6, 0x269a2830, 0xb8febd93, 0x7d811d25, 0x94e2b810, 0x7aecd93c, 0x9d54f43b };
 static const float kVNowSnap =14.00f;   // 1.93: a fill starting this far in starts at the note
 static const uint32_t kPhraseStart = 0x5abfea6f;   // 1.93: WoR_HUD_vocal_phrase_watch
@@ -221,6 +246,11 @@ static const uint32_t kGetReadyFlag =0xf192fb23;   // 1.91: WoR_HUD_vocal_get_re
 static const uint32_t kVGetReady = 0x7447d770;   // WoR_HUD_v_getready
 static const uint32_t kVSpFill = 0xc99bedbf;   // the vocalist's star power strip segments
 static const uint32_t kVSpTip = 0x9c6e124e;   // the white tip at a segment's fill end
+// 2.00: the strip's charged lightning (one sprite per segment, found by its z), its frames, and the segments' x
+static const uint32_t kVSpBolt[8] = { 0x46f5be7e, 0x31f28ee8, 0xa8fbdf52, 0xdffcefc4, 0x41987a67, 0x369f4af1, 0xaf961b4b, 0xd8912bdd };
+static const float kVSpBoltZ = 0.1447f, kVSpBoltFps = 24.0f;
+static const float kVSpSegX0 = 147.000f, kVSpSegLen = 78.000f;
+static const float kMpFillLift = 3.00f;   // 2.00: a turned (band) tube's fill, up along the tube (tube units)
 // 1.89: the vocalist's phrase box, filled live (found by its z): texture, colours (r | g << 8 | b << 16 | a << 24)
 // and the levels where they change
 static const uint32_t kVPpFill = 0x4f0f9f11;

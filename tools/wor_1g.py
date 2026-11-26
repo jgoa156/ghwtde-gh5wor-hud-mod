@@ -112,7 +112,8 @@ OUTER_SHADOW_TARGETS = {'score_back': None, 'streak_box': None, 'band_hud_star_o
 RAIL_Z = {'rm_shadow': 3.01, 'sp_shadow': 3.01, 'rm_gap0': 3.012, 'rm_gap1': 3.012, 'sp_gap0': 3.012, 'sp_gap1': 3.012,
           'rm_back': 3.015, 'sp_back': 3.015, 'lights_bg': 3.02, 'red_light': 3.04, 'yellow_light': 3.04,
           'green_light': 3.04, 'sp_base': 3.02, 'sp_marker': 3.08,
-          'needle_anchor': 3.09, 'side_meter_needle': 3.09, 'side_meter_red_ON': 3.06, 'nixie': 0.05}
+          'needle_anchor': 3.09, 'side_meter_needle': 3.09, 'side_meter_red_ON': 3.06, 'nixie': 0.05,
+          'nixie_stick': 0.049}   # under the ring; not 0.05: the plugin's badge test (is_our_badge)
 RAIL_Z.update({f'sp_seg{i}': 3.05 for i in range(6)})
 RAIL_Z['sp_clip'] = 3.05
 RAIL_Z.update({f'sp_feather{k}': 3.05 for k in range(32)})
@@ -356,7 +357,8 @@ SP_PLASMA_NAMES = [f'WoR_HUD_spplasma_{i:03d}' for i in range(SP_PLASMA_FRAMES)]
 SP_TEX_SS, SP_PLASMA_SS = 1, 1
 SP_SS_NAMES = ('WoR_HUD_sp_base', 'WoR_HUD_spfull', 'WoR_HUD_spfull_b', 'WoR_HUD_spneon_bottom', 'WoR_HUD_spneon_w',
                'WoR_HUD_spneon_c')
-SP_ARC = dict(tile=55, overlap=6, glow_rgb=(110, 255, 235))   # 2026-11-06 (user: the charged lightning needs more
+SP_ARC = dict(tile=27, overlap=6, glow_rgb=(110, 255, 235))   # 2.05 (user 2026-11-10: "twice its junctions"; was 55)
+#   # 2026-11-06 (user: the charged lightning needs more
 # junctions, like WoR's, and its colours): WoR's bolt tiled near its 4:1 aspect, a white core in a cyan glow
 SP_PLASMA_COLOURS = dict(base=(2, 113, 94), hot=(4, 129, 94), dark=(1, 84, 84))   # x1.09: charged fill (88,165,157) vs WoR (96,180,171)   # calibration 2026-10-28: WoR's teal (was light blue)
 #   # lighter blue, less white wash:
@@ -375,10 +377,12 @@ SP_EDGE_GEOM = dict(width=21.0,   # 2026-11-06: the glass interior is 22.0 wide 
 SP_CAP_ROT = 6.5                              # 2026-10-28: the top glow lies along WoR's fill-top slope (was the needle's 37)
 SP_CAP_CORE_SIZE = (12, 3)   # user 2026-10-28: top arc ~2 px thinner (was 4 / 8)
 #                   # top glow ellipses (texels; the sprite's x scale is k * SP_NEON_X_K)
-SP_CAP_HALO_SIZE = (15, 6)
+SP_CAP_HALO_SIZE = (20, 8)                   # 2.05 (user 2026-11-10: the top + bottom glows "glowier"; mock_minor_v1 C): was (15, 6)
+SP_CAP_HALO_GAIN = 1.7                       # the halo's falloff x this before clipping: a broader bright core
 SP_NEON_TOP_CORE = (215, 255, 245)           # compare_wor 2026-10-28: top glow (172,255,255) vs WoR (163,255,245)
 SP_BOTTOM_ARC_SHIFT = (1.0 + 2 / 1.5, 2.0 + 4 / 1.5)   # user 2026-10-28: 2 px right, 4 px down more (1080p px; canvas units)
-SP_BOTTOM_TRACE = dict(core_px=1.7, halo_blur=1.7, halo_gain=2.6, inset=0.6)   # user 2026-10-28: 1.0 / 1.3 'too thin'   # user 2026-10-28: thinner, a perfect arc on the tube's bottom: traced along the fill's own bottom contour
+SP_BOTTOM_TRACE = dict(core_px=1.7, halo_blur=2.2, halo_gain=4.4, inset=0.6)   # 2.05: halo 1.7x, wider (was 1.7 / 2.6)
+#   # user 2026-10-28: 1.0 / 1.3 'too thin'   # user 2026-10-28: thinner, a perfect arc on the tube's bottom: traced along the fill's own bottom contour
 SP_BAKE_BOTTOM_ARC = True                   # 2026-10-28: the sprite alone (the baked copy sat ~8 px over the cap)
 SP_NEON_BOTTOM_TINT = (70, 255, 235)        # 2026-10-28: the bottom arc = WoR's SB_Tubeglow01 in this colour (WoR's bottom ~(100..144,255,245))
 SP_NEON_BOTTOM_GAIN = 0.7   # 2026-10-28: ours (170..201,255,255) vs WoR (100..144,255,245)
@@ -895,6 +899,38 @@ BADGE_SHIFT = (-4.05, -19.87)
 LIGHT_SHIFT = (-4.05, -19.87)    # the streak marks sit inside the badge art's holder bar
 # GH3:WoR career_hud_2d_elements light positions in badge-crop px (light0 = lowest); each image holds 2 of 10 marks
 LED_CROP = [(58.0, 80.0), (48.0, 63.0), (38.0, 46.0), (28.0, 29.0), (18.0, 12.0)]
+# 2.04 (user 2026-11-10: "the streak meters (xN boxes) on highways for 3 players are tilted"; mock_vocal_fixes_v1 B
+# approved): every badge image is cut in two, the stick (the same in all eight images: MULT_STICK) and the ring with
+# its short arm (the badge, which takes the DE's multiplier textures). Both turn with the rail; on the band highways
+# (wor_mp.mult_desc) the ring turns back by the rail map's rotation, about the stick's end (its anchor), so it stands
+# upright like WoR's while the stick and the lights stay along the rail
+BADGE_RING = (113.5, 96.5, 41.0)           # ring centre (crop px) and the rim's outer radius + 1 (wor_battle.VISOR_RING)
+BADGE_ARM = (50, 101, 84, 126)             # the short arm joining the ring to the stick's end (wor_battle.VISOR_ARM)
+MULT_STICK = 'WoR_HUD_mult_stick'
+
+
+def badge_masks(size):
+    """(ring + arm, stick) masks of a badge image (`size` px, the art at the top left), hard-edged so the two halves
+    add up to the whole image"""
+    import numpy as np
+    ya, xa = np.mgrid[0:size[1], 0:size[0]]
+    x0, y0, x1, y1 = BADGE_ARM
+    ring = (np.hypot(xa - BADGE_RING[0], ya - BADGE_RING[1]) <= BADGE_RING[2]) |         ((xa >= x0) & (xa <= x1) & (ya >= y0) & (ya <= y1))
+    return ring, ~ring
+
+
+def split_badge(path, stick_out=None):
+    """keep only the ring + arm in the badge png at `path`; the stick part saved as `stick_out` when given"""
+    import numpy as np
+    from PIL import Image
+    im = np.asarray(Image.open(path).convert('RGBA')).copy()
+    ring, stick = badge_masks((im.shape[1], im.shape[0]))
+    if stick_out:
+        st = im.copy()
+        st[..., 3] = np.where(stick, st[..., 3], 0)
+        Image.fromarray(st).save(stick_out)
+    im[..., 3] = np.where(ring, im[..., 3], 0)
+    Image.fromarray(im).save(path)
 
 
 def badge_point(top, turn, q):
@@ -912,6 +948,8 @@ def player_meter():
               dims=(32, 32), scale=(BADGE_K, BADGE_K), rot=turn, z=6.5, texture=LIGHT_MARKER)
             for i, q in enumerate(LED_CROP)]
     root = E('container', 'ContainerElement', dims=(1280, 720), just=(-1, -1), children=[
+        E('nixie_stick', 'SpriteElement', pos=badge, dims=BADGE_TEX, just=just, scale=(BADGE_K, BADGE_K), rot=turn,
+          z=6.0, texture=MULT_STICK),
         E('nixie', 'SpriteElement', pos=badge, dims=BADGE_TEX, just=just, scale=(BADGE_K, BADGE_K), rot=turn, z=6.0,
           texture='WoR_HUD_mult_1'),
         *leds,

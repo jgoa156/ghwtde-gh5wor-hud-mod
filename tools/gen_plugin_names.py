@@ -160,17 +160,45 @@ def main():
             f'static const uint32_t kPaintRgba = 0x{(255 << 24) | (wor_vocals.PAINT_RGB[2] << 16) | (wor_vocals.PAINT_RGB[1] << 8) | wor_vocals.PAINT_RGB[0]:08x};   // r, g, b, a bytes',
             f'static const uint32_t kPaintSpRgba = 0x{(255 << 24) | (wor_vocals.PAINT_SP_RGB[2] << 16) | (wor_vocals.PAINT_SP_RGB[1] << 8) | wor_vocals.PAINT_SP_RGB[0]:08x};',
             f'static const uint32_t kVFill = 0x{qbkey(wor_vocals.FILL_TEX):08x};   // {wor_vocals.FILL_TEX}: 1.92 sung-note fill pool',
+            '// 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite',
+            '// FILL_PAD wider than the stretch each side; the trail behind the now line, one texture per length',
+            f'static const uint32_t kVFillTex[{len(wor_vocals.FILL_TEXS)}] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.FILL_TEXS) + ' };',
+            f'static const float kVFillBand[{len(wor_vocals.FILL_BANDS)}] = {{ ' + ', '.join(f'{v:.3f}f' for v in wor_vocals.FILL_BANDS) + ' };',
+            f'static const float kVFillPad = {wor_vocals.FILL_PAD:.3f}f;',
+            f'static const uint32_t kVTrailTex[{len(wor_vocals.TRAIL_TEX)}] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.TRAIL_TEX) + ' };',
+            f'static const float kVTrailLen[{len(wor_vocals.TRAIL_LENS)}] = {{ ' + ', '.join(f'{v:.3f}f' for v in wor_vocals.TRAIL_LENS) + ' };',
+            f'static const float kVTrailD = {wor_vocals.TRAIL_D:.2f}f, kVTrailK = {wor_vocals.TRAIL_K:.3f}f, kVTrailPad = {wor_vocals.TRAIL_PAD:.3f}f, '
+            f'kVTrailFade = {wor_vocals.TRAIL_FADE:.3f}f;',
+            f'static const uint32_t kVNowHalo = 0x{qbkey(wor_vocals.NOW_HALO_TEX):08x};   // {wor_vocals.NOW_HALO_TEX}: 2.08 SP line halo',
+            f'static const uint32_t kVNowGHalo = 0x{qbkey(wor_vocals.NOW_G_HALO_TEX):08x};   // {wor_vocals.NOW_G_HALO_TEX}: 2.09 green line glow (out of SP)',
+            f'static const uint32_t kVSpBg = 0x{qbkey(wor_vocals.SP_BG_TEX):08x};   // {wor_vocals.SP_BG_TEX}: 2.09 the blue highway in SP',
+            f'static const uint32_t kVStarSpr = 0x{qbkey(wor_vocals.STAR_SPR_TEX):08x};   // {wor_vocals.STAR_SPR_TEX}: 2.10 the spinning SP star',
+            f'static const float kVStarSpin = {wor_vocals.STAR_SPIN * 3.141592653589793 / 180:.6f}f;   // rad/s ({wor_vocals.STAR_SPIN:.0f} deg/s)',
+            '// 2.01: spoken notes as WoR bumps on the bottom line (tools/wor_vocals.py SPK_*): the DE spoken sprites (blank texture),',
+            '// the pool pieces (left cap, middle, right cap, fill), geometry (root units) and the fill colours',
+            f'static const uint32_t kVSpkSrc = 0x{qbkey(wor_vocals.SPK_SRC_TEX):08x};   // {wor_vocals.SPK_SRC_TEX}',
+            f'static const uint32_t kVSpk[4] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.SPK_TEX) + ' };',
+            f'static const int kVSpkPool = {wor_vocals.SPK_POOL};',
+            f'static const float kVSpkH = {wor_vocals.SPK_H:.2f}f, kVSpkCap = {wor_vocals.SPK_CAP:.2f}f, kVSpkTopMin = {wor_vocals.SPK_TOP_MIN:.2f}f, kVSpkGap = {wor_vocals.SPK_GAP:.2f}f;',
+            f'static const float kVSpkPieceY = {wor_vocals.SPK_PIECE_Y:.2f}f, kVSpkMargin = {wor_vocals.SPK_MARGIN:.2f}f, kVSpkCapW = {wor_vocals.SPK_CAP_W:.2f}f;',
+            f'static const float kVSpkFillY = {wor_vocals.SPK_LINE_TOP + 2.5 + wor_vocals.SPK_FILL_DY:.2f}f;   // the fill centre (root y)',
+            f'static const uint32_t kVSpkRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_RGB[2] << 16) | (wor_vocals.SPK_FILL_RGB[1] << 8) | wor_vocals.SPK_FILL_RGB[0]:08x};',
+            f'static const uint32_t kVSpkSpRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_SP_RGB[2] << 16) | (wor_vocals.SPK_FILL_SP_RGB[1] << 8) | wor_vocals.SPK_FILL_SP_RGB[0]:08x};',
             '// 1.94: each note band\'s rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),',
             '// and how far the fill reaches into the walls (canvas units)',
             f'static const float kVNoteIn[{len(wor_vocals.NOTE_BANDS)}][4] = {{ '
             + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_interior(i)) + ' }'
                         for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
-            f'static const float kVFillOverlap = {wor_vocals.FILL_OVERLAP:.3f}f;',
+            '// 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline',
+            f'static const float kVFillIn[{len(wor_vocals.NOTE_BANDS)}][2] = {{ '
+            + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_fill_span(i)) + ' }'
+                        for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
+            f'static const float kVFillOverlap = {wor_vocals.FILL_OVERLAP:.3f}f, kVFillOverlapY = {wor_vocals.FILL_OVERLAP_Y:.3f}f;   // 2.05: up / down',
             f'static const float kVNowRootX = {wor_vocals.now_line_root_x():.3f}f;   // 1.93: the visible now line, highway root x',
             f'static const float kVLineL = {wor_vocals.SP_GLOW_X[0]:.2f}f, kVLineR = {wor_vocals.SP_GLOW_X[1]:.2f}f;   // the highway lines\' ends (root x)',
-            # the vocal panel's "xN" box: z 0.2 (wor_vocals.mult_desc, unique) at the COMBO size
-            f'static const float kVNixieZ = 0.2f, kVNixieW = {wor_vocals.COMBO[2] - wor_vocals.COMBO[0]:.2f}f, '
-            f'kVNixieH = {wor_vocals.COMBO[3] - wor_vocals.COMBO[1]:.2f}f;',
+            # the vocal panel's "xN" box: z 0.2 (wor_vocals.mult_desc, unique) at its size (2.05: COMBO x BOX_K)
+            f'static const float kVNixieZ = 0.2f, kVNixieW = {wor_vocals.NIXIE_DIMS[0]:.2f}f, '
+            f'kVNixieH = {wor_vocals.NIXIE_DIMS[1]:.2f}f;',
             # the vocal panel's "xN" textures, x1 first (1.93: the vocalist's band x1 is higway_icon_mic otherwise)
             f'static const uint32_t kVMultTex[{4 + len(wor_vocals.MULT_SP_TEX)}] = {{ '
             + ', '.join(f'0x{qbkey(t):08x}' for t in [wor_vocals.MULT_TEX[n] for n in (1, 2, 3, 4)] + list(wor_vocals.MULT_SP_TEX.values())) + ' };',
@@ -182,6 +210,11 @@ def main():
             f'static const uint32_t kVGetReady = 0x{qbkey(wor_vocals.GET_READY_TEX):08x};   // {wor_vocals.GET_READY_TEX}',
             f'static const uint32_t kVSpFill = 0x{qbkey(wor_vocals.SP_FILL):08x};   // the vocalist\'s star power strip segments',
             f'static const uint32_t kVSpTip = 0x{qbkey(wor_vocals.SP_TIP_TEX):08x};   // the white tip at a segment\'s fill end',
+            '// 2.00: the strip\'s charged lightning (one sprite per segment, found by its z), its frames, and the segments\' x',
+            f'static const uint32_t kVSpBolt[{wor_vocals.SP_BOLT_FRAMES}] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.SP_BOLT_TEX) + ' };',
+            f'static const float kVSpBoltZ = {wor_vocals.SP_BOLT_Z}f, kVSpBoltFps = {wor_vocals.SP_BOLT_FPS:.1f}f;',
+            f'static const float kVSpSegX0 = {wor_vocals.SP_FILL_X[0]:.3f}f, kVSpSegLen = {(wor_vocals.SP_FILL_X[1] - wor_vocals.SP_FILL_X[0]) / wor_vocals.SP_SEGS:.3f}f;',
+            f'static const float kMpFillLift = {wor_mp.MP_FILL_LIFT:.2f}f;   // 2.00: a turned (band) tube\'s fill, up along the tube (tube units)',
             '// 1.89: the vocalist\'s phrase box, filled live (found by its z): texture, colours (r | g << 8 | b << 16 | a << 24)',
             '// and the levels where they change',
             f'static const uint32_t kVPpFill = 0x{qbkey("WoR_HUD_v_ppfill"):08x};',

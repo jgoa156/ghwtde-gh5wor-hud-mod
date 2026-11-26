@@ -690,6 +690,21 @@ namespace
 		*reinterpret_cast<uint32_t *>(field(e, 8)) |= 0x400;
 	}
 
+	// 2.00 (user 2026-11-10, band: "it spills a little bit out in the bottom" on every highway): on a turned (band) tube
+	// the fill's anchor moves kMpFillLift up along the tube axis (level 0 -> 1), so its bottom arc stays in the glass
+	void fill_anchor(float &x, float &y)
+	{
+		x = kFillX, y = kFillY;
+		if (g_sp.rot == 0.0f)
+			return;
+		float x0, y0, x1, y1;
+		level_point(0.0f, x0, y0);
+		level_point(1.0f, x1, y1);
+		const float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+		if (len > 1e-3f)
+			x += (x1 - x0) / len * kMpFillLift, y += (y1 - y0) / len * kMpFillLift;
+	}
+
 	// 1.60: back to +rot (1.53): the glass's own +7.08 deg makes it less steep, the fill needs the same turn
 	void place_in_window(void *win, void *fill, float top, float h, bool grow_bottom)
 	{
@@ -702,7 +717,9 @@ namespace
 		const float hh = h > 0.0f ? h + (top - t) + (grow_bottom ? m : 0.0f) : 0.0f;
 		set_dims(win, nullptr, kClipW + 2.0f * m, hh > 0.0f ? hh : 0.0f, 0);
 		set_pos(win, nullptr, wx, t, 1);
-		const float dx = kFillX - wx, dy = kFillY - t;
+		float fx, fy;
+		fill_anchor(fx, fy);
+		const float dx = fx - wx, dy = fy - t;
 		if (m != 0.0f)
 			set_rot(fill, g_sp.fill_rot0 + r);
 		set_pos(fill, nullptr, dx * c - dy * s, dx * s + dy * c, 1);
@@ -748,7 +765,9 @@ namespace
 		const float hh = h + (top - t);
 		set_dims(win, nullptr, 2.0f * hw, hh > 0.0f ? hh : 0.0f, 0);
 		set_pos(win, nullptr, wx, t, 1);
-		const float dx = kFillX - wx, dy = kFillY - t;
+		float fx, fy;
+		fill_anchor(fx, fy);
+		const float dx = fx - wx, dy = fy - t;
 		if (r != 0.0f)
 			set_rot(fill, g_sp.fill_rot0 + r);
 		set_pos(fill, nullptr, dx * c - dy * s, dx * s + dy * c, 1);
@@ -1597,6 +1616,7 @@ namespace
 	void *g_vpaint_seen[64] = {};
 	int g_vpaint_next = 0, g_vfill_logs = 0;
 	bool g_vhit = false;
+	bool g_vsung_line = false;   // 2.01: the moment now at the line was sung (vocal_fill_tick, one engine lead back)
 	double g_vhit_seen = 0.0, g_vtick = 0.0;
 	void *g_vscale = nullptr;
 	float g_now_x = 10.0f;
@@ -1737,7 +1757,9 @@ namespace
 				band = i;
 		const float *in = kVNoteIn[band];
 		const float top = cy - 0.5f * h;
-		x0 = left + in[0] * w, x1 = left + in[1] * w;
+		// 2.07 (user: 2.06 made the hit fill smaller, not asked for): along the note the fill's reach is 2.05's inside
+		// (kVFillIn), not the outline's, whose ends moved 5 units in for wider gaps; up and down the outline's inside
+		x0 = left + kVFillIn[band][0] * w, x1 = left + kVFillIn[band][1] * w;
 		y0 = top + in[2] * h, y1 = top + in[3] * h;
 		return true;
 	}
@@ -1911,6 +1933,7 @@ namespace
 			static uint32_t last_hits = 0, last_ticks = 0;
 			static double hit_t = 0.0, miss_t = 0.0;
 			uint32_t hits = 0, ticks = 0;
+			g_vsung_line = false;
 			if (!vocal_counts(hits, ticks))
 				return;
 #ifdef WOR_DIAG_FILLS
@@ -1949,6 +1972,7 @@ namespace
 				if (s.t > 0.0 && s.t <= t - lead)
 					found = true, sung = s.sung;
 			}
+			g_vsung_line = sung;
 			if (!sung || !g_vscale)
 				return;
 		}
@@ -2025,6 +2049,28 @@ namespace
 	struct FillSet { double t; float x0, x1; };
 	FillSet g_fill_set[kFills] = {};
 #endif
+
+	// 2.08: the fill / trail sprites change texture by length, so they are told apart by the whole family
+	bool is_fill_tex(uint32_t tex)
+	{
+		for (uint32_t t : kVFillTex)
+			if (t == tex)
+				return true;
+		return false;
+	}
+
+	bool is_trail_tex(uint32_t tex)
+	{
+		for (uint32_t t : kVTrailTex)
+			if (t == tex)
+				return true;
+		return false;
+	}
+
+	// 2.08: what each fill sprite drew this frame (root units, before the FILL_PAD), for its trail
+	struct FillDrawn { double t; float x0, x1, y0, y1, a; bool sp; };
+	FillDrawn g_fill_drawn[kFills] = {};
+	void *g_trail_sprite[kFills] = {};
 
 	// a pool sprite: laid over its stretch (slot by first sight), hidden when free
 	void vocal_fill(void *e)
@@ -2174,7 +2220,9 @@ namespace
 		if (x1 > g_win_right)
 			x1 = g_win_right;
 		const float len = x1 - x0;
-		const float y0 = iy0 - kVFillOverlap, y1 = iy1 + kVFillOverlap;
+		// 2.05 (user 2026-11-10: WoR's sung notes look blurred): up and down the fill covers the walls and a little
+		// beyond (kVFillOverlapY), its texture soft at those edges (tools/wor_vocals.py _fill_tex)
+		const float y0 = iy0 - kVFillOverlapY, y1 = iy1 + kVFillOverlapY;
 		if (len <= 0.0f || y1 <= y0)
 		{
 			set_alpha(e, 0.0f);
@@ -2214,11 +2262,21 @@ namespace
 				                      [&] { for (const VNoteRec &r : g_vnotes) if (r.e == f->note) return r.left; return 0.0f; }());
 		}
 #endif
-		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, x0, ym, 1);
+		// 2.08 (mock_vocal_cal_v1 C): the stretch's box blurred on all four edges; the band's texture holds the blur, its
+		// sprite kVFillPad wider than the box on every side
+		{
+			constexpr int nb = sizeof(kVFillTex) / sizeof(kVFillTex[0]);
+			int band = 0;
+			while (band + 1 < nb && len >= kVFillBand[band + 1])
+				++band;
+			set_texture_keep_dims(e, kVFillTex[band]);
+		}
+		const float px0 = x0 - kVFillPad, plen = len + 2.0f * kVFillPad;
+		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, px0, ym, 1);
 		// the length by SCALE (the sprite is 1 wide in the desc): the 1.93 test frames showed SetDims changes the field
 		// (46.2 in the log) but not the drawn quad (1 px ticks at each sung note's start); the phrase box grows by scale too.
-		// The height likewise: the desc's kPaintH scaled to the rectangle's inside
-		const float sy = (y1 - y0) / kPaintH;
+		// The height likewise: the desc's kPaintH scaled to the rectangle's inside (2.08: + the pad)
+		const float sy = (y1 - y0 + 2.0f * kVFillPad) / kPaintH;
 #ifdef WOR_DIAG_FILLS
 		// a fill sprite against a bar sprite (run 061311: the bars sit where set, the fills ~10 units left of it), raw
 		{
@@ -2239,23 +2297,248 @@ namespace
 			}
 		}
 #endif
-		reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, len, sy, 0, 0);
+		reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, plen, sy, 0, 0);
 		// 1.95: and the tween targets (as the needle, 1.50): left stale, the per-frame tween can carry the sprite toward an
 		// old fill's length / place
-		f32(e, kElementPosTarget) = x0, f32(e, kElementPosTarget + 4) = ym;
-		f32(e, kElementScaleTarget) = len, f32(e, kElementScaleTarget + 4) = sy;
-		// the outline's own colour, in star power too (the outlines stay yellow there)
+		f32(e, kElementPosTarget) = px0, f32(e, kElementPosTarget + 4) = ym;
+		f32(e, kElementScaleTarget) = plen, f32(e, kElementScaleTarget + 4) = sy;
+		// the outline's own colour; 2.08 (mock_vocal_cal_v1 B / C: WoR's star power sung fill 56,255,255): a stretch begun
+		// in star power is cyan
 #ifdef WOR_DIAG_FILLS
 		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, 0xffffff00u, 1);   // cyan: tells our fills from anything else yellow
 #else
-		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, kPaintRgba, 1);
+		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, f->sp ? kPaintSpRgba : kPaintRgba, 1);
 #endif
 		// 1.94 (user 2026-11-07: "make sure the sync is perfect so it fades with vocal notes"): the note's own alpha byte,
 		// as vocal_edge_fade wrote it this frame (the notes update before the pool sprites, which come last in the root).
 		// 1.93 recomputed edge_alpha from the fill's own (scroll-corrected) x: runs 061305 / 063144 measured the fill up to
 		// ~0.1 off its note's alpha in the fade zone (about a frame of fade)
-		set_alpha(e, static_cast<float>(*reinterpret_cast<const uint32_t *>(field(f->note, kElementRgbaTarget)) >> 24) / 255.0f);
+		const float na = static_cast<float>(*reinterpret_cast<const uint32_t *>(field(f->note, kElementRgbaTarget)) >> 24) / 255.0f;
+		set_alpha(e, na);
+		if (slot >= 0 && slot < kFills)
+			g_fill_drawn[slot] = { now(), x0, x1, y0, y1, na, f->sp };
 	}
+
+	// 2.08 (user 2026-11-10: the blur on the trailing, already sung portions; mock_vocal_cal_v1 C approved): WoR's sung
+	// stretch swells behind the now line. Trail sprite i (first sight) rides on fill sprite i's box this frame: its right
+	// end, min(kVTrailD, the box) long, (1 + kVTrailK (1 - d / kVTrailD)) the box's height d units back (the texture),
+	// fading out over kVTrailFade s once the stretch stops growing
+	void vocal_trail(void *e)
+	{
+		int slot = -1;
+		for (int i = 0; i < kFills && slot < 0; ++i)
+			if (g_trail_sprite[i] == e)
+				slot = i;
+		for (int i = 0; i < kFills && slot < 0; ++i)
+			if (!g_trail_sprite[i])
+				g_trail_sprite[i] = e, slot = i;
+		const double t = now();
+		const VFill *f = slot >= 0 && g_fills[slot].note ? &g_fills[slot] : nullptr;
+		const FillDrawn *d = slot >= 0 ? &g_fill_drawn[slot] : nullptr;
+		const float L = d ? (d->x1 - d->x0 < kVTrailD ? d->x1 - d->x0 : kVTrailD) : 0.0f;
+		float fade = f ? 1.0f - static_cast<float>(t - f->last - 0.034) / kVTrailFade : 0.0f;
+		fade = fade > 1.0f ? 1.0f : fade;
+		if (!f || !d || t - d->t > 0.05 || L <= 0.0f || fade <= 0.0f)
+		{
+			set_alpha(e, 0.0f);
+			return;
+		}
+		constexpr int nl = sizeof(kVTrailLen) / sizeof(kVTrailLen[0]);
+		int band = 0;
+		for (int i = 1; i < nl; ++i)
+			if (fabsf(logf(kVTrailLen[i] / L)) < fabsf(logf(kVTrailLen[band] / L)))
+				band = i;
+		set_texture_keep_dims(e, kVTrailTex[band]);
+		const float h = d->y1 - d->y0;
+		const float x = d->x1 - L - kVTrailPad, w = L + 2.0f * kVTrailPad, ym = 0.5f * (d->y0 + d->y1);
+		const float sy = (h * (1.0f + kVTrailK) + 2.0f * kVTrailPad) / kPaintH;
+		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, x, ym, 1);
+		reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, w, sy, 0, 0);
+		f32(e, kElementPosTarget) = x, f32(e, kElementPosTarget + 4) = ym;
+		f32(e, kElementScaleTarget) = w, f32(e, kElementScaleTarget + 4) = sy;
+		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, d->sp ? kPaintSpRgba : kPaintRgba, 1);
+		set_alpha(e, d->a * fade);
+	}
+	// 2.01 spoken notes (user 2026-11-10: mock_spoken_wor_v1 approved, "spaced trapezoids for each word just like WOR"):
+	// the DE's spoken sprites carry our blank kVSpkSrc (theme field a53e0834), so they draw nothing and we find them
+	// here. Each word gets a WoR bump on the bottom line from the pool (kVSpk: left cap, middle, right cap, fill; root
+	// children, tools/wor_vocals.py SPK_*): flat top from the word's start, kVSpkTopMin wide or the word's length, caps
+	// outside it, at least kVSpkGap of line between bumps. A bump that would overlap the one before is pushed right, the
+	// push fixed when the word is first seen (so it never jumps back when the word before leaves). The fill grows while
+	// the word crosses the now line sung (g_vsung_line), as the part of the word passed, laid over the bump's top.
+	struct VSpk
+	{
+		void *e;
+		double t, t0;           // last seen, first seen
+		float left, w, lastx;   // the word (root units), its left end last frame
+		float push;             // the bump's shift right of its natural place (set once)
+		bool pushed, sp;
+		float fill;             // 0..1 of the word sung
+	};
+	VSpk g_vspk[32] = {};
+	VSpk *g_vspk_order[kVSpkPool] = {};
+	int g_vspk_n = 0;
+	double g_vspk_tick = 0.0;
+	void *g_spk_sprite[4][kVSpkPool] = {};
+
+	void vocal_spoken_note(void *e)
+	{
+		float l, w, c;
+		if (!note_root(e, l, w, c))
+			return;
+		void *ns = *reinterpret_cast<void **>(field(e, kElementParent));
+		void *win = ns ? *reinterpret_cast<void **>(field(ns, kElementParent)) : nullptr;
+		if (win)
+		{
+			g_win_left = f32(win, kElementPos);
+			g_win_right = g_win_left + f32(win, kElementDims) * f32(win, kElementScale);
+		}
+		const double t = now();
+		VSpk *r = nullptr;
+		for (VSpk &q : g_vspk)
+			if (q.e == e)
+				r = &q;
+		if (r && (l > r->lastx + 5.0f || t - r->t > 0.3))   // the element now holds another word
+			*r = VSpk(), r->e = e, r->t0 = t;
+		if (!r)
+		{
+			for (VSpk &q : g_vspk)
+				if (!q.e || t - q.t > 0.3)
+				{
+					r = &q;
+					break;
+				}
+			if (!r)
+				return;
+			*r = VSpk(), r->e = e, r->t0 = t;
+			static int logs = 0;
+			if (logs < 12)
+				++logs, log("vocals: spoken note %p left %.1f w %.1f cy %.1f (window %.1f..%.1f)", e, l, w, c, g_win_left, g_win_right);
+		}
+		r->t = t, r->left = l, r->w = w, r->lastx = l;
+	}
+
+	void spk_bump(const VSpk &r, float &b0, float &b1)
+	{
+		b0 = r.left - kVSpkCap + r.push;
+		b1 = b0 + 2.0f * kVSpkCap + (r.w > kVSpkTopMin ? r.w : kVSpkTopMin);
+	}
+
+	void vocal_spoken_tick()
+	{
+		const double t = now();
+		if (t - g_vspk_tick < 0.004)
+			return;
+		g_vspk_tick = t;
+		VSpk *live[32];
+		int n = 0;
+		for (VSpk &q : g_vspk)
+			if (q.e && t - q.t < 0.2)
+				live[n++] = &q;
+		for (int i = 1; i < n; ++i)   // by left end
+			for (int j = i; j > 0 && live[j]->left < live[j - 1]->left; --j)
+			{
+				VSpk *x = live[j];
+				live[j] = live[j - 1], live[j - 1] = x;
+			}
+		for (int i = 0; i < n; ++i)
+		{
+			VSpk &r = *live[i];
+			// run 091900: every word is first seen at its spawn spot (left 993.0 for all five), not yet at its place: the push
+			// waits 50 ms (and for the word before), the bump hidden until then (the spawn spot is in the right edge's fade)
+			if (!r.pushed && t - r.t0 > 0.05 && (i == 0 || live[i - 1]->pushed))
+			{
+				r.pushed = true, r.push = 0.0f;
+				if (i > 0)
+				{
+					float p0, p1;
+					spk_bump(*live[i - 1], p0, p1);
+					const float want = p1 + kVSpkGap - (r.left - kVSpkCap);
+					r.push = want > 0.0f ? want : 0.0f;
+				}
+				static int logs = 0;
+				if (logs < 12)
+					++logs, log("vocals: spoken bump for %p: word %.1f..%.1f, pushed %.1f", r.e, r.left, r.left + r.w, r.push);
+			}
+			if (g_vsung_line && r.w > 0.5f && g_now_x >= r.left && g_now_x <= r.left + r.w)
+			{
+				const float prog = (g_now_x - r.left) / r.w;
+				if (prog > r.fill)
+				{
+					if (r.fill <= 0.0f)
+						r.sp = vocal_sp();
+					r.fill = prog;
+				}
+			}
+		}
+		g_vspk_n = n < kVSpkPool ? n : kVSpkPool;
+		for (int i = 0; i < g_vspk_n; ++i)
+			g_vspk_order[i] = live[i];
+	}
+
+	void spk_place(void *e, float x, float y, float sx)
+	{
+		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, x, y, 1);
+		reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, sx, 1.0f, 0, 0);
+		f32(e, kElementPosTarget) = x, f32(e, kElementPosTarget + 4) = y;
+		f32(e, kElementScaleTarget) = sx, f32(e, kElementScaleTarget + 4) = 1.0f;
+	}
+
+	void vocal_spoken_piece(void *e, int k)
+	{
+		vocal_spoken_tick();
+		int slot = -1;
+		for (int i = 0; i < kVSpkPool && slot < 0; ++i)
+			if (g_spk_sprite[k][i] == e)
+				slot = i;
+		for (int i = 0; i < kVSpkPool && slot < 0; ++i)
+			if (!g_spk_sprite[k][i])
+				g_spk_sprite[k][i] = e, slot = i;
+		const VSpk *r = slot >= 0 && slot < g_vspk_n ? g_vspk_order[slot] : nullptr;
+		float b0 = 0.0f, b1 = 0.0f;
+		if (r)
+			spk_bump(*r, b0, b1);
+		if (!r || !r->pushed || b1 < g_win_left || b0 > g_win_right || (k == 3 && r->fill <= 0.0f))
+		{
+			set_alpha(e, 0.0f);
+			return;
+		}
+		switch (k)
+		{
+		case 0:
+			spk_place(e, b0 - kVSpkMargin, kVSpkPieceY, 1.0f);
+			break;
+		case 1:
+		{
+			const float x0 = b0 - kVSpkMargin + kVSpkCapW - 0.5f, x1 = b1 + kVSpkMargin - kVSpkCapW + 0.5f;
+			spk_place(e, x0, kVSpkPieceY, x1 - x0);
+			break;
+		}
+		case 2:
+			spk_place(e, b1 + kVSpkMargin - kVSpkCapW, kVSpkPieceY, 1.0f);
+			break;
+		default:
+		{
+			const float x0 = b0 + kVSpkCap + 1.5f, x1 = b1 - kVSpkCap - 1.5f;
+			// 2.03 (run 095611 t189: a pushed bump filled while still right of the line): how much was sung comes from the
+			// word's own timing; the bump shows it only as far as the bump itself has crossed the now line
+			const float crossed = x1 > x0 ? (g_now_x - x0) / (x1 - x0) : 0.0f;
+			float f = r->fill > 1.0f ? 1.0f : r->fill;
+			f = crossed < f ? crossed : f;
+			const float len = (x1 - x0) * f;
+			if (len < 0.5f)
+			{
+				set_alpha(e, 0.0f);
+				return;
+			}
+			spk_place(e, x0, kVSpkFillY, len);
+			reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, r->sp ? kVSpkSpRgba : kVSpkRgba, 1);
+			break;
+		}
+		}
+		set_alpha(e, edge_alpha(0.5f * (b0 + b1)));
+	}
+
 	// the now line: green lightning, cyan in star power, a new bolt every 1/60 s (1.89, user 2026-11-04: WoR's animates
 	// at least 3x faster than the 1/20 s of 1.58), in a scrambled order so no bolt follows itself
 	void vocal_now(void *e, uint32_t tex)
@@ -2290,12 +2573,42 @@ namespace
 	float g_vsp_seen[24][3] = {};
 	int g_vsp_n = 0;
 
+	// 2.00 (user 2026-11-10: the vocal strip "lacks the lightning when charged ... the same as in the other star power
+	// tubes except it's horizontal"; WoR keeps it through the whole drain): each segment's bolt sprite (tools/wor_vocals.py
+	// SP_BOLT_*) covers its fill (same scale) while the strip is charged: >= 50 %, or star power on and not empty, like
+	// tube_set's charged look. The strip's level is the three segments' (each found by its container's x), as of the
+	// latest frame.
+	float g_vsp_level[3] = {};
+	int g_vsp_bolt_logs = 0;
+
+	void vocal_sp_bolt(void *bolt, void *seg, float level)
+	{
+		int i = static_cast<int>(floorf((f32(seg, kElementPos) - kVSpSegX0) / kVSpSegLen + 0.5f));
+		i = i < 0 ? 0 : i > 2 ? 2 : i;
+		g_vsp_level[i] = level;
+		const float total = (g_vsp_level[0] + g_vsp_level[1] + g_vsp_level[2]) / 3.0f;
+		const bool charged = total >= 0.499f || (vocal_sp() && total > 0.01f);
+		const bool show = charged && level > 0.01f;
+		set_alpha(bolt, show ? 1.0f : 0.0f);
+		if (!show)
+			return;
+		if (fabsf(f32(bolt, kElementScale + 4) - level) > 1e-3f || fabsf(f32(bolt, kElementScale) - 1.0f) > 1e-3f)
+			reinterpret_cast<SetScaleFn>(kSetScale)(bolt, nullptr, 1.0f, level, 0, 0);
+		const int n = static_cast<int>(sizeof(kVSpBolt) / sizeof(kVSpBolt[0]));
+		// each segment a different frame, so the three bolts don't flicker in step
+		const uint32_t want = kVSpBolt[(static_cast<long long>(now() * kVSpBoltFps) + 3 * i) % n];
+		if (texture_of(bolt) != want)
+			set_texture(bolt, want);
+		if (g_vsp_bolt_logs < 3)
+			++g_vsp_bolt_logs, log("vocal sp: charged lightning on segment %d (strip %.2f, star power %d)", i, total, vocal_sp() ? 1 : 0);
+	}
+
 	void vocal_sp_segment(void *e)
 	{
 		// 1.86: the fill follows its level source (glow<i>_src, the sibling the DE's widget scales: fill = scale y / x)
 		// 1.89: the segment's white tip (texture kVSpTip, a sibling) sits at the fill's end while it fills
 		void *parent = *reinterpret_cast<void **>(field(e, kElementParent));
-		void *tip = nullptr;
+		void *tip = nullptr, *bolt = nullptr;
 		float level = -1.0f;
 		for (void *s = parent ? *reinterpret_cast<void **>(field(parent, kElementFirstChild)) : nullptr; s;
 		     s = *reinterpret_cast<void **>(field(s, kElementNextSibling)))
@@ -2305,6 +2618,11 @@ namespace
 			if (texture_of(s) == kVSpTip)
 			{
 				tip = s;
+				continue;
+			}
+			if (fabsf(f32(s, kElementZ) - kVSpBoltZ) < 1e-5f)
+			{
+				bolt = s;
 				continue;
 			}
 			if (level >= 0.0f)
@@ -2327,6 +2645,8 @@ namespace
 					reinterpret_cast<SetPosFn>(kSetPos)(tip, nullptr, f32(e, kElementPos), y, 1);
 			}
 		}
+		if (bolt && level >= 0.0f && parent)
+			vocal_sp_bolt(bolt, parent, level);
 		const float sx = f32(e, kElementScale), sy = f32(e, kElementScale + 4), a = f32(e, kElementAlpha);
 		for (int i = 0; i < g_vsp_n; ++i)
 			if (fabsf(g_vsp_seen[i][0] - sx) < 0.01f && fabsf(g_vsp_seen[i][1] - sy) < 0.01f && fabsf(g_vsp_seen[i][2] - a) < 0.01f)
@@ -2583,9 +2903,9 @@ namespace
 #endif
 
 	// the star power glow bands: fade in / out with the flag
-	void vocal_sp_glow(void *e)
+	void vocal_sp_glow(void *e, bool inverse = false)
 	{
-		const float target = vocal_sp() ? 1.0f : 0.0f;
+		const float target = vocal_sp() != inverse ? 1.0f : 0.0f;
 		float a = f32(e, kElementAlpha);
 		a += (target - a) * 0.15f;
 		if (fabsf(a - target) < 0.01f)
@@ -2634,8 +2954,23 @@ namespace
 				vocal_sp_segment(element);
 			else if (tex == kVPaint)
 				vocal_paint(element);
-			else if (tex == kVFill)
+			else if (is_fill_tex(tex))
 				vocal_fill(element);
+			else if (is_trail_tex(tex))
+				vocal_trail(element);
+			else if (tex == kVNowHalo || tex == kVSpBg)   // 2.08 the SP line halo, 2.09 the blue SP highway: in with the flag
+				vocal_sp_glow(element);
+			else if (tex == kVNowGHalo)   // 2.09: the green line's glow, out in star power
+				vocal_sp_glow(element, true);
+			else if (tex == kVStarSpr)   // 2.10: the star power star (a sprite: the DE's particles cannot spin), in with the flag
+			{
+				vocal_sp_glow(element);
+				set_rot(element, static_cast<float>(fmod(now() * kVStarSpin, 6.283185307179586)));
+			}
+			else if (tex == kVSpkSrc)
+				vocal_spoken_note(element);
+			else if (tex == kVSpk[0] || tex == kVSpk[1] || tex == kVSpk[2] || tex == kVSpk[3])
+				vocal_spoken_piece(element, tex == kVSpk[0] ? 0 : tex == kVSpk[1] ? 1 : tex == kVSpk[2] ? 2 : 3);
 			else if (tex == kVGetReady)
 			{
 				// 1.91: WoR's "Get Ready!", shown while WoR_HUD_vocal_get_ready holds WoR_HUD_get_ready at 1 (abrupt, no fade)
@@ -3429,7 +3764,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 1.99 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.10 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

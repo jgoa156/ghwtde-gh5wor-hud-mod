@@ -158,8 +158,15 @@ def run(name, parts, a, out):
             w, h = screen_size()
             sets += [('Graphics', 'WindowedMode', '1'), ('Graphics', 'Borderless', '1'),
                      ('Graphics', 'ResolutionX', str(w)), ('Graphics', 'ResolutionY', str(h))]
+        # --res WxH (user 2026-11-30: test runs at "2560x1080 as before"; the INI now asks for 3840x2160): only the
+        # resolution, for the run (the ini is restored afterwards)
+        if getattr(a, 'res', ''):
+            w, h = a.res.lower().split('x')
+            sets += [('Graphics', 'ResolutionX', str(int(w))), ('Graphics', 'ResolutionY', str(int(h)))]
         if getattr(a, 'sp_states', False):   # fixed star power states (build.py WoR_HUD_test_sp_states)
             sets.append(('WoR_HUD', 'TestSPStates', '1'))
+        if getattr(a, 'static_vocals', False):   # karaoke-style "Static" vocal view (build.py WoR_HUD_test_static_vocals)
+            sets.append(('WoR_HUD', 'TestStaticVocals', '1'))
         # muted runs (user 2026-11-07: "just mute the game"): the DE's stream mute (the ini is restored afterwards)
         # and the game's own Windows audio session muted while it runs (mute_game), nothing else on the PC
         sets.append(('Audio', 'MuteStreams', '1'))
@@ -312,6 +319,7 @@ def fullscreen_app():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lineup', default='3g1v', choices=sorted(LINEUPS))
+    ap.add_argument('--res', default='')                 # WxH for the run only (e.g. 2560x1080)
     ap.add_argument('--song', default='ontheroadagain')   # on-disc, short (user 2026-10-22); MODS songs load no notes via AutoLaunch
     ap.add_argument('--wait', type=int, default=150)
     ap.add_argument('--frames', type=int, default=5)
@@ -319,6 +327,7 @@ def main():
     ap.add_argument('--every', type=int, default=0)      # seconds between frames (0 = SHOT_EVERY)
     ap.add_argument('--play', type=int, default=0)       # seconds of gameplay from the plugin's marker, then kill
     ap.add_argument('--native', action='store_true')     # windowed borderless at the screen's size (no stretching)
+    ap.add_argument('--static-vocals', action='store_true')   # user 2026-11-30 "test karaoke mode": Static vocal view
     ap.add_argument('--sp-states', action='store_true')  # 25/45/70/100 % then deploy, every 28 s (compare_wor.py)
     ap.add_argument('--bulb-cycle', action='store_true')   # band line-ups: every bulb in turn with its popup
     ap.add_argument('--from', dest='shot_from', type=int, default=0)   # seconds after the launch for the first frame (0 = SHOT_FROM)

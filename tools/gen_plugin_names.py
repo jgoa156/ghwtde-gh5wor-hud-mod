@@ -153,6 +153,7 @@ def main():
             f'static const uint32_t kVNow[2][{wor_vocals.NOW_FRAMES}] = {{ {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.NOW_TEX)
             + ' }, { ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.NOW_SP_TEX) + ' } };',
             f'static const uint32_t kVSpGlow = 0x{qbkey(wor_vocals.SP_GLOW_TEX):08x};',
+            f'static const uint32_t kVSpGlow2 = 0x{qbkey(wor_vocals.SP_LOW_TEX):08x};   // {wor_vocals.SP_LOW_TEX}: 2.12 SP glow under the lyrics',
             f'static const uint32_t kVocalSpFlag = 0x{qbkey("WoR_HUD_vocal_sp"):08x};',
             # 1.93: + HUD_Z, which lift() adds to every 1g element (1.92 looked for 3.2013, the desc holds 13.2013: never matched)
             f'static const float kStreakNumZ = {wor_1g.STREAK_NUM_Z + wor_1g.HUD_Z:.4f}f;   // the note streak under the score (shown from 10)',
@@ -182,6 +183,10 @@ def main():
             f'static const float kVSpkH = {wor_vocals.SPK_H:.2f}f, kVSpkCap = {wor_vocals.SPK_CAP:.2f}f, kVSpkTopMin = {wor_vocals.SPK_TOP_MIN:.2f}f, kVSpkGap = {wor_vocals.SPK_GAP:.2f}f;',
             f'static const float kVSpkPieceY = {wor_vocals.SPK_PIECE_Y:.2f}f, kVSpkMargin = {wor_vocals.SPK_MARGIN:.2f}f, kVSpkCapW = {wor_vocals.SPK_CAP_W:.2f}f;',
             f'static const float kVSpkFillY = {wor_vocals.SPK_LINE_TOP + 2.5 + wor_vocals.SPK_FILL_DY:.2f}f;   // the fill centre (root y)',
+            f'static const uint32_t kWhiteTex = 0x{qbkey("white"):08x};   // 2.12: the phrase-end bars (white)',
+            'static const uint32_t kPhraseMarkDe = 0xa06e6e6e;   // their DE rgba (110, 110, 110, 160)',
+            f'static const uint32_t kPhraseMarkRgba = 0x{(wor_vocals.PHRASE_MARK_RGBA[3] << 24) | (wor_vocals.PHRASE_MARK_RGBA[2] << 16) | (wor_vocals.PHRASE_MARK_RGBA[1] << 8) | wor_vocals.PHRASE_MARK_RGBA[0]:08x};',
+            f'static const float kVSpkFillIn = {wor_vocals.SPK_FILL_IN:.2f}f;   // 2.12: the fill starts / ends this far inside the flat top',
             f'static const uint32_t kVSpkRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_RGB[2] << 16) | (wor_vocals.SPK_FILL_RGB[1] << 8) | wor_vocals.SPK_FILL_RGB[0]:08x};',
             f'static const uint32_t kVSpkSpRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_SP_RGB[2] << 16) | (wor_vocals.SPK_FILL_SP_RGB[1] << 8) | wor_vocals.SPK_FILL_SP_RGB[0]:08x};',
             '// 1.94: each note band\'s rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),',

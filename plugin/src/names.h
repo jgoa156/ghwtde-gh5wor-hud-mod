@@ -199,10 +199,11 @@ static const float kVNoteBand[12] = { 12.000f, 16.971f, 24.000f, 33.941f, 48.000
 static const uint32_t kVPaint = 0x1e49ce88;   // WoR_HUD_vpaint: sung-note paint (1.90 snaps it to the note)
 static const uint32_t kVNow[2][8] = { { 0xb7c84163, 0xc0cf71f5, 0x59c6204f, 0x2ec110d9, 0xb0a5857a, 0xc7a2b5ec, 0x5eabe456, 0x29acd4c0 }, { 0xd3a48467, 0xa4a3b4f1, 0x3daae54b, 0x4aadd5dd, 0xd4c9407e, 0xa3ce70e8, 0x3ac72152, 0x4dc011c4 } };
 static const uint32_t kVSpGlow = 0x1bbc4b8d;
+static const uint32_t kVSpGlow2 = 0x5bc51256;   // WoR_HUD_vsp_glow2: 2.12 SP glow under the lyrics
 static const uint32_t kVocalSpFlag = 0xa9aedfd3;
 static const float kStreakNumZ = 13.2013f;   // the note streak under the score (shown from 10)
 static const float kPaintH = 11.00f;
-static const uint32_t kPaintRgba = 0xff36ffff;   // r, g, b, a bytes
+static const uint32_t kPaintRgba = 0xff09e7fd;   // r, g, b, a bytes
 static const uint32_t kPaintSpRgba = 0xffffff38;
 static const uint32_t kVFill = 0x62710102;   // WoR_HUD_vfill_0: 1.92 sung-note fill pool
 // 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite
@@ -223,11 +224,15 @@ static const float kVStarSpin = 5.026548f;   // rad/s (288 deg/s)
 static const uint32_t kVSpkSrc = 0x884ed9a9;   // WoR_HUD_vspk_src
 static const uint32_t kVSpk[4] = { 0x67f9cf28, 0x10feffbe, 0x9df6f24b, 0x872c2636 };
 static const int kVSpkPool = 12;
-static const float kVSpkH = 11.00f, kVSpkCap = 4.50f, kVSpkTopMin = 32.00f, kVSpkGap = 8.00f;
-static const float kVSpkPieceY = 118.00f, kVSpkMargin = 2.00f, kVSpkCapW = 8.00f;
-static const float kVSpkFillY = 135.75f;   // the fill centre (root y)
-static const uint32_t kVSpkRgba = 0xff36ffff;
-static const uint32_t kVSpkSpRgba = 0xffffdc28;
+static const float kVSpkH = 10.90f, kVSpkCap = 6.60f, kVSpkTopMin = 32.00f, kVSpkGap = 0.00f;
+static const float kVSpkPieceY = 120.10f, kVSpkMargin = 2.00f, kVSpkCapW = 10.10f;
+static const float kVSpkFillY = 137.10f;   // the fill centre (root y)
+static const uint32_t kWhiteTex = 0xbd30325b;   // 2.12: the phrase-end bars (white)
+static const uint32_t kPhraseMarkDe = 0xa06e6e6e;   // their DE rgba (110, 110, 110, 160)
+static const uint32_t kPhraseMarkRgba = 0xa0494949;
+static const float kVSpkFillIn = 3.00f;   // 2.12: the fill starts / ends this far inside the flat top
+static const uint32_t kVSpkRgba = 0xff22ecf7;
+static const uint32_t kVSpkSpRgba = 0xffd4c912;
 // 1.94: each note band's rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),
 // and how far the fill reaches into the walls (canvas units)
 static const float kVNoteIn[12][4] = { { 0.24463f, 0.75537f, 0.37500f, 0.60156f }, { 0.21704f, 0.78296f, 0.37500f, 0.60156f }, { 0.19727f, 0.80273f, 0.37500f, 0.60156f }, { 0.15723f, 0.84277f, 0.37500f, 0.60156f }, { 0.11157f, 0.88843f, 0.37500f, 0.60156f }, { 0.07910f, 0.92090f, 0.37500f, 0.60156f }, { 0.05566f, 0.94434f, 0.37500f, 0.60156f }, { 0.03955f, 0.96045f, 0.37500f, 0.60156f }, { 0.02808f, 0.97192f, 0.37500f, 0.60156f }, { 0.01953f, 0.98047f, 0.37500f, 0.60156f }, { 0.01416f, 0.98584f, 0.37500f, 0.60156f }, { 0.01025f, 0.98975f, 0.37500f, 0.60156f } };

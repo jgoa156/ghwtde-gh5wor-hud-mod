@@ -1,6 +1,143 @@
-# GH5 / WoR HUD mod: session handoff (2026-11-09, plugin 1.98 committed + pushed on branch fix/vocal-fill-inside-note)
+# GH5 / WoR HUD mod: session handoff (updated 2026-11-30, plugin + data 2.12, branch fix/vocal-fill-inside-note)
 
-Start here in a new session. History: `docs/MODLOG.md` (latest sections at the end). Plugin internals:
+## START HERE (2026-11-30): mock v3 BUILT as 2.12, installed, run in game, NOT committed
+
+User: "Build it" (all of mock v3, note ends "As WoR"). Installed = built: plugin wor_hud_fixes.asi 2.12 (sha1
+491d1b1bcee1, log line "wor_hud_fixes 2.12", 0 errors), hud_ghwor.pak.xen 51b39e03 (3,989,504 B), wor_hud_ui.pak.xen
+6e8cdded. Measured WoR data for the build: E:\Dev\ghwt\ghwt-wor-hud\tools\data\vocal_wor_v3.npz (made by
+tools\wor_vocal_cal_v3.py [2.11 run] [cache with wfb_all.npy]; the build reads only the npz). Code: tools\wor_vocals.py
+"2.12" block (old functions kept as *_211), gen_plugin_names.py (kVSpGlow2, kVSpkFillIn, kWhiteTex, kPhraseMark*),
+wor_hud_fixes.cpp (spoken fill inset, 2nd SP glow, phrase-end bar dimmed in element_update_hook), capture_band.py --res.
+
+Runs (user: "2560x1080 as before"; the user's INI is now 3840x2160, sha1 0945ccda3467, so runs pass `--res 2560x1080`,
+which sets only Graphics ResolutionX/Y and the INI is restored):
+- band-20261130-005532: quit at song start (INI was 4K, before --res). band-20261130-005900: FROZE at song start (user
+  "game froze", killed). Cause: a kScriptSwaps copy of vocals_create_phrase_marker (0x55e2ab69). Swap removed; the
+  phrase-end grey is now set by the plugin (texture "white", dims x 7, rgba 0xa06e6e6e -> 0xa0494949, only while our
+  now line was seen in the last second). DON'T swap that script again.
+- band-20261130-010626: full song clean, 106 frames, save + INI restored verified.
+
+2.12 vs WoR (same method as mock v3 section C; WoR / 2.11 / 2.12): rails offset 0 / +3.15,+2.11 / +0.05,+0.04; panel
+0,0 / 0.9,4.0 / 0,0; now-line glow G at -20..+12: 4,24,45,67,21,7,0 / 2,20,43,64,72,47,22 / 4,24,46,66,22,6,0; fill core
+253,231,9 = ours; phrase bars grey 45 w 6.0 / 69 / 46 w 6.7; notes spacing 9.32 / 10.57 / 9.25; end walls FWHM ~4.5 /
+1.5 / 4.0; dividers ~13 / 66 / 13. SP (t116-118, 144-146, 172-174; between phrases, no notes on screen): top glow
+by row and along x within ~5 levels of WoR (G 184 vs 180 at x 400, 0 at x 1240 both), lyric glow within 4. OPEN:
+arrowheads 0.6-0.8 units too high (top 66.37-72.52 vs 67.04-73.04, bottom 161.14-167.07 vs 161.81-167.94): a +0.7
+on SPIKE_BASE would fix it; asked the user. User's footage of the 2.12 run, C:\Users\rockb\Downloads\Video Project 6.mp4
+(1920x1080 = the 2560x1080 frame scaled 0.75, letterboxed from y 135: canvas = crop(240,135,1440x315) -> 1280x280; its
+vertical scale is ~0.6 % off, so measure against the rails): SP at 22-26, 50-54, 78-82, 106-110, 134-138 s, sung fill
+cyan in SP, top and lyric glows placed as WoR's; arrowheads vs the rails high by 0.3 (top) / 0.7 (bottom) there
+(run 3: 0.8 / 0.9; WoR: arrow start 0.73 below the top rail's centre, end 0.66 below the bottom one's). The song has no
+spoken notes in SP, so the cyan spoken bar is still unseen.
+tests/golden_textures.json not updated for 2.12.
+
+**2.12b, 2026-11-30 (user "Yes, fix arrows" + "make sure they're darkened and placed correctly on the highway"):
+BUILT, INSTALLED, RUN, not committed.** wor_vocals: SPIKE_BASE (67.0, 167.6) -> (67.7, 168.3), SPIKE_RIM out 2.6 -> 2.0
+(WoR darkens only the line's 2 rows next to the base), new SPIKE_RGB_K 0.84 (WoR's arrow core ~216,225,217; ours was
+255). Data only (plugin unchanged, still 2.12 / 491d1b1bcee1). Run band-20261130-012716 (full song, 73 frames, save
+restored verified, INI 0945ccda3467 unchanged, log 0 errors). Arrows at video scale, WoR / 2.12b: top 67.04-73.04 /
+66.93-72.90, bottom 161.81-167.94 / 162.06-168.02, start/end minus rail centre +0.73,+0.66 / +0.53,+0.69, core
+~190-206 / ~214; the line at the arrow: top rows 65,66 = 72,40 / 74,29, bottom rows 168,169 = 30,9 / 12,19. Sheet
+E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\run_2.12b_arrows.png (WoR / 2.12 / 2.12b, both arrows, 14x zoom).
+
+**Arrow MOCK v1, 2026-11-30, sent for approval, NOT built.** User: "the spikes clearly need a shadow stroke and probably
+need to be bigger, but check if the shadow stroke solves the size". WoR draws them with its own texture
+vocal_health_meter_needle (32x32, already in our pak as WoR_HUD_v_needle; desc Scale 0.75 x 0.5 = 24 x 16 units, top
+one rot 180): grey-white body (222 at the tip -> 97..180 at the base), black stroke (alpha ~200), a black band under the
+base (that is the "dark rim" 2.12b fakes) and a soft shadow. Fit of that texture to the footage median (bilinear, 1 px a
+unit): scale 0.95 of WoR's 24 x 16 (1.0 nearly as good: rmse 13.6 / 23.1 vs 12.5 / 22.2), top sprite top y 62.75 x
+centre 406.0, bottom top y 157.0 centre 406.75 (WoR's now line ~405.5). Sheet
+E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_arrows_needle_v1.png (WoR / 2.12b / needle 0.95 / needle 1.09), tool
+scratchpad arrow\fit.py + mock.py. Result: with the stroke + grey base the arrow's footprint is ~7.5 wide (ours 4) and
+reads as big as WoR's; 1.09 overshoots WoR (white part 8 tall vs 6). Recommended: needle at 0.95, no extra size.
+
+## (previous) START HERE (2026-11-26)
+
+**State.** Branch `fix/vocal-fill-inside-note`, last commit `04e343f` (all of 2.00-2.11 + mocks + tools; NOT pushed:
+push / merge to main only when the user asks). Uncommitted since: this handoff, docs/mocks/cmp_wor_fullband_v1.png,
+docs/mocks/cmp_wor_fullband_vocals_v1.png. Installed = built: plugin wor_hud_fixes.asi 2.10 (sha1 fb081b2a, log line
+"wor_hud_fixes 2.10"), hud_ghwor 0b783632 (3,989,504 B, 4 MiB cap), wor_hud_ui 30af3f81, QB 40981408, gem paks
+ghwor 79322fd0 / gh3 c322ebd3 / ghwt 35576c73 / flat 0be4de0a. Last in-game run: band-20261126-015039 (full song,
+clean: SP x3, spoken trapezoids, results 5 stars; sheets docs/mocks/run_2.11b_*.png).
+
+**Waiting on the user (2026-11-29, later): MOCK v3 SUPERSEDES v2, sent for approval, NOT built.** User: "take into
+account the WOR full band gameplay ... to remock, it needs to be as accurate as possible". Sheet
+E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_vocal_wor_v3.png, tool E:\Dev\ghwt\ghwt-wor-hud\tools\mock_vocal_wor_v3.py
+[run folder] [cache folder with wfb_all.npy] (~1 min; imports v2's notes / spoken / SP pieces). Every element audited
+on the full-band footage with song medians; WoR / 2.11 / MOCK measured the same way (section C of the sheet):
+1. lines: top +3.1, bottom +2.1 (fit of the WHOLE rail profile; replaces v2's 3.3 / 2.3 from bright rows only); stroke
+   = WoR's own outline texture at WoR's thickness (fit scale 0.95..1.0): no change. Mock residual +0.03 both.
+2. panel (box, lamps, xN, phrase box, SP tube together): 4.0 down, 0.9 right (2D edge fit; mock residual 0, 0).
+3. panel dividers (DIVIDERS 238.5 / 281.5): WoR dark (~5-13), ours grey ~66 -> dark.
+4. arrowheads: WoR white part 6.0 tall x 3.9 wide (50 % extents, video scale), ours 10.4-14 x 6.2-9.5; WoR has a dark
+   rim over the line on the base side (top: line rows 65-66 dark at the arrow; bottom: row 168-169).
+5. now line green glow: WoR one-sided (quiet frames, G over bg at -20/-12/-7/-4/+4/+7/+12 units: 4/24/45/67/21/7/0;
+   ours 2/20/43/64/71/47/22): the halo sprite (NOW_G_HALO_PROF) needs a left-heavy profile.
+6. notes = v2 item 2 (spacing 9.3, golden, WoR cross-section, QK 1.15); ends: as WoR or kept thin = USER'S CALL.
+7. sung fill: follows the note colour (user rule 1.94: fill = outline colour): WoR core 253,231,9, edge at 9 units
+   179,145,17 (ours 255,255,54 / 221,222,46).
+8. phrase-end bars: WoR grey 45 over bg, width 6-7; ours 69 / 7.3 -> dimmer.
+9-10. spoken + SP = v2 items 4-5 (with this mock's lines / panel / arrowheads). SP mock: blue fill reduced only by
+   the blue a pixel has over its own R/G (v2's rule tinted the rails and bars), WoR glow envelope zero left of x 388.
+Checked and matching (no change): lyrics rows / size / colours, strip dimming (35 % venue through, = HIGHWAY_BG 0.65),
+lyric band ~90 %. Kept as the user asked: xN / phrase boxes 0.9x (BOX_K), 2x needle, darker xN gloss.
+Run frames t090 and t138 have tinted rails (transient flashes): the v3 tool skips frames with non-neutral rails.
+Below: the v2 summary (still valid for items 6, 9, 10).
+
+**(superseded) MOCK v2 "Mock all", 2026-11-29.** Sheet
+E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_vocal_wor_v2.png (tool E:\Dev\ghwt\ghwt-wor-hud\tools\mock_vocal_wor_v2.py
+[run folder] [cache folder]; it redraws the real 2.11 run frames band-20261126-015039 and measures WoR / 2.11 / mock the
+same way). What the mock proposes (numbers are measured; user to approve or edit):
+1. lines: WoR video bright rows 66.4 / 167.4 vs ours 63.1 / 165.1 -> top +3.3, bottom +2.3, arrowheads with them (the
+   lyrics match the video's rows exactly, so the video is used as is; the earlier "desc says 65.5 / 166.5" figures
+   assumed a 0.9 video offset that the lyrics don't show);
+2. notes: edges 9.3 apart (2.11: 10.56), WoR colour (peak 255,234,34) + wider warm glow, built from WoR's measured vertical
+   cross-section into the same 32-row x 1024 textures (no pak growth; the pak has 204 KB left). IMPORTANT: the game draws a
+   note sprite 1.15x taller than mock_notes_v2/v3 assumed (QK in the new tool, calibrated on the 2.11 run: mock 9.1 vs game
+   10.56 between the walls), which is why the approved note mocks looked shorter than the build;
+3. note ends: WoR's end walls are as thick as the top/bottom (4.5 FWHM, brightness 0.99); 2.11 has 1.5 / 0.77 (user asked
+   thinner ends before). Two mocks (ends as WoR / ends kept). USER CHOSE "As WoR" (2026-11-29): build the end walls as
+   thick as the top/bottom (4.5 FWHM, brightness 0.99), i.e. the "MOCK ends-as-WoR" strip of mock_vocal_wor_v3.png;
+4. spoken: WoR bumps touch in a V (min gap between bases 0, not our 8), caps 6.6 wide, height 10.9 (ours 11.15), sung bar 6.9
+   tall centred 0.5 above the line, starting 3 units inside the flat top (yellow 247,236,34; SP cyan 18,201,212);
+5. star power: aqua-white top glow (WoR SP-minus-normal profile: G 173 at the line's top edge, fading ~20 up/down), from the
+   panel's right edge (x ~390) fading to 0 by x ~1240; a 2nd glow under the lyrics (G ~190 from y 202, fading by ~14 down,
+   x ~130..1200); our 2.11 top glow is a full-width sprite STRETCHED over the 2560 px (model matches within 2 levels), so it
+   never fades inside the 16:9 area (G 77 at x 1240 vs WoR 4): the build needs a 1280-wide non-stretched sprite fading to 0
+   before its right end (non-full-width root sprites clip at the 16:9 edge); blue fill: CORRECTION of the earlier "no blue
+   fill": WoR's strip inside is (1,3,8) over 62 SP frames vs (4,4,1) overall (B +3..36 with the venue, median +8), ours is a
+   fixed +41 from one old frame (m073) -> mock keeps +9 (SP_BLUE_KEEP).
+RULE: mock first (calibrated against the footage), get approval, then build. Never change what the user didn't ask.
+
+**Other open items.** (a) 370 ms vocal lag: ask the user if singing feels late before touching anything. (b) Static
+vocal view test: GHWT:DE has no karaoke (only Scrolling / Static, script options_change_vocals_highway_view); Claude
+offered a test-only INI key ([WoR_HUD] like TestSPStates, set + reverted by capture_band) to run with Static; no
+answer. (c) Non-vocal WoR differences from cmp_wor_fullband_v1.png (user said focus on vocals, so parked): SP rails
+pale yellow-white in most WoR frames (ours always cyan) + our cyan haze above highways (WoR none), WoR highway green
+tint in SP, the spiky strikeline wave. (d) Older October battle-mode backlog further down: re-check before working.
+
+**Reproducing the comparison** (scratchpad files are gone between sessions; regenerate):
+- WoR: `ffmpeg -i "C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4" -vf "fps=2,crop=1280:280:0:0" wfb/v%04d.png`
+  (720p = 1 px a unit; gameplay frames ~index 40..580; vocalist SP at ~101-109, 144-153, 216-230 s).
+- Ours: run frames tests/results/band-20261126-015039/3g1v_tNNN.png, crop (320,0,2240,420) = the 16:9 area at 1.5 px a
+  unit (y/1.5, (x-320)/1.5 = canvas units).
+- Method: per-pixel temporal median kills the moving venue (lines, now line, panel); notes = yellow components
+  (R>170,G>150,B<110) right of x 420, vertical (R,G,B) profile through the middle 40% of the box, only boxes on dark
+  backgrounds; bumps = per-column brightest unsaturated row in base-16..base+3; SP = median column profile over SP
+  frames minus non-SP. WoR's desc tree: `python tools/desc_tree.py ../ghwor-extract/uidesc/uidesc_vocals_highway.txt`.
+- The old WOR_microphone_gameplay.mp4 uses another layout (vocal strip near y 540): not a position reference.
+
+**Test-run rules (user):** "run tests" / "run the song" = the in-game run, NOT tests/run_offline.py. Before launching:
+foreground window not full screen, GHWT_Definitive not running, INI sha1 0945ccda3467 since 2026-11-30 (was
+fad65c3544cc; C:\Users\rockb\OneDrive\Documentos\My Games\Guitar Hero World Tour Definitive Edition\GHWTDE.ini). Then, in
+the background: `rm -f tests/results/capture_band.done && python tests/capture_band.py --lineup 3g1v --sp-states --until
+300 --every 2 --res 2560x1080 [--video]`. After: "save restored (verified: True)", INI hash unchanged, plugin log
+D:\Games\Guitar Hero World Tour\wor_hud_fixes.log first line = version, 0 errors. Build: `python build.py --install`
+(~10 min, background; never while the game runs); plugin: `python tools/gen_plugin_names.py` then
+`cmd //c "plugin\\build.bat"`, copy plugin/build/wor_hud_fixes.asi to D:\Games\Guitar Hero World Tour\, check sha1.
+Commits end with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"; the user's email stays private.
+
+Older history follows (newest entries at the end of each dated section). History: `docs/MODLOG.md` (latest sections at the end). Plugin internals:
 `docs/PLUGIN_NOTES.md`. Repo: github.com/jgoa156/ghwtde-gh5wor-hud-mod (git author Guilherme Almeida
 <jgoa156@gmail.com>, SSH push works). The mod is credited to **WitchDoctoR** (Mod.ini Author, READMEs).
 
@@ -347,6 +484,21 @@ windowed, held 53/53; save restored verified, ini fad65c3544cc; log 2.10 / 0 err
 t108-110 / t136-138 / t164-166 (star on the line, blue bg, glow), spoken t176 coming as 5 trapezoids, t178 four filled
 yellow + "much" filled up to the now line, t180 gone; YOU ROCK t182, results t192 (5 stars). Sheets
 docs/mocks/run_2.11b_full_song.png, run_2.11b_spoken.png.
+WoR FULL-BAND FOOTAGE (user 2026-11-26: OneDrive Videos/GH/WOR Full Band.mp4, Psychosocial, 3 instruments + vocals,
+720p = 1 px a unit; video ~0.9 px low vs WoR's uidesc_vocals_highway) vs run 015039, vocals only (user: "focus on vocals
+overall ... positioning, stroke width ... as well as star power"). Sheets docs/mocks/cmp_wor_fullband_v1.png (whole HUD),
+cmp_wor_fullband_vocals_v1.png. MATCH: now line x (405.7 / 406.1), lyric text rows (177..194, descenders 198), lyric
+band 170..201, line texture profile + colour, note stroke FWHM, bump height (10.9 / 11.2). DIFFERENCES (measured):
+- lines: WoR desc puts the bright rows at 65.5 / 166.5 (101 apart); ours 63.1 / 165.1 (102): top 2.4 up, bottom 1.4 up;
+- notes: WoR edges 9.3 apart (ours 10.5), golden 255,235,22 (ours 253,251,78), wider orange glow (R 110 vs 48 at 3 u out);
+  end walls WoR ~4.3 FWHM = top/bottom (ours 1.6, per the user's earlier "end walls thinner"; video motion blur possible);
+- spoken: WoR does NOT push close words: caps meet in a V down to the line (our 8-unit push moves words late); caps 6.6
+  wide (ours 5); sung fill bar ~6.9 tall from the line to mid-bump, cap to cap (ours 4.6 centred on the line, inset);
+- SP (vocalist SP ~100-109, 143-153, 216-230 s): top glow aqua-white (241,252,242 on the line; 105,175,156 8 u above;
+  FWHM ~19 u), from the vocal panel's right edge (x ~385), fading over the last ~200 u to the right edge; ours pure
+  cyan, ~40% dimmer, from x ~120. A 2nd SP glow under the lyrics (top edge y 202, fades ~10 u down, x ~130..1180):
+  ours none. No blue fill between the lines (WoR ~85% dark over the venue, SP or not); ours navy 0,0,41 in SP.
+  Our venue is black in captures, so the strip's transparency can't be compared. Nothing changed yet (mock first).
 OPEN: commit + push (when asked); the 370 ms vocal lag question for the user.
 User feedback (WoR frames in the session) -> docs/mocks/mock_vocal_wor_v1.png (tools/mock_vocal_wor_v1.py, drawn on
 band-20261110-034744). Findings, all measured on that run (2560x1080, 1.5 px per canvas unit):

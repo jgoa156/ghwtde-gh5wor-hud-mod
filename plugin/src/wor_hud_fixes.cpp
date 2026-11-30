@@ -2519,7 +2519,7 @@ namespace
 			break;
 		default:
 		{
-			const float x0 = b0 + kVSpkCap + 1.5f, x1 = b1 - kVSpkCap - 1.5f;
+			const float x0 = b0 + kVSpkCap + kVSpkFillIn, x1 = b1 - kVSpkCap - kVSpkFillIn;   // 2.12: WoR's 3 (was 1.5)
 			// 2.03 (run 095611 t189: a pushed bump filled while still right of the line): how much was sung comes from the
 			// word's own timing; the bump shows it only as far as the bump itself has crossed the now line
 			const float crossed = x1 > x0 ? (g_now_x - x0) / (x1 - x0) : 0.0f;
@@ -2541,8 +2541,25 @@ namespace
 
 	// the now line: green lightning, cyan in star power, a new bolt every 1/60 s (1.89, user 2026-11-04: WoR's animates
 	// at least 3x faster than the 1/20 s of 1.58), in a scrambled order so no bolt follows itself
+	// 2.12 (mock_vocal_wor_v3 item 8): the phrase-end bars (the DE's vocals_create_phrase_marker: white, 7 wide, rgba
+	// 110,110,110,160) dimmer while our vocal highway is up (its now line seen this second). Done here: the 2.12 build's
+	// script swap of vocals_create_phrase_marker stopped the game at the song's start (runs 005532 / 005900).
+	double g_wor_vh_t = -10.0;
+
+	void vocal_phrase_marker(void *e)
+	{
+		if (now() - g_wor_vh_t > 1.0 || fabsf(f32(e, kElementDims) - 7.0f) > 0.01f ||
+		    *reinterpret_cast<uint32_t *>(field(e, kElementRgbaTarget)) != kPhraseMarkDe)
+			return;
+		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, kPhraseMarkRgba, 1);
+		static int logs = 0;
+		if (logs++ < 2)
+			log("vocals: phrase-end bar dimmed (WoR's grey)");
+	}
+
 	void vocal_now(void *e, uint32_t tex)
 	{
+		g_wor_vh_t = now();
 		constexpr int frames = sizeof(kVNow[0]) / sizeof(kVNow[0][0]);
 		static const int order[8] = { 0, 5, 2, 7, 4, 1, 6, 3 };
 		const int tick = static_cast<int>(now() * 60.0);
@@ -2948,8 +2965,10 @@ namespace
 				vocal_note(element, tex);
 			else if (is_vocal_now(tex))
 				vocal_now(element, tex);
-			else if (tex == kVSpGlow)
+			else if (tex == kVSpGlow || tex == kVSpGlow2)   // 2.12: the top glow and the one under the lyrics
 				vocal_sp_glow(element);
+			else if (tex == kWhiteTex)
+				vocal_phrase_marker(element);
 			else if (tex == kVSpFill)
 				vocal_sp_segment(element);
 			else if (tex == kVPaint)
@@ -3764,7 +3783,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.10 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.12 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

@@ -668,8 +668,8 @@ def _sp_bolt(seed):
     return out
 
 
-def _spike(direction):
-    """WoR's white arrowhead (vocal_health_meter_needle's shape), 40 x 52 texels, pointing down or up, over a soft dark
+def _spike_211(direction):
+    """(2.11's arrowhead; 2.12 draws it at WoR's size over its rim: _spike) WoR's white arrowhead (vocal_health_meter_needle's shape), 40 x 52 texels, pointing down or up, over a soft dark
     drop shadow (user 2026-11-06: "the spikes need slightly more shadow"). The texture is padded SPIKE_PAD texels on
     the sides and at the tip for the shadow (SPIKE_W / SPIKE_H grow by the same share, so the arrow keeps its size)."""
     from PIL import ImageChops, ImageDraw, ImageFilter
@@ -688,8 +688,113 @@ def _spike(direction):
     return im if direction == 'down' else im.transpose(Image.FLIP_TOP_BOTTOM)
 
 
+def _spike_geom():
+    """2.12: our arrowhead (_spike_211, 48 x 58 texels) at WoR's size: (kx, ky units a texel, the arrow's box in
+    texels (x0, x1, y0, y1)), as mock_vocal_wor_v3.draw_arrows"""
+    import numpy as np
+    im = np.asarray(_spike_211('down')).astype(float) / 255
+    m = (im[..., 3] > 0.5) & (im[..., :3].mean(2) > 0.4)
+    ys, xs = np.where(m)
+    box = (xs.min(), xs.max() + 1, ys.min(), ys.max() + 1)
+    k = v3_cal()['arrow_k']
+    return SPIKE_ARROW[0] * k[0] / (box[1] - box[0]), SPIKE_ARROW[1] * k[1] / (box[3] - box[2]), box, im
+
+
+def _spike_dims_212b():
+    """2.12: the arrowhead sprite (units): SPIKE_SW wide, the rim room + the arrow's texture tall"""
+    kx, ky, box, im = _spike_geom()
+    return SPIKE_SW, SPIKE_ROOM - box[2] * ky + im.shape[0] * ky
+
+
+def spike_dims():
+    """2.12c: WoR's needle sprite at WoR's desc size (32 x 32 texels at Scale 0.75 x 0.5 = 24 x 16 units) x SPIKE_NEEDLE s"""
+    return 24.0 * SPIKE_NEEDLE['s'], 16.0 * SPIKE_NEEDLE['s']
+
+
+def _spike(direction):
+    """2.12c (user 2026-11-30: "0.95 still but make the shadow darker", mock_arrows_needle_v2 'shadow x3'): WoR's own
+    arrowhead texture vocal_health_meter_needle (grey-white body, black stroke, black band under the base, soft shadow),
+    pointing up as stored, 'down' = rotated 180 (WoR's desc: rot_angle 180). Its dark pixels (RGB mean < 40) get alpha
+    1 - (1 - a) ** shadow_k: a darker stroke and shadow, the body untouched. 32 x 32."""
+    import numpy as np
+    d, n = ART['WoR_HUD_v_needle']
+    im = Image.open(os.path.join(d, n + '.png')).convert('RGBA')
+    if direction == 'down':
+        im = im.rotate(180)
+    a = np.asarray(im).astype(float)
+    dark = a[..., :3].mean(2) < 40
+    al = a[..., 3] / 255
+    al[dark] = 1 - (1 - al[dark]) ** SPIKE_NEEDLE['shadow_k']
+    a[..., 3] = al * 255
+    return Image.fromarray(a.round().clip(0, 255).astype(np.uint8), 'RGBA')
+
+
+def _spike_212b(direction):
+    """2.12 (mock_vocal_wor_v3 item 4): the arrowhead at WoR's size (_spike_geom), centred, its base SPIKE_ROOM below the
+    sprite's top, over WoR's dark rim on the line (black, SPIKE_RIM: w wide, from `out` beyond the base to `inn` inside
+    it, alpha a, blurred), so it draws the mock's darkening and arrow in one sprite. 'up' = flipped."""
+    import numpy as np
+    from scipy import ndimage
+    kx, ky, (bx0, bx1, by0, by1), im = _spike_geom()
+    SW, SH = _spike_dims_212b()
+    P = SPIKE_PX
+    H, W = int(round(SH * P)), int(round(SW * P))
+    r = SPIKE_RIM
+    rim = np.zeros((H, W))
+    x0, x1 = (SW - r['w']) / 2 * P, (SW + r['w']) / 2 * P
+    rim[int(round((SPIKE_ROOM - r['out']) * P)):int(round((SPIKE_ROOM + r['inn']) * P)), int(round(x0)):int(round(x1))] = r['a']
+    rim = ndimage.gaussian_filter(rim, r['blur'] * P)
+    out = Image.fromarray(np.dstack([np.zeros((H, W, 3)), rim * 255]).round().clip(0, 255).astype(np.uint8), 'RGBA')
+    aw, ah = int(round(im.shape[1] * kx * P)), int(round(im.shape[0] * ky * P))
+    arrow = _spike_211('down').resize((aw, ah), Image.LANCZOS)
+    a = np.asarray(arrow).astype(float)
+    a[..., :3] *= SPIKE_RGB_K
+    arrow = Image.fromarray(a.round().clip(0, 255).astype(np.uint8), 'RGBA')
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    layer.paste(arrow, (int(round((SW / 2 - (bx0 + bx1) / 2 * kx) * P)), int(round((SPIKE_ROOM - by0 * ky) * P))))
+    out.alpha_composite(layer)
+    return out if direction == 'down' else out.transpose(Image.FLIP_TOP_BOTTOM)
+
+
+def _glow_tex(Vrows, Ex, box, rows0, tex_w=256):
+    """2.12: an additive glow sprite over canvas `box` (x0, y0, x1, y1), 1 texel a unit down: colour Vrows (RGB by canvas
+    row, rows0 = its first row) x Ex (along x, by canvas column): rgb = the row's colour at full brightness, alpha its
+    strength"""
+    import numpy as np
+    x0, y0, x1, y1 = box
+    h = int(round(y1 - y0))
+    ys = y0 + np.arange(h) + 0.5
+    rows = np.stack([np.interp(ys, rows0 + np.arange(len(Vrows)) + 0.5, Vrows[:, c], left=0, right=0) for c in range(3)], 1)
+    xs = x0 + (np.arange(tex_w) + 0.5) / tex_w * (x1 - x0)
+    ex = np.clip(np.interp(xs, np.arange(len(Ex)) + 0.5, Ex, left=0, right=0), 0, None)
+    pk = rows.max(1)
+    rgb = np.where(pk[:, None] > 0.5, rows / np.maximum(pk[:, None], 1e-6) * 255, 0)
+    al = np.clip(pk[:, None] * ex[None, :], 0, 255)
+    return Image.fromarray(np.dstack([np.repeat(rgb[:, None, :], tex_w, 1), al]).round().clip(0, 255).astype(np.uint8), 'RGBA')
+
+
 def _sp_glow():
-    """WoR's star power glow on the top line: sidebar01_glow01 (white, its shape in alpha) turned -90 deg (bright end
+    """2.12 (mock_vocal_wor_v3 item 10): WoR's star power glow on the top line, WoR's SP-minus-normal profile (Tv, rows
+    40..100) along its envelope (Ex: 0 left of the panel's edge x 388, fading out by ~1240) over SP_GLOW_BOX"""
+    import numpy as np
+    c = v3_cal()
+    Tv = c['Tv'].copy()
+    Tv[:40], Tv[101:] = 0, 0
+    Ex = c['Ex'].copy()
+    Ex[:388] = 0
+    return _glow_tex(Tv, Ex, SP_GLOW_BOX, 0)
+
+
+def _sp_low_glow():
+    """2.12: WoR's star power glow under the lyrics (Lv from row 200, along El) over SP_LOW_BOX"""
+    c = v3_cal()
+    Lv = c['Lv'].copy()
+    Lv[:200] = 0
+    return _glow_tex(Lv, c['El'], SP_LOW_BOX, 0)
+
+
+def _sp_glow_211():
+    """(2.11) WoR's star power glow on the top line: sidebar01_glow01 (white, its shape in alpha) turned -90 deg (bright end
     left), from SP_GLOW_U0 to the right end of a SP_GLOW_TEX_W x 64 texture (the whole canvas width), in SP_GLOW_RGB."""
     a = Image.open(SP_GLOW_SRC).convert('RGBA').rotate(-90, expand=True).getchannel('A')   # bright end left
     a = a.point(lambda v: min(255, int(v * SP_GLOW_GAIN)))
@@ -806,7 +911,37 @@ def note_fill_span(i):
 
 
 def _note(i):
-    """Note texture for length band i: the DE's 32-row profile (tube rows 7..24) as WoR's yellow outline with a warm
+    """2.12 (mock_vocal_wor_v3 item 6, mock_vocal_wor_v2.prof_tex): band i's texture drawn from WoR's measured profiles
+    (no outline fitting): V = the vertical cross-section through a note's middle (Q units from its centre, RGB, both
+    walls; calibrated so the game's note measures as WoR's), Hw = the end wall's profile (DQN units, peak 1) at
+    NOTE_END_HPEAK of the top / bottom walls' brightness (user: the ends "As WoR"). One texel = the sprite's 1/32
+    (NOTE_QK x the tube's 32/17 x NOTE_H_CANVAS units tall), NOTE_W across the band's middle length."""
+    import numpy as np
+    c = v3_cal()
+    V, Hn, Q, DQ = c['V'], c['Hw'], c['Q'], c['DQN']
+    W, H = NOTE_W, 32
+    L = NOTE_BANDS[i] * 2 ** 0.25
+    inset = min(NOTE_END_INSET, NOTE_END_INSET_MAX * L)
+    xs = (np.arange(W) + 0.5) / W * L
+    qh = NOTE_H_CANVAS * 32 / 17 * NOTE_QK
+    ys = (np.arange(H) + 0.5 - 16) * qh / 32
+    vy = np.stack([np.interp(ys, Q, V[:, k], left=0, right=0) for k in range(3)], 1)
+    xe0, xe1 = inset + NOTE_WALL_DX, L - inset - NOTE_WALL_DX
+    win = np.clip(np.minimum(xs - xe0, xe1 - xs) / 1.0 + 0.5, 0, 1)        # the top / bottom walls end on the end walls
+    top = vy[:, None, :] * win[None, :, None]
+    peak = V[np.abs(Q) <= 6].max(0)
+    half = DQ >= 0
+    hh = np.interp(np.abs(xs - xe0), DQ[half], Hn[len(DQ) // 2:], right=0) + np.interp(np.abs(xs - xe1), DQ[half], Hn[len(DQ) // 2:], right=0)
+    ywin = np.clip((4.66 + 0.9 - np.abs(ys)) / 1.2, 0, 1)
+    end = hh[None, :, None] * NOTE_END_HPEAK * peak[None, None, :] * ywin[:, None, None]
+    val = np.maximum(top, end)
+    a = np.clip(val.max(2) / 255, 0, 1)
+    rgb = np.where(a[..., None] > 0.004, val / np.maximum(a[..., None], 0.004), 0)
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).round().astype(np.uint8), 'RGBA')
+
+
+def _note_211(i):
+    """(2.11) Note texture for length band i: the DE's 32-row profile (tube rows 7..24) as WoR's yellow outline with a warm
     blur, sized for a note of the band's middle length.
     2.05 (user 2026-11-10: "slightly thinner, with the left and right borders being thinner than top and bottom, those
     borders are slightly blurrier too"; mock_minor_v1 F approved): the blurs in canvas units on both axes (the sprite is
@@ -890,10 +1025,10 @@ def textures():
     out[SP_FILL] = _sp_fill()
     out[SP_TIP_TEX] = _sp_tip()
     out[PAINT_TEX] = _paint_tex()
-    out.update({FILL_TEXS[i]: _fill_tex(i) for i in range(len(FILL_TEXS))})
-    out.update({TRAIL_TEX[i]: _trail_tex(i) for i in range(len(TRAIL_TEX))})
+    out.update({FILL_TEXS[i]: _grey_by_alpha(_fill_tex(i)) for i in range(len(FILL_TEXS))})     # 2.12: WoR's edges
+    out.update({TRAIL_TEX[i]: _grey_by_alpha(_trail_tex(i)) for i in range(len(TRAIL_TEX))})
     out[NOW_HALO_TEX] = _now_halo(NOW_HALO_RGB, NOW_HALO_W, NOW_HALO_PROF)
-    out[NOW_G_HALO_TEX] = _now_halo(NOW_G_HALO_RGB, NOW_G_HALO_W, NOW_G_HALO_PROF)
+    out[NOW_G_HALO_TEX] = _now_ghalo()                               # 2.12: one-sided
     out[SP_BG_TEX] = Image.new('RGBA', (8, 8), SP_BG_RGB + (round(255 * SP_BG_A),))
     out[STAR_SPR_TEX] = _star_spr()[0]
     out[SPK_SRC_TEX] = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
@@ -903,8 +1038,12 @@ def textures():
     for i in range(NOW_FRAMES):
         out[NOW_TEX[i]] = _lightning(NOW_CORE, NOW_GLOW, 11 + i, NOW_ZIG['g'])
         out[NOW_SP_TEX[i]] = _lightning(NOW_SP_CORE, NOW_SP_GLOW, 11 + i, NOW_ZIG['sp'])
-    out.update({SPIKE_TEX[k]: _spike(k).resize((32, 64), Image.LANCZOS) for k in SPIKE_TEX})   # power-of-two sizes
+    out.update({SPIKE_TEX[k]: _spike(k) for k in SPIKE_TEX})     # 2.12c: WoR's needle, 32 x 32
     out[SP_GLOW_TEX] = _sp_glow()
+    out[SP_LOW_TEX] = _sp_low_glow()                                 # 2.12: under the lyrics
+    # 2.12 (mock_vocal_wor_v3 item 3): the dividers dark, as WoR's
+    dv = out['WoR_HUD_v_div']
+    out['WoR_HUD_v_div'] = Image.merge('RGBA', [b.point(lambda v: int(round(v * DIV_K))) for b in dv.split()[:3]] + [dv.split()[3]])
     out.update({SP_BOLT_TEX[i]: _sp_bolt(31 + i) for i in range(SP_BOLT_FRAMES)})
     out.update({NOTE_TEX[i]: _note(i) for i in range(len(NOTE_TEX))})
     out[METER_SHADE] = _shade(HEALTH[2] - HEALTH[0], HEALTH[3] - HEALTH[1], 1.0, 1.0, True, 1.2).resize((512, 128), Image.LANCZOS)
@@ -919,7 +1058,7 @@ def textures():
 def sources():
     s = {name: {'src': os.path.join(d, n + '.png'), 'box': None, 'flip': False} for name, (d, n) in ART.items()}
     for name in NOW_TEX + NOW_SP_TEX + list(SPIKE_TEX.values()) + NOTE_TEX + SP_BOLT_TEX + [
-            SP_GLOW_TEX, METER_SHADE, LAMP_SHADE, SP_FILL, SP_TIP_TEX, PAINT_TEX, SPK_SRC_TEX, NOW_HALO_TEX, NOW_G_HALO_TEX, SP_BG_TEX, STAR_SPR_TEX] + SPK_TEX + \
+            SP_GLOW_TEX, SP_LOW_TEX, METER_SHADE, LAMP_SHADE, SP_FILL, SP_TIP_TEX, PAINT_TEX, SPK_SRC_TEX, NOW_HALO_TEX, NOW_G_HALO_TEX, SP_BG_TEX, STAR_SPR_TEX] + SPK_TEX + \
             FILL_TEXS + TRAIL_TEX:
         s[name] = {'src': 'generated (tools/wor_vocals.py)', 'box': None, 'flip': False}
     for n in MULT_TEX:
@@ -1423,6 +1562,75 @@ SPK_FILL_H = 16.0                            # fill sprite height (bar 5.5 units
 SPK_FILL_DY = 0.25
 SPK_FILL_RGB, SPK_FILL_SP_RGB = NOTE_RGB, (40, 220, 255)
 
+# ------------------------------------------------------------------------------------------------------------- 2.12
+# mock_vocal_wor_v3 (user 2026-11-29: "take into account the WOR full band gameplay ... it needs to be as accurate as
+# possible"; approved with the note ends "As WoR"): every vocal element measured on WoR's full-band footage, the
+# measures in tools/data/vocal_wor_v3.npz (tools/wor_vocal_cal_v3.py). Canvas y = root y + CANVAS_Y0 (the 2.11 run:
+# the top line's bright row at canvas 63.09 = root 33.5, the bottom one's at 165.09 = root 135.5); pitch_area y =
+# root y - 48 (now_bar 30 + pitch_area 18), no scale.
+V3_CAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'vocal_wor_v3.npz')
+CANVAS_Y0 = 29.59
+PITCH_Y0 = CANVAS_Y0 + 48.0
+LINE_DY = {'top': 3.1, 'bottom': 2.1}         # 1. the lines (fit of the whole rail profile), the arrowheads with them
+PANEL_D = (0.9, 4.0)                          # 2. the meter panel (box, lamps, xN, phrase box, SP tube): right, down
+DIV_K = 0.2                                   # 3. the dividers' grey x DIV_K (WoR ~13 against our 66)
+# 4. arrowheads: WoR's white part 6.0 wide x 7.0 tall (x SPIKE_K, the mock's calibration of our texture's box), its
+# top at canvas SPIKE_BASE[0] (the top arrow) / bottom at [1] (the bottom one), over a dark rim on the line (base side),
+# above the lines (z 2) and the fills
+SPIKE_ARROW = (6.0, 7.0)
+SPIKE_BASE = (67.7, 168.3)   # 2.12b: +0.7 (user "Yes, fix arrows": run 010626 measured them 0.6-0.8 above WoR's)
+# 2.12b (user "make sure they're darkened and placed correctly"): WoR's rim darkens the line's 2 rows next to the base
+# (top: rows 65 half, 66 full; bottom: 168, 169; not 64 / 170) -> out 2.0 (was 2.6); WoR's arrow core peaks at
+# ~(216,225,217) with the now line's glow, ours saturated at 255 -> the arrow's RGB x SPIKE_RGB_K
+SPIKE_RIM = dict(w=7.0, out=2.0, inn=0.8, a=0.85, blur=0.45)
+SPIKE_RGB_K = 0.84
+SPIKE_ROOM, SPIKE_SW, SPIKE_Z = 4.0, 10.0, 2.4   # the sprite: rim room beyond the base, width (units), z
+SPIKE_PX = 8                                  # texels a unit while drawing
+# 2.12c (mock_arrows_needle_v2, user "0.95 still but make the shadow darker"): the arrowheads are WoR's own needle
+# texture (_spike), size s x WoR's 24 x 16 units (fit to the footage median: 0.95), dark pixels' alpha 1-(1-a)^shadow_k.
+# Placed by the fit: the sprite's top at canvas y `top`, its centre dx from our now line's x (ours 406.2 on the canvas;
+# the fit's centres 406.0 top, 406.75 bottom). Replaces SPIKE_BASE / RIM / RGB_K (kept for _spike_212b).
+SPIKE_NEEDLE = dict(s=0.95, shadow_k=3.0, top={'down': 62.75, 'up': 157.0}, dx={'down': -0.2, 'up': 0.55})
+NOW_BOX = (NOW_BOX[0], NOW_BOX[1] + LINE_DY['top'], NOW_BOX[2], NOW_BOX[3] + LINE_DY['bottom'] - LINE_DY['top'])
+# 5. the green line's glow one-sided (NOW_G_HALO_PROF + WoR's glow minus 2.11's, by signed distance; out of the core)
+NOW_G_HALO_W = 56.0
+# 6. notes: WoR's measured cross-section (V) and end walls (Hw, as WoR: user "As WoR"); the game draws the sprite
+# NOTE_QK x the 17-row tube's 32/17 (calibrated on the 2.11 run)
+NOTE_QK = 1.15
+NOTE_END_HPEAK, NOTE_WALL_DX = 0.99, 0.9
+# 7. the sung fill: WoR's core colour, its edges falling as WoR's (a grey factor by the texel's alpha, so the star
+# power cyan keeps its hue)
+PAINT_RGB = (253, 231, 9)
+# 8. the phrase-end bars (vocals_create_phrase_marker: white, rgba 110,110,110,160): grey 73 (45 over a dark venue),
+# set by the plugin (kPhraseMarkRgba; a script swap of vocals_create_phrase_marker stopped the game at the song's start)
+PHRASE_MARK_RGBA = (73, 73, 73, 160)
+# 9. spoken: bumps touch (no line between them), caps 6.6, 10.9 high; the sung bar 6.9 tall centred 0.5 above the
+# line's bright row, soft (sigma 0.9), from 3 units inside the flat top; WoR's yellow / star power cyan
+SPK_H, SPK_CAP, SPK_GAP = 10.9, 6.6, 0.0
+SPK_LINE_TOP += LINE_DY['bottom']
+SPK_PIECE_Y = SPK_LINE_TOP - 15.0
+SPK_CAP_W = SPK_MARGIN + SPK_CAP + 1.5
+SPK_FILL_BAR, SPK_FILL_SIGMA, SPK_FILL_IN = 6.9, 0.9, 3.0
+SPK_FILL_H, SPK_FILL_DY = 14.0, -0.5
+SPK_FILL_RGB, SPK_FILL_SP_RGB = (247, 236, 34), (18, 201, 212)
+# 10. star power: WoR's top glow (aqua-white, Tv x Ex) and the glow under the lyrics (Lv x El), each a sprite short of
+# the canvas's full width (the ultrawide add-on stretches full-width sprites over the whole screen: 2.11's never faded
+# inside the 16:9 area); the blue fill +9 (WoR +8..14 over a dark venue; 2.11 +41)
+SP_GLOW_BOX = (386.0, 38.0, 1272.0, 102.0)        # canvas x0, y0, x1, y1 (WoR: nothing left of the panel's edge, x 388)
+SP_LOW_TEX = 'WoR_HUD_vsp_glow2'
+SP_LOW_BOX = (96.0, 198.0, 1264.0, 230.0)
+SP_BG_RGB = (0, 0, 14)
+SP_BG_BOX = (0.0, 34.0 + LINE_DY['top'], 1280.0, 104.0 + LINE_DY['bottom'] - LINE_DY['top'])   # root (x from the canvas)
+_V3 = {}
+
+
+def v3_cal():
+    import numpy as np
+    if not _V3:
+        with np.load(V3_CAL) as d:
+            _V3.update({k: d[k] for k in d.files})
+    return _V3
+
 
 PAINT_SWAPS = [('vocals_setup_paint_material', 'WoR_HUD_vocal_paint_setup', 'off'),
                ('vocals_paint_star_power_on', 'WoR_HUD_vocal_paint_sp_on', 'on'),
@@ -1586,6 +1794,66 @@ def _now_halo(rgb, width, prof):
     return Image.fromarray(np.dstack(planes + [al]).astype(np.uint8), 'RGBA')
 
 
+def _now_ghalo():
+    """2.12 (mock_vocal_wor_v3 item 5): the green line's glow one-sided as WoR's: NOW_G_HALO_PROF (2.11, symmetric) plus
+    WoR's glow minus 2.11's (G, quiet frames) by signed distance (x > 0 = ahead of the line), outside the bolt's core
+    (|d| < 1 unchanged, full from 2 out), over NOW_G_HALO_W units"""
+    import numpy as np
+    c = v3_cal()
+    w, h = 128, 16
+    d = (np.arange(w) + 0.5) / w * NOW_G_HALO_W - NOW_G_HALO_W / 2
+    dd, aa = zip(*NOW_G_HALO_PROF)
+    a0 = np.interp(np.abs(d), dd, aa, right=0)
+    k = np.clip((np.abs(d) - 1.0) / 1.0, 0, 1)
+    delta = np.interp(d, c['DQG'], c['gw'][:, 1] - c['go'][:, 1], left=0, right=0) / NOW_G_HALO_RGB[1]
+    al = np.clip(a0 + k * delta, 0, 1)
+    planes = [np.full((h, w), float(v)) for v in NOW_G_HALO_RGB]
+    return Image.fromarray(np.dstack(planes + [np.repeat((al * 255)[None, :], h, 0)]).round().astype(np.uint8), 'RGBA')
+
+
+def _fill_grey():
+    """2.12 (mock_vocal_wor_v3 item 7): the sung fill's brightness by its alpha as WoR's: (alpha levels, factor) for
+    the fill / trail textures' grey (2.11 measured with its (255,255,54) tint: brightness 255 x alpha; WoR's (R+G)/2 at
+    the same distance from the centre over PAINT_RGB's); a plateau maps to its most central value; factor <= 1"""
+    import numpy as np
+    c = v3_cal()
+    fo, fw, Qf = c['fo'], c['fw'], c['Qf']
+    lo, lw = [], []
+    for side in (Qf >= 0, Qf <= 0):
+        o = ((fo[side, 0] + fo[side, 1]) / 2)
+        w = ((fw[side, 0] + fw[side, 1]) / 2)
+        q = np.abs(Qf[side])
+        order = np.argsort(q)
+        lo.append(o[order])
+        lw.append(w[order])
+    o, w = (lo[0] + lo[1]) / 2, (lw[0] + lw[1]) / 2                    # centre -> edge
+    kb, kw = [], []
+    for v, t in zip(o[::-1], w[::-1]):                                  # edge -> centre
+        if not kb or v > kb[-1] + 0.5:
+            kb.append(float(v))
+            kw.append(float(t))
+        else:
+            kw[-1] = float(t)
+    a = np.array(kb) / 255
+    t = (PAINT_RGB[0] + PAINT_RGB[1]) / 2
+    g = np.clip(np.array(kw) / np.maximum(t * a, 1e-3), 0, 1)
+    # the plateau (alpha 1: WoR's centre) joins the edge's level smoothly: no ring where the texture's alpha leaves 1
+    keep = (a <= 0.95) | (np.arange(len(a)) == len(a) - 1)
+    a, g = a[keep], g[keep]
+    a[-1], g[-1] = 1.0, 1.0
+    return a, g
+
+
+def _grey_by_alpha(im):
+    """the fill / trail texture's white scaled by _fill_grey at each texel's alpha"""
+    import numpy as np
+    a = np.asarray(im).astype(float)
+    lv, g = _fill_grey()
+    f = np.interp(a[..., 3] / 255, lv, g, left=g[0], right=g[-1])
+    a[..., :3] *= f[..., None]
+    return Image.fromarray(a.round().clip(0, 255).astype(np.uint8), 'RGBA')
+
+
 def _spk_profile():
     """WoR's outline texture's centre column (16 rows, 1 unit each): rgb, alpha (0..1)"""
     import numpy as np
@@ -1646,7 +1914,21 @@ def _spk_piece(kind):
 
 
 def _spk_fill():
-    """The sung part of a spoken bump: a white bar 5.5 units tall (tinted by the plugin) with a soft glow above and
+    """2.12 (mock_vocal_wor_v3 item 9, mock_vocal_wor_v2.bar_fill): WoR's sung bar, SPK_FILL_BAR tall with soft edges
+    (a box blurred SPK_FILL_SIGMA), white (tinted by the plugin), SPK_FILL_H tall, uniform across (the plugin stretches
+    it)"""
+    import numpy as np
+    H = int(SPK_FILL_H * SPK_PX)
+    y = (np.arange(H) + 0.5) / SPK_PX - SPK_FILL_H / 2
+    a = _box_blur(H, SPK_FILL_BAR, (SPK_FILL_H - SPK_FILL_BAR) / 2, SPK_FILL_SIGMA)
+    col = np.full((H, 16), 255.0)
+    al = np.repeat((a * 255)[:, None], 16, 1)
+    del y
+    return Image.fromarray(np.dstack([col, col, col, al]).round().clip(0, 255).astype(np.uint8), 'RGBA')
+
+
+def _spk_fill_211():
+    """(2.11) The sung part of a spoken bump: a white bar 5.5 units tall (tinted by the plugin) with a soft glow above and
     below, SPK_FILL_H tall, uniform across (the plugin stretches it)"""
     import numpy as np
     H = int(SPK_FILL_H * SPK_PX)
@@ -1667,7 +1949,7 @@ def _panel_in_v1(d, dy):
     import wor_mp
     import wor_versus as V
     ox, oy = wor_mp.container_origins(d)['v1'][:2]
-    pos = (-ox - wor_mp.G_CAL[0], dy - oy - wor_mp.G_CAL[1])
+    pos = (-ox - wor_mp.G_CAL[0] + PANEL_D[0], dy - oy - wor_mp.G_CAL[1] + PANEL_D[1])   # 2.12: + PANEL_D (WoR's)
     a, b = V._element_bounds(d, 'v1')
     blk = d[a:b].replace('StructString desc = "Band_vocal_multiplier"', f'StructString desc = "{MULT_NAME}"', 1)
     blk = desc_edit.set_elem(blk, 'player_meter', pos=pos, dims=(1280, 720))
@@ -1714,7 +1996,7 @@ def vocal_highway_desc(de_text):
     d = _edit_first(d, 'pitch_indicator', lambda blk: _anchor_x(blk, PITCH_INDICATOR_ANCHOR_X))
     # WoR's lines (OUTLINE_TEX): the middle pieces across the whole 16:9 canvas, the DE's end caps hidden
     for lid in ('top_outline_middle', 'bottom_outline_middle'):
-        d = _edit_first(d, lid, lambda blk: _outline(blk, -x))
+        d = _edit_first(d, lid, lambda blk, lid=lid: _outline(blk, -x, LINE_DY[lid.split('_')[0]]))
     for lid in ('top_outline_left', 'top_outline_right', 'bottom_outline_left', 'bottom_outline_right'):
         d = _edit_first(d, lid, lambda blk: _set_alpha(blk, 0.0))
     # the highway's background: WoR's dim dark; its bg_rgba prop (the DE's teal) lands on a hidden stand-in
@@ -1723,7 +2005,7 @@ def vocal_highway_desc(de_text):
     # 2.09: WoR's highway turns dark blue in star power: a layer over bG (its box), under the notes and lyrics (z 1).
     # z is absolute across the desc: at 0.5 (the 2.09 run, band-20261111-004252) it covered the SP halo (WoR_now_halo,
     # 0.45) and tied with the line (0.5): the SP glow ~0.6x WoR's. 0.3: over bG (0), under the line's sprites (>= 0.44)
-    d = wor_mp._append_children(d, 'window', [E('WoR_sp_bg', 'SpriteElement', pos=(0.0, 34.0), dims=(1280.0, 104.0),
+    d = wor_mp._append_children(d, 'window', [E('WoR_sp_bg', 'SpriteElement', pos=SP_BG_BOX[:2], dims=SP_BG_BOX[2:],
                                                  just=(-1, -1), z=0.3, alpha=0.0, texture=SP_BG_TEX).render(0)])
     d = wor_mp._append_children(d, 'root', [E('WoR_bg_sink', 'SpriteElement', dims=(4, 4), alpha=0.0,
                                                texture='WoR_HUD_blank').render(0)])
@@ -1735,10 +2017,11 @@ def vocal_highway_desc(de_text):
               texture=NOW_G_HALO_TEX, blend='Add').render(0),   # 2.09: out of star power (the plugin fades it out in SP)
             E('WoR_now_line', 'SpriteElement', pos=(xc, top), dims=(w * NOW_W_SCALE, h), just=(0, -1), z=0.5, texture=NOW_TEX[0],
               blend='Add').render(0),
-            E('WoR_spike_top', 'SpriteElement', pos=(xc, top - 1.0), dims=(SPIKE_W, SPIKE_H), just=(0, -1), z=0.6,
-              texture=SPIKE_TEX['down']).render(0),
-            E('WoR_spike_bottom', 'SpriteElement', pos=(xc, top + h + 1.0), dims=(SPIKE_W, SPIKE_H), just=(0, 1), z=0.6,
-              texture=SPIKE_TEX['up']).render(0)]
+            # 2.12c: WoR's needle, placed by the fit (SPIKE_NEEDLE: sprite top on the canvas, centre from the now line)
+            E('WoR_spike_top', 'SpriteElement', pos=(xc + SPIKE_NEEDLE['dx']['down'], SPIKE_NEEDLE['top']['down'] - PITCH_Y0),
+              dims=spike_dims(), just=(0, -1), z=SPIKE_Z, texture=SPIKE_TEX['down']).render(0),
+            E('WoR_spike_bottom', 'SpriteElement', pos=(xc + SPIKE_NEEDLE['dx']['up'], SPIKE_NEEDLE['top']['up'] - PITCH_Y0),
+              dims=spike_dims(), just=(0, -1), z=SPIKE_Z, texture=SPIKE_TEX['up']).render(0)]
     d = wor_mp._append_children(d, 'pitch_area', kids)
     # 2.10: the spinning star power star (the plugin turns it and fades it in with the flag)
     d = wor_mp._append_children(d, 'pitch_indicator', [E('WoR_sp_star', 'SpriteElement', pos=(0.0, 0.0),
@@ -1747,8 +2030,10 @@ def vocal_highway_desc(de_text):
                                                          alpha=0.0, rgba=STAR_RGB + (255,), texture=STAR_SPR_TEX,
                                                          blend='Add').render(0)])
     # star power glow on the top line (the plugin fades it in while WoR_HUD_vocal_sp is set)
-    glows = [E('WoR_sp_glow_0', 'SpriteElement', pos=(SP_GLOW_CX - x, SP_GLOW_LINE_Y), dims=SP_GLOW_DIMS,
-               just=(0, 0), z=2.5, alpha=0.0, texture=SP_GLOW_TEX, blend='Add').render(0)]
+    # 2.12: WoR's (mock_vocal_wor_v3 E): the top glow and the one under the lyrics, short of the full width (see SP_GLOW_BOX)
+    glows = [E(name, 'SpriteElement', pos=(bx[0] - x, bx[1] - CANVAS_Y0), dims=(bx[2] - bx[0], bx[3] - bx[1]),
+               just=(-1, -1), z=2.5, alpha=0.0, texture=tex, blend='Add').render(0)
+             for name, tex, bx in (('WoR_sp_glow_0', SP_GLOW_TEX, SP_GLOW_BOX), ('WoR_sp_glow_1', SP_LOW_TEX, SP_LOW_BOX))]
     # sung-note fill pool (1.92, user 2026-11-06: "fill the rectangles exactly where they're hit ... a separate logic"):
     # hidden sprites the plugin lays over the stretch of a note that crossed the now line while the singer was on
     # pitch. 1.93: in the root (1.92's in note_scale, created 0 wide, never drew), 1 wide at creation, above the
@@ -1822,14 +2107,15 @@ def _set_alpha(blk, alpha):
     return blk
 
 
-def _outline(blk, x0):
-    """A highway line piece as WoR's: OUTLINE_TEX, OUTLINE_W wide from root x x0, OUTLINE_DY lower."""
+def _outline(blk, x0, dy=0.0):
+    """A highway line piece as WoR's: OUTLINE_TEX, OUTLINE_W wide from root x x0, OUTLINE_DY + dy lower (2.12: dy =
+    LINE_DY, the line onto WoR's)."""
     import re
     blk, n1 = re.subn(r'StructQBKey texture = \S+', f'StructQBKey texture = {OUTLINE_TEX}', blk, count=1)
     blk, n2 = re.subn(r'(StructFloatX2 dims\s*\{\s*Floats \[)[-\d.]+, ([-\d.]+)(\])',
                       lambda mm: f'{mm.group(1)}{OUTLINE_W:.5f}, {mm.group(2)}{mm.group(3)}', blk, count=1)
     blk, n3 = re.subn(r'(StructFloatX2 Pos\s*\{\s*Floats \[)[-\d.]+, ([-\d.]+)(\])',
-                      lambda mm: f'{mm.group(1)}{x0:.5f}, {float(mm.group(2)) + OUTLINE_DY:.5f}{mm.group(3)}', blk, count=1)
+                      lambda mm: f'{mm.group(1)}{x0:.5f}, {float(mm.group(2)) + OUTLINE_DY + dy:.5f}{mm.group(3)}', blk, count=1)
     assert n1 == n2 == n3 == 1, (n1, n2, n3)
     return blk
 
@@ -1873,7 +2159,7 @@ def edit_layout(config, d):
     d = d.replace('StructString desc = "solo_play_rock_meter_ghwor"', f'StructString desc = "{wor_band.NAME}"', 1)
     d = desc_edit.set_elem(d, 'band_meter', pos=SCORE_POS, z=11.0)
     d = d.replace('StructString desc = "Band_vocal_multiplier"', f'StructString desc = "{MULT_NAME}"', 1)
-    pos = (-V1_POS[0] - wor_mp.G_CAL[0], -V1_POS[1] - wor_mp.G_CAL[1])
+    pos = (-V1_POS[0] - wor_mp.G_CAL[0] + PANEL_D[0], -V1_POS[1] - wor_mp.G_CAL[1] + PANEL_D[1])   # 2.12: + PANEL_D
     d = desc_edit.set_elem(d, 'player_meter', pos=pos, dims=(1280, 720))
     try:
         d = desc_edit.set_elem(d, 'player_meter', just=(-1, -1))

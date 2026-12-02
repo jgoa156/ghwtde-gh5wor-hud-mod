@@ -51,7 +51,18 @@ VOCAL_DY = 50.0
 # line (the 3g1v override of the first capture had it on the lyrics)
 # hud_3g1v (3 instruments, 4-player band): measured on the bot capture 2026-10-22 the group sat ~130 px left of the
 # 2-player spot and ~87 px below the vocal highway's bottom (y 135); moved to the right edge, top just under it
-OFFSET_BY_CONFIG = {}
+# hud_3g1v (user 2026-12-02, mock B docs/mocks/mock_wor_check_v1_b_score_star.png): the whole group 13 left (WoR's
+# box left edge at canvas x 932 in the 4-player band, ours 945)
+OFFSET_BY_CONFIG = {'hud_3g1v': (OFFSET[True][0] - 13.0, OFFSET[True][1])}
+# the rating star (same mock): WoR's band star is 60 px tall on 720p, ours 67: 0.9x about its centre, in every layout
+# that shows this group (1v and the band layouts; the 1-player guitar group keeps its own star)
+STAR_BAND_K = 0.9
+STAR_IDS = ('band_hud_star_frame', 'star_bg', 'band_hud_star_overlay', 'band_HUD_gold_star_glow', 'star_meter_num',
+            'star_shine', 'star_shine2', 'star_flame')
+# ... and in hud_3g1v on WoR's centre (1137, 264): after the 13 shift ours sat at (1140.1, 265.6). Its own copy of
+# the group (same ids and props), used by that layout only
+NAME_3G1V = 'wor_band_score_3g1v_ghwor'
+STAR_D_3G1V = (-3.1, -1.6)
 TUBE_IDS = ('lights_bg', 'red_light', 'yellow_light', 'green_light')
 WTPLUS_PROPS = ['multiplier_text', 'band_mult_text'] + [
     f'band_HUD_{k}' for p in range(1, 5) for k in (
@@ -102,7 +113,32 @@ def _ids(e, out):
     return out
 
 
-def score_desc():
+def _is_star(lid):
+    return lid in STAR_IDS or lid.startswith('band_hud_star_overlay_os')     # + the overlay's outer shadow copies
+
+
+def star_centre(meter):
+    """The gold star's centre (canvas, the group's own coordinates): the star count's anchor without its nudge."""
+    import wor_1g
+    ov = next(c for c in meter.children if c.local_id == 'band_hud_star_overlay')
+    k = wor_1g.SCORE_K * wor_1g.STAR_K
+    return ov.pos[0] + (wor_1g.STAR_ART_C[0] - 64) * k, ov.pos[1] + (wor_1g.STAR_ART_C[1] - 64) * k
+
+
+def _star_fit(meter, k, d):
+    """Every star element k x about the star's centre, then moved by d (the sparks container stays centred on it:
+    its (64, 64) is the star's centre)."""
+    cx, cy = star_centre(meter)
+    for c in meter.children:
+        if not _is_star(c.local_id):
+            continue
+        o = 64.0 if c.local_id == 'star_flame' else 0.0
+        c.pos = (cx + k * (c.pos[0] + o - cx) + d[0] - o, cy + k * (c.pos[1] + o - cy) + d[1] - o)
+        if c.local_id != 'star_flame':
+            c.scale = (c.scale[0] * k, c.scale[1] * k)
+
+
+def score_desc(desc_name=NAME, star_d=(0.0, 0.0)):
     """The quickplay score group, no tubes, moved to the band spot, + the bulb; every band meter prop accepted."""
     import wor_1g, desc_gen
     wor_1g.all_descs()
@@ -115,6 +151,7 @@ def score_desc():
     for c in meter.children:
         if c.local_id == 'star_filler':
             c.dims = (c.dims[0] * 0.7, c.dims[1])
+    _star_fit(meter, STAR_BAND_K, star_d)
     sc = wor_1g.SCORE_C
     meter.children.append(E(BULB_ID, 'SpriteElement', pos=(sc[0] + BULB_C[0], sc[1] + BULB_C[1]), dims=(BULB_D, BULB_D),
                             just=(0, 0), z=8.0, texture='WoR_HUD_blank'))
@@ -139,7 +176,7 @@ def score_desc():
     out.append(('band_bulb_texture', BULB_ID, 'texture'))
     meter.children.append(E('band_sinks', 'ContainerElement', dims=(4, 4), alpha=0.0, children=sinks))
     aliases = desc_gen.ALIASES['wor_band_meter_1g_ghwor']
-    return desc(NAME, root, out, aliases)
+    return desc(desc_name, root, out, aliases)
 
 
 def _field_for(prop):
@@ -151,7 +188,7 @@ def _field_for(prop):
 
 
 def descs():
-    return [score_desc()]
+    return [score_desc(), score_desc(NAME_3G1V, STAR_D_3G1V)]
 
 
 def edit_layout(config, d):
@@ -163,7 +200,8 @@ def edit_layout(config, d):
     if not ids:
         return d
     lid = ids[0]
-    d = d.replace('StructString desc = "band_meter_ghwor"', f'StructString desc = "{NAME}"', 1)
+    name = NAME_3G1V if config == 'hud_3g1v' else NAME
+    d = d.replace('StructString desc = "band_meter_ghwor"', f'StructString desc = "{name}"', 1)
     dx, dy = OFFSET_BY_CONFIG.get(config, OFFSET[config != 'hud_2g'])
     if config.endswith('v'):
         dy += VOCAL_DY

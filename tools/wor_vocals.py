@@ -170,7 +170,12 @@ VH_DY = 29.0
 # little lower, words centred ~11 units lower); desc y = canvas y - 430 (the DE's 1-player instance) - VH_DY
 # 2026-10-27, overlaid on a WoR frame (canvas): the words were centred ~598 (on the bottom line), WoR's ~617: 19 down,
 # the band (centred, just y 0) on WoR's 600..632; the now line 12 right (WoR x 405, ours 393)
-LYRIC_BAND_Y, LYRIC_BAND_H, LYRIC_BAND_A = 157.0, 32.0, 0.9
+# 2.15 (user 2026-12-02, mock A docs/mocks/mock_wor_check_v1_a_lyric_band.png): WoR's band is one near-black strip
+# (0.92) across the whole screen with hard edges, rows 169..200 in the 4-player band (WoR Full Band 90 s); the DE's
+# three soft pieces (canvas 33..1194, 0.9) are replaced by one plain black sprite across the canvas (full width: the
+# Ultrawide Fix stretches it to the screen edges like the lines), 1 unit higher (157 -> 156: rows 169..200)
+LYRIC_BAND_Y, LYRIC_BAND_H, LYRIC_BAND_A = 156.0, 32.0, 0.92
+LYRIC_BAND_TEX = 'WoR_HUD_lyric_band'
 LYRICS_Y = 161.0
 NOW_BAR_DX = 12.0
 # user 2026-10-30: the orange comet (fireball_bg) and its trail must go, the green now line stays: both at scale 0
@@ -1030,6 +1035,7 @@ def textures():
     out[NOW_HALO_TEX] = _now_halo(NOW_HALO_RGB, NOW_HALO_W, NOW_HALO_PROF)
     out[NOW_G_HALO_TEX] = _now_ghalo()                               # 2.12: one-sided
     out[SP_BG_TEX] = Image.new('RGBA', (8, 8), SP_BG_RGB + (round(255 * SP_BG_A),))
+    out[LYRIC_BAND_TEX] = Image.new('RGBA', (8, 8), (0, 0, 0, 255))      # 2.15: the lyric band (its alpha on the sprite)
     out[STAR_SPR_TEX] = _star_spr()[0]
     out[SPK_SRC_TEX] = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
     for k, name in zip('lmr', SPK_TEX):
@@ -1058,7 +1064,7 @@ def textures():
 def sources():
     s = {name: {'src': os.path.join(d, n + '.png'), 'box': None, 'flip': False} for name, (d, n) in ART.items()}
     for name in NOW_TEX + NOW_SP_TEX + list(SPIKE_TEX.values()) + NOTE_TEX + SP_BOLT_TEX + [
-            SP_GLOW_TEX, SP_LOW_TEX, METER_SHADE, LAMP_SHADE, SP_FILL, SP_TIP_TEX, PAINT_TEX, SPK_SRC_TEX, NOW_HALO_TEX, NOW_G_HALO_TEX, SP_BG_TEX, STAR_SPR_TEX] + SPK_TEX + \
+            SP_GLOW_TEX, SP_LOW_TEX, METER_SHADE, LAMP_SHADE, SP_FILL, SP_TIP_TEX, PAINT_TEX, SPK_SRC_TEX, NOW_HALO_TEX, NOW_G_HALO_TEX, SP_BG_TEX, LYRIC_BAND_TEX, STAR_SPR_TEX] + SPK_TEX + \
             FILL_TEXS + TRAIL_TEX:
         s[name] = {'src': 'generated (tools/wor_vocals.py)', 'box': None, 'flip': False}
     for n in MULT_TEX:
@@ -2034,9 +2040,11 @@ def vocal_highway_desc(de_text):
     mm = p.search(d, m.end())
     x, y = float(mm.group(1)), float(mm.group(2))
     d = d[:mm.start()] + f'StructFloatX2 Pos\n{{\n\tFloats [{x:.5f}, {y + VH_DY:.5f}]' + d[mm.end():]
-    # the lyric band (the root's own bg_* row; the copies under NewElement1 / static_next_phrase_bg are other views)
-    for lid in ('bg_middle', 'bg_left', 'bg_right'):
-        d = _edit_first(d, lid, lambda blk: _band(blk))
+    # the lyric band (the root's own bg_* row; the copies under NewElement1 / static_next_phrase_bg are other views):
+    # 2.15 (mock A) bg_middle across the whole canvas (root x -x .. 1280 - x), plain black; the side pieces hidden
+    d = _edit_first(d, 'bg_middle', lambda blk: _band(blk, -x))
+    for lid in ('bg_left', 'bg_right'):
+        d = _edit_first(d, lid, lambda blk: _set_alpha(blk, 0.0))
     d = desc_edit.set_elem(d, 'lyrics', pos=(303.0, LYRICS_Y))
     d = desc_edit.set_elem(d, 'now_bar', pos=(121.0 + NOW_BAR_DX, 30.0))     # the DE's: (121, 30)
     d = desc_edit.set_elem(d, 'fireball_bg', scale=(COMET_SCALE, COMET_SCALE))
@@ -2185,13 +2193,20 @@ def _edit_first(d, lid, fn):
     return d[:a] + fn(d[a:b]) + d[b:]
 
 
-def _band(blk):
+def _band(blk, x0):
+    """The lyric band (2.15, mock A): the DE's bg_middle (just (-1, 0), 30 tall) as one plain black strip from root x
+    x0 across the 1280 canvas, LYRIC_BAND_H tall, centred on LYRIC_BAND_Y."""
     import re
-    blk = re.sub(r'StructFloat alpha = \S+', f'StructFloat alpha = {LYRIC_BAND_A:.2f}', blk, count=1)
-    blk = re.sub(r'(StructFloatX2 Pos\s*\{\s*Floats \[)([-\d.]+), [-\d.]+(\])',
-                 lambda mm: f'{mm.group(1)}{mm.group(2)}, {LYRIC_BAND_Y:.5f}{mm.group(3)}', blk, count=1)
-    return re.sub(r'(StructFloatX2 Scale\s*\{\s*Floats \[)([-\d.]+), [-\d.]+(\])',
-                  lambda mm: f'{mm.group(1)}{mm.group(2)}, {LYRIC_BAND_H / 30.0:.5f}{mm.group(3)}', blk, count=1)
+    blk, n0 = re.subn(r'StructQBKey texture = \S+', f'StructQBKey texture = {LYRIC_BAND_TEX}', blk, count=1)
+    blk, n1 = re.subn(r'StructFloat alpha = \S+', f'StructFloat alpha = {LYRIC_BAND_A:.2f}', blk, count=1)
+    blk, n2 = re.subn(r'(StructFloatX2 dims\s*\{\s*Floats \[)[-\d.]+, ([-\d.]+)(\])',
+                      lambda mm: f'{mm.group(1)}1280.00, {mm.group(2)}{mm.group(3)}', blk, count=1)
+    blk, n3 = re.subn(r'(StructFloatX2 Pos\s*\{\s*Floats \[)[-\d.]+, [-\d.]+(\])',
+                      lambda mm: f'{mm.group(1)}{x0:.5f}, {LYRIC_BAND_Y:.5f}{mm.group(2)}', blk, count=1)
+    blk, n4 = re.subn(r'(StructFloatX2 Scale\s*\{\s*Floats \[)[-\d.]+, [-\d.]+(\])',
+                      lambda mm: f'{mm.group(1)}1.00000, {LYRIC_BAND_H / 30.0:.5f}{mm.group(2)}', blk, count=1)
+    assert (n0, n1, n2, n3, n4) == (1, 1, 1, 1, 1), (n0, n1, n2, n3, n4)
+    return blk
 
 
 def edit_layout(config, d):

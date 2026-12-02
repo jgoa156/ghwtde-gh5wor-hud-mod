@@ -1901,6 +1901,34 @@ namespace
 		const bool w1 = repoint(0x46e565, 0xa11c40, &w_d), w2 = repoint(0x46cec6, 0xa11b88, &w_f);
 		log("ultrawide: vocal highway width 1280 -> %.1f (update %s, new elements %s)", w_d, w1 ? "ok" : "NOT patched",
 		    w2 ? "ok" : "NOT patched");
+		// 2.15 (run 023418, 2026-12-02: lyrics ~270 units apart and later and later, words of two phrases on top of each
+		// other at the song's end, a phrase's notes missing; every note 20% short: the song's first notes 49.6 / 19.2 /
+		// 29.5 / 219.1 wide at 2.12, 38.1 / 15.4 / 22.1 / 174.0 in every 2.13+ ultrawide run): the highway's other two
+		// readers of W were left at 1280. Its vtable[5] (0x46ad00: the x a new note or lyric enters at) still said 1280,
+		// so the lyric spawn (0x46e9a0) saw each new word 214 units left of where it is drawn, over the previous word,
+		// and pushed it right by that much (offset +0xc, kept for good); its vtable[6] (0x46e950: W - the now line's x)
+		// still said 865, so durations became 865 / T' units a ms (vtable[8], 0x46ac80: note lengths, the links). The
+		// update's start (0x46e426: now x = W - vtable[6]) reads W too: repointed with vtable[6] or neither. Also the
+		// x when T is 0 (0x46e559) and the links' start x (0x46f1d4). Checked all first, so it's all of them or none
+		{
+			struct Site { uintptr_t disp; uint32_t was; const void *now_; };
+			const Site sites[] = {
+				{ 0x46ad02, 0xa11b88, &w_f },   // vtable[5]: a new element's x
+				{ 0x46e55d, 0xa11b88, &w_f },   // the update: x when the timespan is 0
+				{ 0x46f1d8, 0xa11b88, &w_f },   // 0x46f080: the links' start x
+				{ 0x46e986, 0xa11c40, &w_d },   // vtable[6]: W - the now line's x (durations -> units)
+				{ 0x46e428, 0xa11c40, &w_d },   // the update's start: the now line's x = W - vtable[6]
+			};
+			bool all = true;
+			for (const Site &s : sites)
+				all = all && *reinterpret_cast<const uint32_t *>(s.disp) == s.was;
+			int n = 0;
+			if (all)
+				for (const Site &s : sites)
+					n += repoint(s.disp, s.was, s.now_) ? 1 : 0;
+			log("ultrawide: vocal highway's other W readers (spawn x, durations, now line) %s (%d of 5)",
+			    all && n == 5 ? "repointed" : "NOT repointed", n);
+		}
 		g_uw_spawn = true;
 		log("ultrawide: vocal spawn moved %.1f units right (x%.4f: timespan %d -> %d ms, units 865 -> %.1f, same speed)",
 		    865.0 * (f - 1.0), f, t, *reinterpret_cast<int32_t *>(g + 0xc), *units);
@@ -3149,23 +3177,45 @@ namespace
 
 	// 2.13 ultrawide (mock_ultrawide_v1 row 4: "SP glows fading at the screen edge"): the top glow and the one under the
 	// lyrics (children of the desc root, just -1, canvas x = pos + kVRootX) end short of the 16:9 right edge; wider than
-	// 16:9 each is stretched from its left end so its fade ends 40 units before the screen's right edge. Once per element.
+	// 16:9 each is stretched from its left end so its fade ends 40 units before the screen's right edge.
+	// 2.15: by its x scale. 2.13 set the dims (logged "-> ..1453.3"), but runs 000726, 002213 and 023418 drew both glows
+	// at their desc size (the one under the lyrics faded out by px 2180 = its own 96..1264 box); every sprite this plugin
+	// sizes per frame (fills, trails, paint) goes by the scale. Checked every update; the dims and scale logged once
+	// each while star power shows it, to see what the draw gets
 	void uw_glow_widen(void *e)
 	{
 		const float ext = ultrawide_ext();
 		if (ext <= 0.0f)
 			return;
-		const float sx = f32(e, kElementScale), w = f32(e, kElementDims) * sx;
+		const float dw = f32(e, kElementDims), sx = f32(e, kElementScale), w = dw * sx;
 		const float x0 = f32(e, kElementPos) + kVRootX;
 		const float want = 1280.0f + ext - 40.0f - x0;
-		if (!(sx > 0.0f) || w > 1300.0f || want <= w + 1.0f)
+		if (!(dw > 1.0f) || !(sx > 0.0f) || dw > 1300.0f || want <= dw)
 			return;
-		reinterpret_cast<SetDimsFn>(kSetDims)(e, nullptr, want / sx, f32(e, kElementDims + 4), 0);
-		static int logs = 0;
-		if (logs < 4)
+		const float k = want / dw;
+		if (fabsf(sx - k) > 1e-3f)
+			reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, k, f32(e, kElementScale + 4), 0, 0);
+		static void *logged[4] = {};
+		static int logs = 0, sp_logs = 0;
+		if (logs < 4 && fabsf(sx - k) > 1e-3f)
 		{
-			++logs;
-			log("ultrawide: star power glow %p canvas x %.1f..%.1f -> ..%.1f", e, x0, x0 + w, x0 + want);
+			bool seen = false;
+			for (int i = 0; i < logs; ++i)
+				seen = seen || logged[i] == e;
+			if (!seen)
+				logged[logs++] = e, log("ultrawide: star power glow %p canvas x %.1f..%.1f -> ..%.1f (x scale %.3f -> %.3f)", e, x0,
+				                        x0 + w, x0 + want, sx, k);
+		}
+		if (sp_logs < 2 && f32(e, kElementAlpha) > 0.5f)
+		{
+			static void *sp_seen[2] = {};
+			if (sp_seen[0] != e && sp_seen[1] != e)
+			{
+				sp_seen[sp_logs++] = e;
+				log("ultrawide: star power glow %p shown: dims %.1f x %.1f, scale %.3f x %.3f, canvas x %.1f..%.1f", e, dw,
+				    f32(e, kElementDims + 4), f32(e, kElementScale), f32(e, kElementScale + 4), x0,
+				    x0 + dw * f32(e, kElementScale));
+			}
 		}
 	}
 
@@ -4045,7 +4095,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.14 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.15 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

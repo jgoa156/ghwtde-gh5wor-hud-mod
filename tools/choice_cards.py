@@ -1,6 +1,5 @@
 """One picture per pending decision (docs/mocks/choices/Q01..Q15, 2026-12-02): the question on top, the WoR / ours / mock
 panels cut from the polish sheets (docs/mocks/mock_polish_v1_*.png) with big labels (the sheets' own labels are 8 px)."""
-big labels (the sheets' own labels are 8 px)."""
 import os
 
 import numpy as np

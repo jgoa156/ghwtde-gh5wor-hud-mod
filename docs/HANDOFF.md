@@ -46,9 +46,21 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - The prototypes `tools\wip_socket_fix.py` / `tools\wip_socket_alpha.py` (737aedf) are removed: superseded by
     `wor_band.socket_textures`.
 - Offline tests: 24 / 25 (only the known vspk item, 0.3 item 3).
-- **Next**: ask for a 2.15a check run (3g1v, 2560x1080, `--play 30` unless the user allows the full song): the band
-  star group (socket concentric, no ghost rim), plus 0.3 item 1's list. Still waiting on the user: the polish sheets
-  1-4 (section 4) and the vspk choice (0.3).
+- **User answers (2026-12-02 ~05:40)**, given on one picture per choice
+  (`E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\choices\Q01_run.png` .. `Q15_4.20.png`, made by
+  `tools\choice_cards.py` from the four polish sheets):
+  - Q1: a 30 s 3g1v check run of 2.15a: **yes**.
+  - Q2: the vspk textures: **pad to powers of two** (16x56 -> 16x64, 40x128 -> 64x128, transparent; sprite sizes
+    adjusted so the look stays).
+  - Q3-Q14: **every polish mock approved as mocked**: 4.1, 4.3, 4.4 / 4.5, 4.6, 4.8, 4.9, 4.10, 4.12 / 4.13, 4.14
+    (replaces mock A's flat 0.92 band), 4.15 / 4.16, 4.17 / 4.18 (score squeeze 0.86 -> 0.92, on the user's word),
+    4.19.
+  - Q15 (4.20): **keep GH5_Highway** (the user's setting; no change).
+- **Run band-20261202-053641** (2.15a, 3g1v, 30 s): clean (6 frames, save restored and verified, INI sha1
+  0945ccda3467). The band star's socket ring is concentric in every frame, no ghost rim:
+  `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\run_2.15a_star_socket.png` (2.15 vs 2.15a, 3x).
+- **Next**: build the approved polish items and the vspk padding (mock numbers in section 4), each built from
+  its mock.
 
 ## 0. START HERE (2026-12-02)
 
@@ -465,6 +477,7 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-003843 | 2.14 | 3g1v | the game closed during boot (~6 s), no frames: 2.14 still unseen |
 | band-20261202-023418 | 2.14 | 3g1v | full song, 37 frames (21 gameplay, t090..t190): fill one block OK; ultrawide lyric drift + short notes found (fixed in 2.15); the source of the polish mocks |
 | band-20261202-034326 | 2.15 | 3g1v | full song (user-authorized), 31 frames: note widths back to 2.12's, lyrics under their notes, glows to px ~2340; the ghost star rim found (fixed in 2.15a) |
+| band-20261202-053641 | 2.15a (plugin 2.15) | 3g1v | `--play 30 --every 5`, 6 frames t032..t058, foreground 12/12, save restored (verified), INI unchanged: the band star's socket concentric, no ghost rim (`docs\mocks\run_2.15a_star_socket.png`) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

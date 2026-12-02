@@ -60,7 +60,8 @@ print(f'   >= 250 over {np.ptp(hold) if len(hold) else 0:.2f} u (predicted 2.50,
 # outline colour: core pixels of upcoming notes
 r = a[int(70 * K):int(160 * K), int(px(420)):int(px(1150))]
 core = (r.max(2) > 240) & (r[..., 2] < 140)
-print(f'   outline core colour (median of {core.sum()} px): {np.median(r[core], 0).round().astype(int).tolist()} '
+print(f'   outline core colour (median of {core.sum()} px): '
+      f'{np.median(r[core], 0).round().astype(int).tolist() if core.any() else "no upcoming note in this frame"} '
       f'(target 255,248,50)')
 
 # ---- 4.12 / 4.13 lyric colours: row band of the lyrics, bright core pixels
@@ -81,24 +82,46 @@ def word_rgb(x0, x1, blue):
     return np.median(sel, 0).round().astype(int).tolist(), len(sel)
 
 
-print('4.12 upcoming words (x 1180..2120):', word_rgb(1180, 2120, False), ' target (240,236,221)')
-print('4.13 sung words: (76,66,143) brightest = 2.15 blue (118,110,240) at a ~0.56 over the band: 4.13 not applied')
+def ends(mask_1d, base=0):
+    """first and last index where mask_1d is set (+ base), or None when the element isn't in this frame"""
+    nz = np.nonzero(mask_1d)[0]
+    return [int(nz[0]) + base, int(nz[-1]) + base] if len(nz) else None
+
+
+def guarded(label, fn):
+    """one measurement: a frame without the element prints a line instead of stopping the script"""
+    try:
+        fn()
+    except (IndexError, ValueError) as e:
+        print(f'{label}: not measurable in this frame ({type(e).__name__})')
+
+
+# upcoming words right of the now line, sung words left of it (px 330..920; 2.16a measured (95,81,220) in run 115533)
+guarded('4.12', lambda: print('4.12 upcoming words (x 1180..2120):', word_rgb(1180, 2120, False), ' target (243,239,224)'))
+guarded('4.13', lambda: print('4.13 sung words (x 330..920, bright blue core):', word_rgb(330, 920, True),
+                              ' target (95,81,220); 2.15 blue (118,110,240)'))
 
 # ---- 4.14 lyric band: column profile where no text (x 1400..1460 between "I" and "love"), vs above it
 col = a[240:315, 1395:1465].mean(1).mean(1)
 print('4.14 lyric band rows 240..314 (mean grey, x 1395..1465):', np.round(col).astype(int).tolist())
 
 # ---- 4.6 phrase marker near x px 630: its columns and rows
-seg = a[90:260, 600:660].mean(2)
-cx = 600 + int(np.argmax(seg[60:120].mean(0)))
-colv = a[90:260, cx]
-bgc = a[90:260, cx + 12]
-print(f'4.6 phrase marker column px {cx}: rows with marker - bg > 10:',
-      [int(y) + 90 for y in np.nonzero((colv.mean(1) - bgc.mean(1)) > 10)[0][[0, -1]]],
-      f'(canvas {[(y + 90) / K for y in np.nonzero((colv.mean(1) - bgc.mean(1)) > 10)[0][[0, -1]]]})')
-al = 160 / 255
-eff = (colv[50:130] - bgc[50:130] * (1 - al)).mean(0)
-print(f'   marker light (bar - bg x (1 - a)) per channel: {eff.round(1).tolist()} (target grey 57 = 91 x a)')
+def phrase_marker():
+    seg = a[90:260, 600:660].mean(2)
+    cx = 600 + int(np.argmax(seg[60:120].mean(0)))
+    colv = a[90:260, cx]
+    bgc = a[90:260, cx + 12]
+    rows = ends((colv.mean(1) - bgc.mean(1)) > 10, 90)
+    if rows is None or rows[1] - rows[0] < 20:                  # a marker spans ~138 px rows; 1-2 rows is noise
+        print(f'4.6 phrase marker: none near px {cx} in this frame (its x is from run 110407 t048)')
+        return
+    print(f'4.6 phrase marker column px {cx}: rows with marker - bg > 10: {rows} (canvas {[y / K for y in rows]})')
+    al = 160 / 255
+    eff = (colv[50:130] - bgc[50:130] * (1 - al)).mean(0)
+    print(f'   marker light (bar - bg x (1 - a)) per channel: {eff.round(1).tolist()} (target grey 57 = 91 x a)')
+
+
+guarded('4.6', phrase_marker)
 
 # ---- 4.15 meter box left rim (canvas x), row through the box middle
 row = a[int(46 * K):int(54 * K), 500:560].mean(0).mean(1)
@@ -107,13 +130,14 @@ print('4.15 meter box: cols 500..559 grey:', np.round(row).astype(int).tolist())
 # ---- 4.17 / 4.18 score / streak digits
 sb = a[370:410, 1820:1985]
 m = sb.min(2) > 150
-print(f'4.17 score digits: rows {np.nonzero(m.any(1))[0][[0, -1]] + 370}, cols {np.nonzero(m.any(0))[0][[0, -1]] + 1820},'
-      f' grey p95 {np.percentile(sb.max(2)[m], 95):.0f} (target 240)')
+guarded('4.17', lambda: print(f'4.17 score digits: rows {ends(m.any(1), 370)}, cols {ends(m.any(0), 1820)},'
+                              f' grey p95 {np.percentile(sb.max(2)[m], 95):.0f} (target 240)'))
 st = a[435:468, 1880:1965]
 mo = (st[..., 0] > 120) & (st[..., 0] - st[..., 2] > 80)
-print(f'4.18 streak digits: rows {np.nonzero(mo.any(1))[0][[0, -1]] + 435}, cols {np.nonzero(mo.any(0))[0][[0, -1]] + 1880},'
-      f' colour (top 30%) {np.median(st[mo][st[mo][:, 0] >= np.percentile(st[mo][:, 0], 70)], 0).round().astype(int).tolist()}'
-      f' (target 211,99,38)')
+guarded('4.18', lambda: print(
+    f'4.18 streak digits: rows {ends(mo.any(1), 435)}, cols {ends(mo.any(0), 1880)}, colour (top 30%) '
+    f'{np.median(st[mo][st[mo][:, 0] >= np.percentile(st[mo][:, 0], 70)], 0).round().astype(int).tolist()}'
+    f' (target 211,99,38)'))
 for f in sorted(os.listdir(OLD)):
     if f.endswith('.png'):
         b = load(os.path.join(OLD, f))
@@ -132,7 +156,7 @@ p10 = np.percentile(gr, 10, axis=0)
 nx = px(405.8)
 bg = np.median(p10[int(px(440)):int(px(470))])
 prof = {dd: p10[int(round(nx + dd * K))] - bg for dd in (-12, -9, -6, -4, 0, 2, 3, 4)}
-print(f'4.3 now-line glow (green p10 - bg {bg:.0f}):', {k_: round(v, 1) for k_, v in prof.items()},
+print(f'4.3 now-line glow (green p10 - bg {bg:.0f}):', {k_: round(float(v), 1) for k_, v in prof.items()},
       ' WoR: core 91; trailing -4/-6/-9/-12: 66/52/35/23; leading 2/3/4: 59/36/25')
 
 # ---- 4.5 lines: peak grey of the top / bottom line rows at a note-free column span

@@ -1,11 +1,49 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~12:20 local, branch fix/vocal-fill-inside-note, HUD 2.16b built + installed + committed locally; 2.16a seen in run 115533 WITH THE VENUE; 2.16b's 4.19 fix not seen yet)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~12:45 local, branch fix/vocal-fill-inside-note, HUD 2.16c built + installed + committed locally; run 121532 (2.16b, full song, venue) showed 4.19's halo is World Tour's own side glow; 2.16c hides it, not seen yet)
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
 be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 720p footage = 1.5 px of our
 2560x1080 frames. Paths without a drive letter are under `E:\Dev\ghwt\ghwt-wor-hud`.
 
-## 0.0 LATEST (2026-12-02 ~12:15): run 115533 (2.16a): lyrics, ring, swell, cyan glows OK; 4.19 cut the WRONG side -> 2.16b
+## 0.0 LATEST (2026-12-02 ~12:45): run 121532 (2.16b, full song): 4.19's halo is NOT WoR's sprite -> 2.16c hides the DE's
+
+- **Run band-20261202-121532** (2.16b, 3g1v, full song, `--every 5`, user-authorized: "do the full band run now";
+  the user screen-recorded it, file not given yet): clean. 37 frames t090..t270 (t185+ is the post-song screen),
+  save restored (`GHWTDE.sav` + 2 `Profiles\*.car` = `save-backup` by sha1), INI sha1 0945ccda3467. Venue drawn.
+  Plugin log "wor_hud_fixes 2.16"; its 25 "missing parent" lines are the vocalist's (p4) copy of the rail sprites
+  (sidebar_Left/Left2/Right/Right2_SPGlowp4, sidebar_container_left/rightp4: a vocal highway has no sidebars),
+  guarded and hidden by the plugin; run 023418 (2.14) logged the same 25. Harmless (skipping the spawn for
+  vocalists would silence it: not done).
+- **4.19, what the run showed**: in star power (t105, t145, t165) the WoR light sits on the rails, but the teal halo
+  outside them is unchanged. G by distance outside the left rail of highway 0 / right rail of highway 2 (median rows
+  580..690), 6..45 px out: **2.16b t145 108 111 107 104 104 99 97 95 90 86 81 76 72 69; run 023418 (uncut texture)
+  t095 107 110 106 102 101 95 95 91 87 84 79 75 71 67** (2.16, inner half cut: 115 119 116 112 ...). So neither cut
+  touched it: it is not WoR's sprite (sidebar_Left2/Right2_SPGlowp<n>). Inside the rails WoR's light covers only
+  ~0..15 px (G 158-214 at 6..12 px in t145, ~30 = no star power beyond 18 px), so WoR's sprite is narrow (~1 u per
+  texel), not the 4.85 u the 2.16 calibration fitted.
+- **The source**: World Tour's own star power side glow. `setup_highway` (DE extract `hw\guitar_highway.txt` ~1524)
+  creates, for every theme, `sidebar_left_glow<p>` / `sidebar_Right_glow<p>` in `starpower_container_left / right<p>`:
+  material `sys_Starpower_SDGLOW` (AnimatedTexture_UI, Add blend, colour `col_Sideglow_blue` = the gem FX theme's
+  glow_color, cyan (64,255,255) by default), placed 55 x `starpower_fx_scale` OUTSIDE the rail along it. The engine's
+  StarPowerOn shows the containers; `GuitarEvent_StarPowerOff` fades them. WoR has no such sprite.
+- **The "hard edge" at px 320 / 2240 in star power** is that halo clipped at the 16:9 border: the step (G inside -
+  outside of x=320 / 2240) is 0 above px row 930 and +14 / +35 at rows 990 / 1050, the same on both sides, only in
+  star power frames (t105, t145, t165; t140 none). Not a venue overlay.
+- **2.16c** (data only): `WoR_HUD_sp_verb_on` hides `sidebar_left_glowp<n>` and `sidebar_Right_glowp<n>`
+  (`build.SP_DE_SIDE_GLOWS`) at each star power on, with the WoR star power highway theme flag. This is the approved
+  4.19 look (sheet 4: the halo within ~6 u of the rails) reached the right way. The 2.16b texture cut stays (in game
+  it changed nothing outside the rails); removing it (back to WoR's material) is a cleanup candidate once 2.16c is
+  seen. Built and installed 12:36 (table in 0.1).
+- Other items, measured on t120 / t140 / t160 (`tools\checks\measure_run_216.py`, now frame-robust: a missing
+  element prints "not measurable", and its old hard-coded "4.13 not applied" line is a real measurement):
+  upcoming words **(243,239,224)**, sung words **(95,81,220)** (t160), outline colour (254,247,52) and >= 250 over
+  2.25 u (one 0.25 u grid step under run 110407's 2.50; run-level), streak digits (209-211,104-106,46-48), score /
+  streak rows as in 2.16, now-line glow as in run 115533. No defect found. Not measured: the meter box (4.15) and the
+  lyric band (4.14) away from t048's layout.
+- **Next**: a 30 s 3g1v check run of 2.16c (asked first): in star power the outside of the rails should drop to the
+  venue's level beyond ~10 px, the rail light stay, and no step at px 320 / 2240. Then the user's recording.
+
+## 0.0-prev (2026-12-02 ~12:15): run 115533 (2.16a): lyrics, ring, swell, cyan glows OK; 4.19 cut the WRONG side -> 2.16b
 
 - **Run band-20261202-115533** (2.16a, 3g1v, 30 s, `--every 5`, user-authorized): clean. 6 frames (t030..t055),
   foreground 11/11, save restored (3 files, verified: True), INI sha1 0945ccda3467. Venue drawn again (fader log line
@@ -40,7 +78,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 - **Next**: a full-song 3g1v run of 2.16b (user, ~12:25: "do the full band run now", while the user records the
   screen for a precise comparison) is running; then 4.19 on its star power frames, and the user's recording.
 
-## 0.0-prev (2026-12-02 ~11:30): run 110407: THE VENUE SHOWS; 2.16 checked; 2.16a fixes the lyric colours
+## 0.0-prev2 (2026-12-02 ~11:30): run 110407: THE VENUE SHOWS; 2.16 checked; 2.16a fixes the lyric colours
 
 - **Run band-20261202-110407** (2.16, 3g1v, 30 s, 2560x1080, user-authorized): clean. Foreground 12/12, save restored
   (3 files, verified: True), INI sha1 0945ccda3467. Only 2 frames (t032, t048): I left out `--every 5` (the default is
@@ -217,8 +255,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   main only when the user asks.
 - **2.16** (built, installed, committed locally as `6e2be21`; seen in run 110407): the approved polish, the vspk
   padding and the test-only venue fix (0.0a). **2.16a** (data only, `5785d50`): the lyric colours fixed. **2.16b**
-  (data only): 4.19's cut on the right side (0.0); committed after it, with `tools\checks\` (measure_run_216.py,
-  late_reads.py) and the run sheets `docs\mocks\run_2.16a_*.png`.
+  (data only, `5ac5eeb`): 4.19's cut on the other side (0.0-prev); with `tools\checks\` (measure_run_216.py,
+  late_reads.py) and the run sheets `docs\mocks\run_2.16a_*.png`. **2.16c** (data only): hides World Tour's own
+  star power side glows, the real source of 4.19's halo (0.0); committed after it.
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -240,9 +279,10 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~12:13, with the game not running). 2.16a changed only
+- **Installed = built** (sha1 checked 2026-12-02 ~12:40, with the game not running). 2.16a changed only
   `WoR_HUD.qb.xen` (2.16's 093402f1); 2.16b only the 4 gem paks (2.16 / 2.16a: ee00de39 / e257dda6 / 9e13c076 /
-  a327a348). The installed `gems_ghwor_hud` holds the cut texture (DDS decoded: columns 18..31 clear) and WoR's uncut
+  a327a348); 2.16c only `WoR_HUD.qb.xen` (2.16a / 2.16b: 91042773; the installed file decompiles with the two hides
+  in `WoR_HUD_sp_verb_on`). The installed `gems_ghwor_hud` holds the cut texture (DDS decoded: columns 18..31 clear) and WoR's uncut
   one (the strikeline rush):
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
@@ -252,7 +292,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 12:11 |
   | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 12:11 |
   | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16b) | c5a44c30 / a4007fd1 / 3167bded / 2d367496 | 12:11 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16a; + `Mod.ini` 3780e375) | 91042773 | 12:11 |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16c; + `Mod.ini` 3780e375) | 441853a6 | 12:36 |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -264,8 +304,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.16b pass **25 / 25** (2026-12-02 ~12:25; 2.16a too; the vspk textures padded,
-  user Q2).
+- **Tests:** the offline tests on 2.16c pass **25 / 25** (2026-12-02 ~12:40; 2.16a / 2.16b too; the vspk textures
+  padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
 ### 0.2 Verified in game, and not
@@ -291,8 +331,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
     scale instead, and logs what the draw gets.
   - 16:9 isn't touched by the ultrawide code (it returns when the extension is <= 0). No 1920x1080 run yet.
 - 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). 2.16 was seen in run 110407 and 2.16a in run 115533,
-  both with the venue (0.0, 0.0-prev): every 2.16 item checked OK but 4.19. **2.16b (4.19 fixed): not seen yet.**
-  The next run is in section 0.4.
+  both with the venue (0.0-prev, 0.0-prev2): every 2.16 item checked OK but 4.19. 2.16b was seen in run 121532
+  (full song, 0.0): its cut changed nothing outside the rails; the halo is the DE's side glow. **2.16c (hides it):
+  not seen yet.** The next run is in section 0.4.
 - Still true from before:
   - The 2.12c needle arrows show (runs 020138, 020422). The 2.13 arrows were lowered and not re-measured.
   - The 2.13 padding has been in every 3g1v run since 141649, not re-measured against WoR.
@@ -310,11 +351,12 @@ User answers so far (2026-12-02 ~02:35):
 Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padded (built in 2.16), every polish mock
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
-1. **Go-ahead for a 2.16b check run** (3g1v, 2560x1080, 30 s, `--every 5`; the rules in section 1). Runs 110407 and
-   115533 checked every other 2.16 item (0.0, 0.0-prev). This one checks 4.19 on its star power frame (~t055): the
-   halo gone ~8 u outside the rails, WoR's light kept on and inside them (inside the left rails G back to ~80-90, as
-   2.15a; outside 10+ u down to the venue's level).
-2. **New, not mocked**: the settled sung bar is 17 u FWHM, WoR's ~14 (0.0). Mock it, or leave it?
+1. **Go-ahead for a 2.16c check run** (3g1v, 2560x1080, 30 s, `--every 5`; the rules in section 1). It checks 4.19
+   on its star power frame (~t055): outside the rails G falls to the venue's level beyond ~10 px (2.16b: 108 at 6 px
+   down to 69 at 45 px), WoR's light stays on the rails (G ~160-210 at 6..12 px in), no step at px 320 / 2240.
+2. **New, not mocked**: the settled sung bar is 17 u FWHM, WoR's ~14 (0.0-prev). Mock it, or leave it?
+3. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
+   path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
 
 Answered, kept for the record (built in 2.16):
 
@@ -351,8 +393,11 @@ Still open:
 
 ### 0.4 Next steps, in order, once allowed
 
-1. The 2.16b check run (0.3 item 1), then fix what it shows. Star power comes at ~t055 of a 30 s `--every 5` run;
-   if it doesn't, `--sp-states` (asked first).
+1. The 2.16c check run (0.3 item 1), then fix what it shows. Star power comes at ~t055 of a 30 s `--every 5` run;
+   if it doesn't, `--sp-states` (asked first). If 2.16c clears the halo: drop the 2.16 / 2.16b texture cut
+   (`SP_SIDE_*`, `sp_side_glow_png`, the material copy; back to WoR's `Mat_sidebar_GLOW_02` everywhere), which run
+   121532 showed changes nothing outside the rails, and its 4.85 u calibration was of the DE's glow.
+2. The precise comparison with the user's recording (0.3 item 3), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
    `hudthemes.txt`.
@@ -641,7 +686,10 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-003843 | 2.14 | 3g1v | the game closed during boot (~6 s), no frames: 2.14 still unseen |
 | band-20261202-023418 | 2.14 | 3g1v | full song, 37 frames (21 gameplay, t090..t190): fill one block OK; ultrawide lyric drift + short notes found (fixed in 2.15); the source of the polish mocks |
 | band-20261202-034326 | 2.15 | 3g1v | full song (user-authorized), 31 frames: note widths back to 2.12's, lyrics under their notes, glows to px ~2340; the ghost star rim found (fixed in 2.15a) |
-| band-20261202-053641 | 2.15a (plugin 2.15) | 3g1v | `--play 30 --every 5`, 6 frames t032..t058, foreground 12/12, save restored (verified), INI unchanged: the band star's socket concentric, no ghost rim (`docs\mocks\run_2.15a_star_socket.png`) |
+| band-20261202-053641 | 2.15a (plugin 2.15) | 3g1v | `--play 30 --every 5`, 6 frames t032..t058, foreground 12/12, save restored (verified), INI unchanged: the band star's socket concentric, no ghost
+| band-20261202-110407 | 2.16 | 3g1v | `--play 30` (no `--every 5`: 2 frames), **the venue drawn** (fader fix); 2.16 items OK but 4.12 / 4.13 (import order, fixed in 2.16a) |
+| band-20261202-115533 | 2.16a | 3g1v | `--play 30 --every 5`, 6 frames, venue: lyric colours exact; 4.19 cut the inner half (fixed side in 2.16b); the PC crashed after the run (save / INI checked fine) |
+| band-20261202-121532 | 2.16b | 3g1v | full song, `--every 5`, 37 frames t090..t270 (user recorded the screen): 4.19's halo unchanged by the cut, found to be the DE's side glow (2.16c) | rim (`docs\mocks\run_2.15a_star_socket.png`) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

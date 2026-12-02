@@ -610,6 +610,16 @@ SP_SIDE_MAT = 'WoR_HUD_sp_side_glow'
 SP_SIDE_TEX_PATH = 'tex\\models\\highway\\wor_hud_sp_side_glow.dds'
 SP_SIDE_CUT = {'keep': 3.0, 'end': 8.0, 'texel': 4.85, 'inside': 4.8}
 SP_SIDE_SPRITES = ('namel', 'namel2', 'namer', 'namer2')     # the DE script's id variables of the rail glows
+# 2.16c (4.19 for real): run band-20261202-121532 (2.16b) showed the outer halo unchanged by EITHER cut: outside the
+# rails its G matches run 023418's (pre-2.16, uncut) within 1-3 from 6 to 45 px out, on every rail, static over 20 s.
+# It is World Tour's own star power side glow, which setup_highway (hw/guitar_highway) creates for every theme in
+# starpower_container_left / right<n>: sidebar_left_glow<n> / sidebar_Right_glow<n>, material sys_Starpower_SDGLOW
+# (additive, colour col_Sideglow_blue = the gem FX theme's glow_color, cyan by default), placed 55 * starpower_fx_scale
+# OUTSIDE the rail along it; the engine shows the containers at star power on, GuitarEvent_StarPowerOff fades them.
+# WoR has no such sprite. WoR_HUD_sp_verb_on hides both at each star power on. The same halo clipped at the 16:9 border
+# (px 320 / 2240, rows 990+) was the "hard edge" seen in star power. So the SP_SIDE_CUT calibration (texel 4.85) fitted
+# THIS glow, not WoR's sprite, whose glow stays within ~15 px of the rail line (2.16b vs 2.16 vs 023418, inside).
+SP_DE_SIDE_GLOWS = ('sidebar_left_glow', 'sidebar_Right_glow')
 
 
 def sp_side_key():
@@ -689,6 +699,13 @@ SP_HIGHWAY_SCRIPTS = (
     '\t\t:i endif\n'
     # 2.16 (polish 4.19): our copy of the DE's 0x68e7427a, the rails' glow cut outside them (sp_highway_fx_script)
     '\t\t:i $spawnscriptnow$$WoR_HUD_sp_highway_fx$$params$ = :s{$player$ = %GLOBAL%$player$:s}\n'
+    # 2.16c (polish 4.19): hide World Tour's own star power side glows (SP_DE_SIDE_GLOWS): the 40-50 unit halo outside
+    # the rails was theirs, not WoR's sprites'
+    + ''.join(
+        f'\t\t:i $FormatText$$checksumname$ = $WoR_HUD_side_glow$%s("{n}p%p")$p$ = %GLOBAL%$player$$addtostringlookup$ = $true$\n'
+        '\t\t:i if $ScreenElementExists$$id$ = %GLOBAL%$WoR_HUD_side_glow$\n'
+        '\t\t\t:i %GLOBAL%$WoR_HUD_side_glow$.$se_setprops$$hide$\n'
+        '\t\t:i endif\n' for n in SP_DE_SIDE_GLOWS) +
     # a vocalist: our flag for the plugin (1.58: cyan now line and glow bands on the vocal highway)
     '\t\t:i if $playerinfoequals$%GLOBAL%$player$$part$ = $Vocals$\n'
     '\t\t\t:i $change$$WoR_HUD_vocal_sp$ = %i(1)\n'

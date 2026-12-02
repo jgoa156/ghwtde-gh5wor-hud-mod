@@ -1,4 +1,47 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~14:05 local, branch fix/vocal-fill-inside-note, HUD 2.16d built + installed + committed locally; 2.16c SEEN in run 131848: 4.19 done, every approved polish item verified in game with the venue; 2.16d (texture cut dropped) not seen, no live test by the user's call)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~15:15 local, branch fix/vocal-fill-inside-note, HUD 2.16d built + installed + committed locally; 2.16c SEEN in run 131848: 4.19 done; 2.16d (texture cut dropped) not seen, no live test by the user's call; 3 NEW MOCKS waiting for approval (0.0-new): kick / hit particles misaligned on 3 highways, 4.2 glows on ultrawide (NOT done), settled sung bar)
+
+## 0.0-new (2026-12-02 ~15:15): three findings, mocked, nothing built (each needs approval)
+
+User, on run 131848's t059: "observe the middle highway note hit effect is really misaligned"; "did you fix the
+matter of the ultrawide mod not completely showing the star power highway outer glow? ... it crops"; "anything you
+need about the sung bar?".
+
+- **K. Gem-container particles misaligned on the 3-highway layout (since K3, 2026-11-10; 0.915 since 2.13).**
+  - What shows: the drummer's kick hit (the DE's `guitarevent_kick_drum_hit_note`: an `sys_Particle_Elipse01` ring
+    and `sys_Particle_Kickhit01` spikes at (640, 630) in `gem_container<p>`) is shifted ~1 lane right, the ring's
+    right end outside the right rail. Measured on runs 121532 t090/t100/t105, 131848 t059, 034326 t155: spikes px
+    ~1120..1607, centre ~1363; the highway centre is px 1280.
+  - Cause: our theme scales each 3-highway gem container (wor_battle `K3` 0.915, Pos.x + 640 (1 - K3) so it scales
+    about the highway centre). The engine's 2D particle systems take the parent's Pos but not its Scale: a particle at
+    local x lands at Pos.x + x instead of Pos.x + K3 x. Predicted centre 640 + 54.4 u = px 1361.6 (measured ~1363),
+    1 / K3 too wide. The stock DE never scales a gem container in x (`get_highway_pos_and_scale`: Scale.x 1.0; only
+    an option sets Scale.y 1.2), so this is ours.
+  - Also hit, smaller (0.085 x local x, 40-68 u by lane): the DE's other particles in `gem_container<p>`:
+    `GuitarEvent_ExplodeGem` (the note-hit smoke + Spark01 embers, seen right of their flames, e.g. 121532 hw2 t135),
+    `Drum_Accent_Hit_particle_FX`, `c613cd9b` (velocity shatter), `GuitarEvent_StarSequenceBonus` (phrase stars). The
+    hit flames are sprites: aligned. 0x68e7427a's particles sit at ~(0, 0) on the rail sprites: only 9 % too wide.
+  - Fix (plugin): `Create2DParticleSystem` (0x4aaae0) config, read from the exe: +0x00/+0x04 pos, +0x10 start_scale,
+    +0x20 end_scale, +0x40 z_priority, +0x44 material, +0x48 parent, +0x88 id. Our hook at 0x4aad13 (`particle_fix`)
+    already runs after all of them are stored. Add: if the parent is `gem_containerp1..4` or inside one (walk
+    `kElementParent`) and the container's Scale.x != 1, multiply pos.x and both scales' x by it (theme up only).
+  - Mock: `docs\mocks\mock_kick_glow_v1.png` rows 4-5 (`tools\mock_kick_glow_v1.py`): the measured span now and
+    after the fix (px 1057..1503, centre 1280; the pads ~1050..1505) on 131848 t059 and 121532 t105.
+- **G. Polish 4.2, vocal star power glows on ultrawide: NOT done** (section 4 lists it; the earlier "every approved
+  item verified" was wrong about it). 2.15's x scale works (log: top 1.205, under 1.162), but:
+  - the plugin (`uw_glow_widen`) puts the BOX end at canvas 1453.3 (40 short of the edge); the textures carry WoR's
+    fade (top: alpha 163 at u 0.75, 60 at 0.875, 14 at 0.94, 0 at 1; under: 237 at 0.81, 86 at 0.94), so both glows
+    are half bright at px ~2290 and gone by ~2420 (t059 G 160 at 2060 -> 54 at 2300 -> 18 at 2420);
+  - the glow under the lyrics keeps its 16:9 start (canvas 96, visible from px ~560), while the lines and the lyric
+    band run px 0..2560.
+  - Mock rows 1-3: now; A = the add-on's full-width stretch of the lines (top glow from the now line to 1482.7,
+    under -85.3..1472); B = boxes to the screen edges (top from the now line to 1493.3, under -213.3..1493.3), WoR's
+    fade ending at the edge. Fix: `uw_glow_widen` sets pos and x scale per glow (the under glow's pos moves left).
+- **S. Settled sung bar** (> 100 u behind the now line): ours FWHM 17.1 (115533 t041, 133 columns), WoR 14.1 (band
+  74.9 s, 116 columns). Mock: `docs\mocks\mock_sung_bar_v1.png` (`tools\mock_sung_bar_v1.py <run> <t> <WoR 720p
+  frame> <out>`; WoR frame from `ffmpeg -ss 74.9 -i "WOR Full Band.mp4" -frames:v 1 -vf scale=1280:720`): each
+  column's bar light squeezed about its centre to FWHM 13.7. The faint ticks at block ends are the mock's (dim end
+  columns), not a proposal. Implementation not designed yet (the fill texture's soft edge + the 2.14 bar glow in
+  wor_vocals / the plugin's fill height): to be worked out after approval.
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
@@ -22,6 +65,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - The hard edge at px 320 / 2240 is gone: at rows 990 / 1050 the step is +3 / +16 (left; purple venue light,
     its sign flips 30 rows higher) and +0 / +1 (right), against 2.16b's cyan +14 / +35 on both sides.
 - **So every approved polish item (4.1-4.19) is now verified in game with the venue** (4.20 is the user's setting).
+  **Correction (~15:15): not 4.2**, the ultrawide glow stretch still ends short (0.0-new G).
 - **2.16d drops the 2.16 / 2.16b texture cut** (user, 2026-12-02 ~13:50: "cut it actually but dont run live
   test", after first saying keep it). The cut trimmed only WoR's own rail sprites' outer half (not the DE glow 2.16c
   hides, so it was no backup for the hide); it cost 4,264 B in each of the 4 gem paks, ~2.4 KB of script (our copy of
@@ -363,7 +407,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 - 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). 2.16 was seen in run 110407 and 2.16a in run 115533,
   both with the venue (0.0-prev2, 0.0-prev3): every 2.16 item checked OK but 4.19. 2.16b was seen in run 121532
   (full song, 0.0-prev): its cut changed nothing outside the rails; the halo is the DE's side glow. **2.16c (hides
-  it) was seen in run 131848 (0.0): 4.19 fixed.** Every approved polish item is now verified in game.
+  it) was seen in run 131848 (0.0): 4.19 fixed.** Every approved polish item is now verified in game but 4.2
+  (0.0-new G: the ultrawide glows still end at px ~2420, the one under the lyrics starts at px ~560).
 - Still true from before:
   - The 2.12c needle arrows show (runs 020138, 020422). The 2.13 arrows were lowered and not re-measured.
   - The 2.13 padding has been in every 3g1v run since 141649, not re-measured against WoR.
@@ -382,7 +427,8 @@ Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padd
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
 1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
-2. **New, not mocked**: the settled sung bar is 17 u FWHM, WoR's ~14 (0.0-prev2). Mock it, or leave it?
+2. **Approve or not (0.0-new): K the particle fix, G 4.2 variant A or B, S the settled sung bar 17 -> 14.** The
+   sung bar question ("mock it, or leave it?") is answered by the mock.
 3. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
 

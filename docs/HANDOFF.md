@@ -1,4 +1,4 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~13:25 local, branch fix/vocal-fill-inside-note, HUD 2.16c built + installed + committed locally and SEEN in run 131848: 4.19 done, every approved polish item now verified in game with the venue)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~14:05 local, branch fix/vocal-fill-inside-note, HUD 2.16d built + installed + committed locally; 2.16c SEEN in run 131848: 4.19 done, every approved polish item verified in game with the venue; 2.16d (texture cut dropped) not seen, no live test by the user's call)
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
@@ -22,10 +22,13 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - The hard edge at px 320 / 2240 is gone: at rows 990 / 1050 the step is +3 / +16 (left; purple venue light,
     its sign flips 30 rows higher) and +0 / +1 (right), against 2.16b's cyan +14 / +35 on both sides.
 - **So every approved polish item (4.1-4.19) is now verified in game with the venue** (4.20 is the user's setting).
-- Cleanup now possible (not done, asked): drop the 2.16 / 2.16b texture cut (back to WoR's `Mat_sidebar_GLOW_02`
-  on the 4 rail sprites; removes `SP_SIDE_*`, `sp_side_glow_png`, the material copy and the cut texture from the 4
-  gem paks). Run 121532 showed the cut changes nothing visible outside the rails (<= 3 G); it would need a build and
-  a run to confirm.
+- **2.16d drops the 2.16 / 2.16b texture cut** (user, 2026-12-02 ~13:50: "cut it actually but dont run live
+  test", after first saying keep it). The cut trimmed only WoR's own rail sprites' outer half (not the DE glow 2.16c
+  hides, so it was no backup for the hide); it cost 4,264 B in each of the 4 gem paks, ~2.4 KB of script (our copy of
+  0x68e7427a) and one material in `WoR_HUD.qb.xen`, and nothing measurable at run time. Now the wrapper spawns the
+  DE's own 0x68e7427a again (WoR's `Mat_sidebar_GLOW_02`, whole) and still hides the DE side glows. **Not seen in game
+  (no live test, user's call)**: WoR's sprites' uncut outer half may add a faint glow within a few px outside the
+  rails (measured <= 3 G with the DE glow on; WoR's own look). Built and installed (table in 0.1).
 
 ## 0.0-prev (2026-12-02 ~12:45): run 121532 (2.16b, full song): 4.19's halo is NOT WoR's sprite -> 2.16c hides the DE's
 
@@ -281,6 +284,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   (data only, `5ac5eeb`): 4.19's cut on the other side (0.0-prev2); with `tools\checks\` (measure_run_216.py,
   late_reads.py) and the run sheets `docs\mocks\run_2.16a_*.png`. **2.16c** (data only, `aa662b6`): hides World
   Tour's own star power side glows, the real source of 4.19's halo (0.0-prev); seen working in run 131848 (0.0).
+  **2.16d** (data only): the 2.16 / 2.16b texture cut dropped (WoR's rail sprites whole again, from the DE's
+  0x68e7427a); built, installed, NOT seen in game (user: no live test); committed after it.
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -302,11 +307,13 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~12:40, with the game not running). 2.16a changed only
+- **Installed = built** (sha1 checked 2026-12-02 ~14:00, with the game not running). 2.16a changed only
   `WoR_HUD.qb.xen` (2.16's 093402f1); 2.16b only the 4 gem paks (2.16 / 2.16a: ee00de39 / e257dda6 / 9e13c076 /
-  a327a348); 2.16c only `WoR_HUD.qb.xen` (2.16a / 2.16b: 91042773; the installed file decompiles with the two hides
-  in `WoR_HUD_sp_verb_on`). The installed `gems_ghwor_hud` holds the cut texture (DDS decoded: columns 18..31 clear) and WoR's uncut
-  one (the strikeline rush):
+  a327a348); 2.16c only `WoR_HUD.qb.xen` (2.16a / 2.16b: 91042773); 2.16d the QB (2.16c: 441853a6, 996,288 B ->
+  993,412) and the 4 gem paks (2.16b / 2.16c: c5a44c30 / a4007fd1 / 3167bded / 2d367496; each one texture fewer,
+  43 / 22 / 92 / 15: the cut texture 0xb0789522 gone, WoR's d96d3be3 and Star03 kept; 4-8 KB smaller each). The
+  installed QB decompiles to `$spawnscriptnow$$[68e7427a]$` followed by the two hides, with no
+  `WoR_HUD_sp_highway_fx` and no `WoR_HUD_sp_side_glow` material:
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
@@ -314,8 +321,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
   | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 12:11 |
   | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 12:11 |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16b) | c5a44c30 / a4007fd1 / 3167bded / 2d367496 | 12:11 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16c; + `Mod.ini` 3780e375) | 441853a6 | 12:36 |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58 |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d; + `Mod.ini` 3780e375) | 0806c238 | 13:58 |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -327,7 +334,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.16c pass **25 / 25** (2026-12-02 ~12:40; 2.16a / 2.16b too; the vspk textures
+- **Tests:** the offline tests on 2.16d pass **25 / 25** (2026-12-02 ~14:03; 2.16a-c too; the vspk textures
   padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
@@ -374,8 +381,7 @@ User answers so far (2026-12-02 ~02:35):
 Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padded (built in 2.16), every polish mock
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
-1. **Drop the now-redundant 4.19 texture cut?** (0.0: back to WoR's material on the rail sprites; a build and a 30 s
-   run to confirm.) The 2.16c check run is done (run 131848, 0.0).
+1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
 2. **New, not mocked**: the settled sung bar is 17 u FWHM, WoR's ~14 (0.0-prev2). Mock it, or leave it?
 3. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
@@ -415,10 +421,8 @@ Still open:
 
 ### 0.4 Next steps, in order, once allowed
 
-1. If the user says yes (0.3 item 1): drop the 2.16 / 2.16b texture cut (`SP_SIDE_*`, `sp_side_glow_png`, the
-   material copy, the round-trip check in `build.py`; back to WoR's `Mat_sidebar_GLOW_02` everywhere, keeping 2.16c's
-   hides), which run 121532 showed changes nothing outside the rails (its 4.85 u calibration was of the DE's glow);
-   then a 30 s run (asked first; star power comes at ~t055-t059).
+1. (Done: 4.19 fixed in 2.16c and seen. 2.16d dropped the texture cut, not seen in game: the user said no live
+   test. The next run of any kind shows it; look outside the rails in star power: flat venue beyond a few px.)
 2. The precise comparison with the user's recording (0.3 item 3), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or

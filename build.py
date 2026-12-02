@@ -598,8 +598,9 @@ SP_HIGHWAY_TEXTURES = ((0xd96d3be3, os.path.join(paths.WOR_EXTRACT, 'basic_gems_
                        (0x42235207, os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', '42235207.png')))   # Star03
 # 2.16 (polish 4.19, mock_polish_v1 sheet 4, approved): our star power halo spilled 40-50 units outside the guitar
 # rails (WoR's stays within ~6). The rails' glow sprites (the DE's 0x68e7427a: sidebar_Left / Right (2) _SPGlowp<n>)
-# get their own material: WoR's Mat_sidebar_GLOW_02 on a copy of its texture whose outer half (texel columns 0..15;
-# the right rail's sprite is mirrored) fades out from SP_SIDE_CUT keep to end canvas units outside the rail line. The
+# get their own material: WoR's Mat_sidebar_GLOW_02 on a copy of its texture whose outer half (texel columns 16..31 as
+# drawn, 2.16b: see sp_side_glow_png; the right rail's sprite is mirrored) fades out from SP_SIDE_CUT keep to end canvas
+# units outside the rail line. The
 # strikeline rush (sidebar_Center_SPRush) keeps WoR's material: it is centred, the whole texture shows. Our copy of
 # 0x68e7427a (sp_highway_fx_script) differs from the DE's only in those 4 materials. Calibration (run 023418, t175 vs
 # t160: the halo's G - R off four rails fit to the texture's profile, rms ~1): a texel is 4.4 (rows 410..450) to 5.3
@@ -617,15 +618,19 @@ def sp_side_key():
 
 
 def sp_side_glow_png(out_dir):
-    """2.16 (4.19): WoR's rail glow texture (32 x 128, its centre line between columns 15 and 16) with its outer half
-    faded out by SP_SIDE_CUT (smoothstep over keep..end canvas units outside the rail line)"""
+    """2.16 (4.19): WoR's rail glow texture (32 x 128, its centre line between columns 15 and 16; alpha symmetric about
+    it) with its outer half faded out by SP_SIDE_CUT (smoothstep over keep..end canvas units outside the rail line).
+    2.16b: the outer half is columns 16..31. 2.16 cut columns 0..15 (the left sprite has scale +1.5, so they looked
+    like its left / outer side), and run band-20261202-115533 showed that half is drawn INSIDE the rails: in star power
+    the left rails' inner glow fell to the no-star-power level (G 32-41 vs 2.15a's 77-93, 1..12 units in) while the
+    outer halo stayed at 2.15a's (G 120-131 1..10 units out). The highway's sidebar containers turn the sprites over."""
     import numpy as np
     a = np.asarray(Image.open(SP_HIGHWAY_TEXTURES[0][1]).convert('RGBA')).astype(float)
     c = SP_SIDE_CUT
     j = np.arange(a.shape[1])
-    d = (a.shape[1] / 2 - (j + 0.5)) * c['texel'] - c['inside']             # canvas units outside the rail line
+    d = ((j + 0.5) - a.shape[1] / 2) * c['texel'] - c['inside']             # canvas units outside the rail line
     t = np.clip((d - c['keep']) / (c['end'] - c['keep']), 0, 1)
-    keep = np.where(j < a.shape[1] // 2, 1 - t * t * (3 - 2 * t), 1.0)
+    keep = np.where(j >= a.shape[1] // 2, 1 - t * t * (3 - 2 * t), 1.0)
     a[..., 3] *= keep[None, :]
     os.makedirs(out_dir, exist_ok=True)
     p = os.path.join(out_dir, 'wor_hud_sp_side_glow.png')

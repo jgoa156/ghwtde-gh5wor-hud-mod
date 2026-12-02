@@ -1,11 +1,56 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~07:10 local, branch fix/vocal-fill-inside-note, HUD 2.16 built + installed + committed locally, NOT seen in game)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~11:30 local, branch fix/vocal-fill-inside-note, HUD 2.16a built + installed + committed locally; 2.16 seen in run 110407 WITH THE VENUE)
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
 be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 720p footage = 1.5 px of our
 2560x1080 frames. Paths without a drive letter are under `E:\Dev\ghwt\ghwt-wor-hud`.
 
-## 0.0 LATEST (2026-12-02 ~07:10): 2.16 (the approved polish) built + installed, NOT seen in game; a venue fix to try
+## 0.0 LATEST (2026-12-02 ~11:30): run 110407: THE VENUE SHOWS; 2.16 checked; 2.16a fixes the lyric colours
+
+- **Run band-20261202-110407** (2.16, 3g1v, 30 s, 2560x1080, user-authorized): clean. Foreground 12/12, save restored
+  (3 files, verified: True), INI sha1 0945ccda3467. Only 2 frames (t032, t048): I left out `--every 5` (the default is
+  a frame every 15 s; run 053641 had passed it). Section 2 now says so.
+- **v1 release gate: the venue is drawn behind the HUD** (crowd and stage in t032, the purple stage in t048). The
+  debug log has "WoR_HUD: test: the boot screen fader was still up at the song start, taken down" (then "no screen
+  fader" for the later setup_hud calls). So the cause was the boot screen's fader, and bot runs can do the final
+  tests with the venue.
+  `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261202-110407\3g1v_t048.png`.
+- **2.16 items measured on t048** (script:
+  `C:\Users\rockb\AppData\Local\Temp\claude\29abb69cf93759cc\82ee7eb9-392d-419b-985a-13a539f08dbc\scratchpad\run110407\measure.py`,
+  scratch):
+  - 4.8 note outline: >= 250 over **2.50 u** (predicted 2.50, WoR ~2.5); drawn = the predicted profile within ~3 on
+    the bright part, the outer tail ~10 higher (the venue now behind the strip: background 45). Colour
+    **(254,247,52)** (target 255,248,50). OK.
+  - 4.6 phrase-end bar: rows **72.0..164.0** (WoR hard start 72, end 165); its light (bar - bg x (1 - a)) **57.5**
+    on each channel (target 57). OK.
+  - 4.3 now-line glow: my metric isn't section 4's (it reads 2.15a's trailing side as WoR's already), so compared as
+    ratios 2.15a -> 2.16: core x1.23, trailing x1.6-1.9, leading x2.2-3.2; the mock's 2.13 -> WoR was x1.18,
+    x1.5-1.75, x2.3-2.8. As designed; a bit strong on the far trailing side (-12 u: x1.88 vs x1.53).
+  - 4.5 lines: peaks x0.82 (top) / x0.83 (bottom) of 2.15a's (`LINE_K` 0.83). OK.
+  - 4.15 meter box left rim at ~137 u (target 136.0, was 141.3). OK.
+  - 4.17 score digits 3 px (2 u) higher, median core grey x1.05 (target x1.076). OK.
+  - 4.18 streak digits ~4-5 px higher (target 5.5), orange **(210,106,48)** (target 211,99,38). OK.
+  - **4.12 / 4.13 NOT APPLIED**: upcoming words drew (236,236,236) (the log: lyric rgba ffececec), sung words
+    (76,66,143) = 2.15's blue (118,110,240) at ~0.56 alpha. Cause: `SCRIPTS` (`tools\wor_vocals.py`, the per-theme
+    vocal globals, `_globals_body`) is built when the module is imported, and 2.16 redefined `LYRIC_RGBA` ~1,400
+    lines later. **2.16a** sets the colours at `LYRIC_RGBA`'s first definition (2.15's kept as `LYRIC_RGBA_215`),
+    and the 2.16 block asserts them. Checked: `SCRIPTS` now has 243,239,224 / 95,81,220.
+  - The same import-order check over `wor_vocals`, `wor_1g`, `wor_band`, `wor_karaoke`, `wor_battle`, `wor_mp` and
+    `build.py` (module-level statements that read a global, directly or through the functions they call, that a
+    later statement reassigns): every other hit is a deliberate derive-then-redefine (PHRASE_FULL, COMET_SPARK,
+    SPK_LINE_TOP, NOW_GLOW_212, RAIL_Z). Script:
+    `C:\Users\rockb\AppData\Local\Temp\claude\29abb69cf93759cc\82ee7eb9-392d-419b-985a-13a539f08dbc\scratchpad\run110407\late_reads.py`.
+  - Not in the 2 frames: 4.1 (vocalist star power glow), 4.10 (ring), 4.19 (halo): the vocalist's star power began
+    right after t048 (the plugin log: the vocal star power segment draining, "star power fill ring over 115.5..118.0",
+    both glows "shown"). 4.9 swell: no note near the now line in t048 (logged: "swell piece ... fwhm 28.0"). 4.4
+    / 4.14: drawn over the venue and look right, but not measured (needs the venue without the strip).
+- **2.16a**: data only (plugin unchanged at 2.16), built and installed 11:14; only `WoR_HUD.qb.xen` changed (every pak
+  byte-identical to 2.16's), and its decompiled text sets 243,239,224 / 95,81,220. Offline tests 25 / 25. Install
+  table in 0.1.
+- **Next**: a 30 s 3g1v run **with `--every 5`** (asked first): the lyric colours, and star power frames for 4.1 /
+  4.10 / 4.19 (run 053641's t058 was already in the vocalist's star power at the same point of the song).
+
+## 0.0a (2026-12-02 ~07:10): 2.16 (the approved polish) built + installed; a venue fix to try (since seen: 0.0)
 
 - **2.16 = every polish item the user approved (section 4, Q3-Q14), each built from its mock, plus the vspk padding
   (Q2).** Built 06:55 (plugin) / 07:07 (data), installed 07:07, installed = built by sha1 (table in 0.1). Plugin log
@@ -32,7 +77,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
     pieces only at the note's own walls (`at_l` / `at_r`). Logs "vocals: star power fill ring over ..." once.
     **Judgment call:** the mock also ringed the fill's growing end at the now line; 2.16 doesn't (the fill's end there
     isn't a wall).
-  - **4.12 / 4.13** lyric colours: upcoming warm cream, sung a deeper blue.
+  - **4.12 / 4.13** lyric colours: upcoming warm cream, sung a deeper blue. **Didn't reach the game in 2.16** (an
+    import-order bug); fixed in 2.16a (0.0).
   - **4.14** the lyric band shaded as WoR's (`_lyric_band_rows`: dark top rows easing to a soft bottom; 34 u tall,
     1 u lower). This replaces mock A's flat 0.92 band, as approved.
   - **4.15 / 4.16** the meter box 5.3 u wider on the left with the red lamp stretched to meet it; the stripe darker,
@@ -136,8 +182,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   `f42b0eb` (2.15 and the polish mocks), `737aedf` (handoff), `caa7672` (2.15a), `f6dafd5` / `5f6a0a4` (handoff,
   choice cards) and the 2.16 commit (see `git log`) are not on `origin/fix/vocal-fill-inside-note`. Push or merge to
   main only when the user asks.
-- **2.16** (built, installed, committed locally; not seen in game): the approved polish, the vspk padding and the
-  test-only venue fix, all in 0.0.
+- **2.16** (built, installed, committed locally as `6e2be21`; seen in run 110407): the approved polish, the vspk
+  padding and the test-only venue fix (0.0a). **2.16a** (data only): the lyric colours fixed (0.0); committed after it.
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -159,16 +205,17 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~07:08, with the game not running):
+- **Installed = built** (sha1 checked 2026-12-02 ~11:16, with the game not running; 2.16a changed only
+  `WoR_HUD.qb.xen`, 2.16's was 093402f1; every pak is byte-identical to 2.16's):
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
   | `wor_hud_fixes.asi` (2.16, 202,240 B) | 2603c63c | 06:55 / 07:07 (= `plugin\build\wor_hud_fixes.asi`) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 07:07 |
-  | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 07:07 |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | ee00de39 / e257dda6 / 9e13c076 / a327a348 | 07:07 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (+ `Mod.ini` 3780e375) | 093402f1 | 07:07 |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 11:14 |
+  | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 11:14 |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | ee00de39 / e257dda6 / 9e13c076 / a327a348 | 11:14 |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16a; + `Mod.ini` 3780e375) | 91042773 | 11:14 |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -180,7 +227,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.16 pass **25 / 25** (the vspk textures padded, user Q2).
+- **Tests:** the offline tests on 2.16a pass **25 / 25** (2026-12-02 ~11:25; the vspk textures padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
 ### 0.2 Verified in game, and not
@@ -205,8 +252,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - The star power glow stretch on ultrawide is still not drawn (both glows fade out by px ~2180). 2.15 sets the x
     scale instead, and logs what the draw gets.
   - 16:9 isn't touched by the ultrawide code (it returns when the extension is <= 0). No 1920x1080 run yet.
-- 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). **2.16: not seen in game.** The next run is in section
-  0.4.
+- 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). 2.16 was seen in run 110407, with the venue (0.0).
+  **2.16a (the lyric colours) and the star power items (4.1, 4.10, 4.19) and the swell (4.9): not seen yet.** The
+  next run is in section 0.4.
 - Still true from before:
   - The 2.12c needle arrows show (runs 020138, 020422). The 2.13 arrows were lowered and not re-measured.
   - The 2.13 padding has been in every 3g1v run since 141649, not re-measured against WoR.
@@ -224,16 +272,12 @@ User answers so far (2026-12-02 ~02:35):
 Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padded (built in 2.16), every polish mock
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
-1. **Go-ahead for a 2.16 check run** (3g1v, 2560x1080, 30 s; the rules in section 1). It checks:
-   - the venue behind the HUD (the release gate): the log line "WoR_HUD: test: the boot screen fader was still up
-     ...", and scene pixels between the strip and the highways not 0;
-   - the 2.16 log lines ("wor_hud_fixes 2.16", the phrase-end bar, a swell piece; the ring only if star power shows
-     within 30 s);
-   - each 2.16 item against its mock (section 4 sheets): strip and lines, now-line glow, phrase markers, note outline
-     (>= 250 over ~2.5 u), the swell's width by distance, lyric colours and band shading, meter box, score and streak
-     digits, the star power halo at the rails (only if star power shows).
-   - With the venue drawn, the strip / band / glow checks change: they were calibrated on WoR's footage over a lit
-     venue, ours were so far over black.
+1. **Go-ahead for a 2.16a check run** (3g1v, 2560x1080, 30 s, `--every 5`; the rules in section 1). Run 110407 (2.16)
+   already showed the venue and checked most items (0.0). This one checks:
+   - the lyric colours (4.12 / 4.13: upcoming ~243,239,224, sung ~95,81,220);
+   - star power frames: 4.1 cyan glows, 4.10 the ring round a star power fill, 4.19 the halo at the rails;
+   - the swell (4.9) on a note at the now line, its width by distance;
+   - the venue again.
 
 Answered, kept for the record (built in 2.16):
 
@@ -270,8 +314,7 @@ Still open:
 
 ### 0.4 Next steps, in order, once allowed
 
-1. The 2.16 check run (0.3 item 1), then fix what it shows. If the venue is still black: the release gate's ways
-   (2) and (3) (0.0b).
+1. The 2.16a check run (0.3 item 1), then fix what it shows.
 2. A run with star power on the vocalist (`--sp-states`, asked first) for 4.10's ring and 4.19's halo, if the 30 s
    run doesn't reach star power.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
@@ -333,6 +376,8 @@ python tests\run_offline.py        # 25 tests, ~5-8 min
 - **Test run** (after the checks in section 1; run it in the background):
   `del tests\results\capture_band.done` then `python tests\capture_band.py --lineup 3g1v --res 2560x1080`
   (defaults: the song `ontheroadagain`, a frame every 15 s from +90 s).
+  - **30 s check runs:** `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --play 30 --every 5` (6 frames;
+    without `--every 5` only 2, run 110407).
   - Dense star power frames: add `--sp-states --until 300 --every 2`. Vocals only: `--lineup 1v`. Karaoke:
     `--karaoke`. Video: `--video`. First frame later: `--from N`. All flags: `add_argument` lines in
     `tests\capture_band.py`.

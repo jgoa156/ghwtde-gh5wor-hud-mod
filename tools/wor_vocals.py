@@ -332,6 +332,11 @@ NOTE_H_CANVAS = 15.0                                        # vocal_sung_note_he
 # lyrics (mock v3): WoR's scale 0.4 (the DE: 0.55 x 0.75); sung words WoR blue, the current one WoR yellow
 LYRIC_SCALE = (0.4, 0.4)
 LYRIC_RGBA = {'upcoming': (236, 236, 236, 255), 'current': (254, 233, 53, 255), 'sung': (120, 112, 245, 255)}
+# 2.16a (polish 4.12 / 4.13, approved as mocked): the lyric colours as WoR's: upcoming warm cream, sung a deeper blue
+# (the mock's factors on our render). Set HERE, not in the 2.16 block below: SCRIPTS (_globals_body) is built at import,
+# so 2.16's later redefinition never reached the game (run band-20261202-110407 drew 236,236,236 and 2.15's blue)
+LYRIC_RGBA_215 = LYRIC_RGBA
+LYRIC_RGBA = dict(LYRIC_RGBA, upcoming=(243, 239, 224, 255), sung=(95, 81, 220, 255))
 LYRIC_RGBA_DE = {'upcoming': (200, 200, 200, 255), 'current': (240, 60, 240, 255), 'sung': (64, 64, 64, 255)}
 LYRIC_SCALE_DE = (0.55, 0.75)
 LYRIC_FONT = 'WoR_HUD_lyric_a1'
@@ -1914,8 +1919,8 @@ NOW_GLOW, NOW_CORE = (0, round(NOW_GLOW[1] * NOW_BOLT_K), 0), (0, round(NOW_CORE
 # rows (OUTLINE_LINE, WoR's outline.png rows 1..6) x LINE_K
 BG_TEX, BG_T_TOP, BG_T_RUN, BG_T_Y = 'WoR_HUD_v_bg', 0.64, 13.0, 68.5
 OUTLINE_TOP_TEX, OUTLINE_LINE, OUTLINE_SHADOW, LINE_K = 'WoR_HUD_v_outline_top', (0, 7), (7, 16), 0.83
-# 4.12 / 4.13: the lyric colours as WoR's: upcoming warm cream, sung a deeper blue (the mock's factors on our render)
-LYRIC_RGBA = dict(LYRIC_RGBA, upcoming=(243, 239, 224, 255), sung=(95, 81, 220, 255))
+# 4.12 / 4.13: the lyric colours: set with LYRIC_RGBA near the top (2.16a; SCRIPTS reads them at import)
+assert LYRIC_RGBA['upcoming'] == (243, 239, 224, 255) and LYRIC_RGBA['sung'] == (95, 81, 220, 255)
 # 4.14: the lyric band shaded as WoR's: LYRIC_BAND_SHADE[0] over its top rows easing to [1] by row [2] + [3], a soft
 # bottom (LYRIC_BAND_SOFT x the last opacity, a row each); 34 units tall (2.15: 32), its top where it was. The shading
 # rides in the texture, the sprite at alpha 1

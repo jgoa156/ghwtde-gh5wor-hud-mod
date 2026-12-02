@@ -5,6 +5,51 @@ is the 2026-11-30 handoff kept for reference (the reasons behind past decisions,
 be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 720p footage = 1.5 px of our
 2560x1080 frames. Paths without a drive letter are under `E:\Dev\ghwt\ghwt-wor-hud`.
 
+## 0.0 LATEST (2026-12-02 ~04:30): run 034326 checked; star group bug found, fix designed, NOT built
+
+- **Run band-20261202-034326** (2.15, 3g1v, full song, 2560x1080, user-authorized): clean. 31 frames, foreground
+  48/48, save restored (verified: True), INI sha1 0945ccda3467. Log: "wor_hud_fixes 2.15", the vocal highway's
+  readers repointed (5 of 5), glow x scale 1.205 (top) / 1.162 (low).
+  - Note widths are back to 2.12's (49.6 49.6 19.2 29.6 29.6 219.4 68.9 ...).
+  - Lyrics: aligned under their notes in strips t090..t175. strip_03..05 are not viewed yet.
+  - Glows reach px ~2340; the fade ends at px ~2500, as designed.
+  - Score box left rim at 932 (= WoR).
+- **BUG (user: "you misaligned the star counter group in the score meter")**: a pale ghost star rim sits below and
+  right of the band star.
+  - Not the star layers: a desc dump shows every star layer, the 32 `band_hud_star_overlay_os*` copies included, got
+    0.9x plus (-3.1, -1.6) and is concentric.
+  - Cause: the box art's **star socket**. WoR_HUD_score_box (back: a filled socket with a bright radial centre) and
+    WoR_HUD_score_front (its rim, lifted pale by `_score_front_edit`) carry a socket that the 1.0 star covered (see the
+    comment in `wor_1g._score_box_edit`: "the star holder stays").
+  - Mock B's `rescale_star` scaled the star *with* its ring. The build scaled only the star sprites, so the socket
+    stayed at 1.0 size and position.
+- **Fix (designed + prototyped, not built, not verified)**: band-only copies of both box textures with the socket
+  warped like the star.
+  - The warp: 0.9x about the pre-fit `star_centre`, plus the nudge, in each texture's texel space
+    (KX = SCORE_K x SCORE_X_K, KY = SCORE_K; back at SCORE_C, front at `sx(sm(40.857, 18.429))`).
+  - Socket = texel columns >= the split, per row: back rows 34..90 split 341, front rows 32..92 split 340, every
+    other row 300.
+  - The body runs on from column split-1 up to the warped split. Warp premultiplied, composite "over".
+  - Names: `WoR_HUD_score_box_band` / `WoR_HUD_score_front_band` (d = 0) and `..._band3` (3g1v, STAR_D_3G1V).
+  - In `wor_band.score_desc`, switch the textures of score_back, score_back_os* and score_front. Add the 4 textures
+    to `wor_band.textures()` / `sources()`.
+  - Prototype: `E:\Dev\ghwt\ghwt-wor-hud\tools\wip_socket_fix.py`. Run `E:\Dev\ghwt\ghwt-wor-hud\tools\wip_socket_alpha.py`
+    first: it writes the edited arrays (`back_edited.npy` / `front_edited.npy`) that the prototype loads. Set `S` in
+    both scripts to a live folder. `main()` renders 1.0 / 2.15 / FIX tiles at 6x with `preview_hud.draw`. The render
+    was started but never looked at.
+  - Risks to check on that render:
+    - band case (no nudge): a 1-2 row step in the top rim at column ~340;
+    - band case: a small spur where the bottom rim bends into the lower-left leg (rows 88..92, columns 323..330).
+    - The 3g1v case should be seamless (the nudge cancels most of the shift).
+- **Next**:
+  1. Check the render.
+  2. Build (`python build.py --install`, game closed; plugin unchanged).
+  3. Run the offline tests.
+  4. Ask before a test run.
+  5. Add run 034326 to section 6 and commit locally (no push).
+- Still waiting on the user: approval of the polish sheets 1-4 (section 4), and the vspk offline-test choice
+  (section 0.3).
+
 ## 0. START HERE (2026-12-02)
 
 ### 0.1 Code, builds, install

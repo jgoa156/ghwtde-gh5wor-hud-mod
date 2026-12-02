@@ -3873,11 +3873,13 @@ namespace
 
 	void __cdecl particle_fix(uint8_t *cfg)
 	{
-		if (!any_star_bar() || !cfg)
+		if (!cfg)
 			return;
 		float *ss = reinterpret_cast<float *>(cfg + 0x10), *es = reinterpret_cast<float *>(cfg + 0x20);
 		const uint32_t mat = *reinterpret_cast<uint32_t *>(cfg + 0x44);
-		if (mat == 0xab62af58 && ss[0] > 0.54f && ss[0] < 0.56f)            // sys_Particle_Star01
+		if (!any_star_bar())
+			;
+		else if (mat == 0xab62af58 && ss[0] > 0.54f && ss[0] < 0.56f)       // sys_Particle_Star01
 			ss[0] = ss[1] = 0.25f;
 		else if (mat == 0x49757c01 && ss[0] > 0.49f && ss[0] < 0.51f)       // sys_Particle_Star02
 		{
@@ -3887,8 +3889,17 @@ namespace
 		}
 		else if (mat == 0xc5c51fee && ss[0] > 1.49f && ss[0] < 1.51f)       // sys_Particle_Spark01 (burst only)
 			ss[0] = ss[1] = 0.5f;
-		// 2.17: after the size fixes above (they match the DE's own sizes)
-		const float kx = gem_container_kx(*reinterpret_cast<uint32_t *>(cfg + 0x48));
+		// 2.17: after the size fixes above (they match the DE's own sizes). 2.17a: NOT behind any_star_bar(): in band
+		// mode no tube has a star bar (run 200742: "score box effects: star bar 00000000" for all three), so 2.17's
+		// correction never ran. Only our theme scales a gem container's x, so the scale itself is the gate.
+		const uint32_t parent_id = *reinterpret_cast<uint32_t *>(cfg + 0x48);
+		const float kx = gem_container_kx(parent_id);
+		{
+			static int diag = 0;
+			if (diag < 4)
+				++diag, log("particles: created material %08x parent %08x pos %.1f, %.1f (gem container scale x %.3f)", mat,
+				            parent_id, reinterpret_cast<float *>(cfg)[0], reinterpret_cast<float *>(cfg)[1], kx);
+		}
 		if (kx > 0.5f && kx < 1.5f && fabsf(kx - 1.0f) > 1e-3f)
 		{
 			float *pos = reinterpret_cast<float *>(cfg);
@@ -4243,7 +4254,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.17 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.17a (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

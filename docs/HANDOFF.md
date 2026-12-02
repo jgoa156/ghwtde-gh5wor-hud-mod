@@ -1,4 +1,35 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~20:30 local, branch fix/vocal-fill-inside-note, HUD 2.17a built + installed + committed locally; run 202444 (2.17a): **K verified**, the kick spikes centred (px 1279.5 vs 1280) and inside the pads; 2.17 G + S seen in run 200742; every user-flagged item of 0.0-new now seen in game)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~20:45 local, branch fix/vocal-fill-inside-note, HUD 2.17a built + installed + committed locally; run 202444 (2.17a): **K verified**; every user-flagged item of 0.0-new seen in game. NEW: `docs\mocks\mock_note_height_v1.png` (WoR's thinner note walls + the sung bar to its outline), waiting on the user, nothing built)
+
+## 0.0-new4 (2026-12-02 ~20:45): mock of the note walls and the sung bar, NOT approved, nothing built
+
+User ~20:32: "Yes, mock both" (the note height, and tightening the sung bar). Mock
+`docs\mocks\mock_note_height_v1.png` (`tools\mock_note_height_v1.py <run> <t> <WoR 720p frame> <out>`; made from run
+202444 t042, whose bar - outline +0.76 is the runs' median, and WoR 720p frame s115 = 248 s, the frame nearest WoR's
+medians). Rows: WoR | NOW | A | B | A + B, each the settled bar + swell panel | an unsung outline panel (3x), then an 8x
+close-up of each (bar | outline, centred, dashed cyan at WoR's 13.72).
+- **Finding, per column, per wall** (each wall's half-max edges against its own peak; `wall_stats` in the tool):
+
+  | | outer | hole | walls | wall centres from the note's centre |
+  |---|---|---|---|---|
+  | WoR (31 frames, every 2 s) | 13.72 | 5.80 | 3.72 / 4.19 | ~4.89 |
+  | ours (2.17 runs 200742 + 202444) | 14.68 | 4.72 | 5.00 / 4.96 | ~4.85 |
+
+  WoR's notes aren't "shorter" with the same walls: its walls are ~1 unit thinner about the same centres. Moving our
+  walls in (the first try) would shrink the hole to ~3.8 (WoR 5.8), so the mock thins them instead.
+- **A (WoR's walls):** each wall x0.78 about its own centre (calibrated so the outline measures 13.70): outline 13.70,
+  hole 5.78, walls 3.97 / 4.00. The sung bar follows the outline's box (the fill is laid on `note_outer`): 15.38 ->
+  14.49. Build (if approved): re-solve `tools\note_outline_216.py`'s texels to the current drawn walls scaled 0.78
+  about their centres (the 4.8 brightness levels kept); the end walls' `ywin` span ~0.46 shorter; `note_outer` /
+  `kVNoteOut` follow by themselves. The end walls' thickness along the note is not measured or changed.
+- **B (bar to its outline +0.2):** the settled bar's halves 0.28 in: 15.38 -> 14.81 (+0.19). Mean cross-sections
+  show why: WoR's bar flank lies ON its outline's flank; ours sits ~0.5 further out each side with a longer glow tail
+  (0.26 vs the outline's 0.12 of the peak at 9 units out). **FILL_SIDE_TH 0.4 -> 0.5 alone is NOT enough**: it moves
+  the fill box 0.16 in each side (`note_outer` box 15.06 -> 14.74 drawn units), worth ~0.1-0.2 on the bar (a 1D model
+  calibrated on 2.16 / 2.17: ~0.15-0.2 residual, so estimates only). Build (if approved): FILL_SIDE_TH 0.5 plus a
+  weaker glow (FILL_GLOW_GAIN 0.35 -> ~0.2), confirmed by a run's measured bar - outline.
+- **A + B:** outline 13.70, bar 13.93 (+0.23): WoR's 13.72 / 13.69 (+0.2).
+- Metric note: the green-channel FWHM (`mock_sung_bar_v1.fwhm_cols`) reads ours ~0.7 wider (2.17 bar 16.1 vs the yel
+  metric's 15.4); every number here and in 0.0-new2 is the yel metric (min(R, G) - B), the one WoR's 31 frames used.
 
 ## 0.0-new3 (2026-12-02 ~20:30): run 202444 (2.17a): K VERIFIED
 
@@ -499,9 +530,10 @@ Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padd
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
 1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
-2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new.) **New, not mocked:** our note outlines are 14.6
-   tall vs WoR's ~13.7; mock shorter notes, or leave it? And the sung bar's last ~0.8 over its outline
-   (FILL_SIDE_TH 0.4 -> 0.5, 0.0-new2): tighten it, or keep 2.14's seam setting?
+2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new. ~20:32 "Yes, mock both": the note height and the
+   bar.) **Mocked, waiting:** `docs\mocks\mock_note_height_v1.png` (0.0-new4): A = WoR's thinner walls (outline
+   14.6 -> 13.7, hole 4.7 -> 5.8), B = the sung bar to its outline +0.2 (FILL_SIDE_TH 0.5 + a weaker glow), A + B
+   both. Build A, B, both, or neither?
 3. (Answered ~20:24: "Yes, run 30 s": run 202444, K verified, 0.0-new3.)
 4. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
@@ -542,8 +574,9 @@ Still open:
 ### 0.4 Next steps, in order, once allowed
 
 1. (Done: 4.19 fixed in 2.16c and seen; 2.16d seen in run 202444 t056, flat venue outside the rails. 2.17 seen in
-   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) Nothing built is unseen now. Open
-   choices are the user's (0.3 item 2: note height, FILL_SIDE_TH).
+   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) Nothing built is unseen now. The note
+   walls / sung bar mock (0.0-new4) waits on the user (0.3 item 2); build what is approved, then one 30 s run if
+   allowed (measure outline / hole / walls / bar with `tools\mock_note_height_v1.py`'s `measure` and `wall_stats`).
 2. The precise comparison with the user's recording (0.3 item 4), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or

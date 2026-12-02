@@ -207,13 +207,21 @@ static const uint32_t kPaintRgba = 0xff09e7fd;   // r, g, b, a bytes
 static const uint32_t kPaintSpRgba = 0xffffff38;
 static const uint32_t kVFill = 0x62710102;   // WoR_HUD_vfill_0: 1.92 sung-note fill pool
 // 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite
-// FILL_PAD wider than the stretch each side; the trail behind the now line, one texture per length
+// FILL_PAD wider than the stretch each side
 static const uint32_t kVFillTex[19] = { 0x62710102, 0x15763194, 0x8c7f602e, 0xfb7850b8, 0x651cc51b, 0x121bf58d, 0x8b12a437, 0xfc1594a1, 0x6caa8930, 0x1badb9a6, 0xd1ae11c0, 0xa6a92156, 0x3fa070ec, 0x48a7407a, 0xd6c3d5d9, 0xa1c4e54f, 0x38cdb4f5, 0x4fca8463, 0xdf7599f2 };
 static const float kVFillBand[19] = { 1.000f, 1.414f, 2.000f, 2.828f, 4.000f, 5.657f, 8.000f, 11.314f, 16.000f, 22.627f, 32.000f, 45.255f, 64.000f, 90.510f, 128.000f, 181.019f, 256.000f, 362.039f, 512.000f };
 static const float kVFillPad = 4.500f;
-static const uint32_t kVTrailTex[23] = { 0x5ae3471c, 0x2de4778a, 0xb4ed2630, 0xc3ea16a6, 0x5d8e8305, 0x2a89b393, 0xb380e229, 0xc487d2bf, 0x5438cf2e, 0x233fffb8, 0x2b99bee5, 0x5c9e8e73, 0xc597dfc9, 0xb290ef5f, 0x2cf47afc, 0x5bf34a6a, 0xc2fa1bd0, 0xb5fd2b46, 0x254236d7, 0x52450641, 0x00b4ed26, 0x77b3ddb0, 0xeeba8c0a };
-static const float kVTrailLen[23] = { 2.000f, 2.378f, 2.828f, 3.364f, 4.000f, 4.757f, 5.657f, 6.727f, 8.000f, 9.514f, 11.314f, 13.454f, 16.000f, 19.027f, 22.627f, 26.909f, 32.000f, 38.055f, 45.255f, 53.817f, 64.000f, 76.109f, 85.000f };
-static const float kVTrailD = 85.00f, kVTrailK = 0.750f, kVTrailPad = 6.000f, kVTrailFade = 0.250f;
+// 2.16 (polish 4.9): the swell pieces behind the now line, one texture per FWHM (kVSwellFw, bar included); the grid
+// step (each piece a tent this far either side), the FWHM by distance (kVSwellFwAt: FWHM 0 to d 0, easing to FWHM 1
+// by d 1, none past it), the sprite's height over the fill box (pad each side); (4.10) the star power fill ring
+static const uint32_t kVSwellTex[29] = { 0x0dd7bed3, 0x7ad08e45, 0xe3d9dfff, 0x94deef69, 0x0aba7aca, 0x7dbd4a5c, 0xe4b41be6, 0x93b32b70, 0x030c36e1, 0x740b0677, 0x2015553d, 0x571265ab, 0xce1b3411, 0xb91c0487, 0x27789124, 0x507fa1b2, 0xc976f008, 0xbe71c09e, 0x2ecedd0f, 0x59c9ed99, 0x0b3806fe, 0x7c3f3668, 0xe53667d2, 0x92315744, 0x0c55c2e7, 0x7b52f271, 0xe25ba3cb, 0x955c935d, 0x05e38ecc };
+static const float kVSwellFw0 = 14.000f, kVSwellFwQ = 0.500f;
+static const float kVSwellFwAt[2] = { 28.000f, 14.000f }, kVSwellD[2] = { 55.000f, 100.000f };
+static const float kVSwellStep = 2.500f, kVSwellPad = 20.000f;
+static const int kVSwellPool = 64;
+static const uint32_t kVRingTex[3] = { 0x39dabf23, 0x3eb77b3a, 0xc4b84659 };   // bars, left, right
+static const float kVRingW = 2.000f;
+static const uint32_t kVPMarkTex = 0x40038431;   // WoR_HUD_v_pmark: 2.16 (4.6) the phrase-end bars
 static const uint32_t kVNowHalo = 0x6e53f219;   // WoR_HUD_vnow_halo: 2.08 SP line halo
 static const uint32_t kVNowGHalo = 0x65a59f30;   // WoR_HUD_vnow_ghalo: 2.09 green line glow (out of SP)
 static const uint32_t kVSpBg = 0xb9a11352;   // WoR_HUD_vsp_bg: 2.09 the blue highway in SP
@@ -229,7 +237,7 @@ static const float kVSpkPieceY = 120.10f, kVSpkMargin = 2.00f, kVSpkCapW = 10.10
 static const float kVSpkFillY = 137.10f;   // the fill centre (root y)
 static const uint32_t kWhiteTex = 0xbd30325b;   // 2.12: the phrase-end bars (white)
 static const uint32_t kPhraseMarkDe = 0xa06e6e6e;   // their DE rgba (110, 110, 110, 160)
-static const uint32_t kPhraseMarkRgba = 0xa0494949;
+static const uint32_t kPhraseMarkRgba = 0xa05b5b5b;
 static const float kVSpkFillIn = 3.00f;   // 2.12: the fill starts / ends this far inside the flat top
 static const uint32_t kVSpkRgba = 0xff22ecf7;
 static const uint32_t kVSpkSpRgba = 0xffd4c912;
@@ -237,7 +245,7 @@ static const uint32_t kVSpkSpRgba = 0xffd4c912;
 // and how far the fill reaches into the walls (canvas units)
 static const float kVNoteIn[12][4] = { { 0.24463f, 0.75537f, 0.37500f, 0.60156f }, { 0.21704f, 0.78296f, 0.37500f, 0.60156f }, { 0.19727f, 0.80273f, 0.37500f, 0.60156f }, { 0.15723f, 0.84277f, 0.37500f, 0.60156f }, { 0.11157f, 0.88843f, 0.37500f, 0.60156f }, { 0.07910f, 0.92090f, 0.37500f, 0.60156f }, { 0.05566f, 0.94434f, 0.37500f, 0.60156f }, { 0.03955f, 0.96045f, 0.37500f, 0.60156f }, { 0.02808f, 0.97192f, 0.37500f, 0.60156f }, { 0.01953f, 0.98047f, 0.37500f, 0.60156f }, { 0.01416f, 0.98584f, 0.37500f, 0.60156f }, { 0.01025f, 0.98975f, 0.37500f, 0.60156f } };
 // 2.14: each note band outline box (the sung fill covers it), fractions of the note sprite (left, right, top, bottom)
-static const float kVNoteOut[12][4] = { { 0.00000f, 1.00000f, 0.25594f, 0.74406f }, { 0.01562f, 0.98438f, 0.25594f, 0.74406f }, { 0.05469f, 0.94531f, 0.25594f, 0.74406f }, { 0.05664f, 0.94336f, 0.25594f, 0.74406f }, { 0.04004f, 0.95996f, 0.25594f, 0.74406f }, { 0.02832f, 0.97168f, 0.25594f, 0.74406f }, { 0.01953f, 0.98047f, 0.25594f, 0.74406f }, { 0.01465f, 0.98535f, 0.25594f, 0.74406f }, { 0.00977f, 0.99023f, 0.25594f, 0.74406f }, { 0.00684f, 0.99316f, 0.25594f, 0.74406f }, { 0.00488f, 0.99512f, 0.25594f, 0.74406f }, { 0.00391f, 0.99609f, 0.25594f, 0.74406f } };
+static const float kVNoteOut[12][4] = { { 0.00000f, 1.00000f, 0.26810f, 0.73190f }, { 0.03418f, 0.96582f, 0.26810f, 0.73190f }, { 0.06836f, 0.93164f, 0.26810f, 0.73190f }, { 0.06641f, 0.93359f, 0.26810f, 0.73190f }, { 0.04688f, 0.95312f, 0.26810f, 0.73190f }, { 0.03320f, 0.96680f, 0.26810f, 0.73190f }, { 0.02344f, 0.97656f, 0.26810f, 0.73190f }, { 0.01660f, 0.98340f, 0.26810f, 0.73190f }, { 0.01172f, 0.98828f, 0.26810f, 0.73190f }, { 0.00781f, 0.99219f, 0.26810f, 0.73190f }, { 0.00586f, 0.99414f, 0.26810f, 0.73190f }, { 0.00391f, 0.99609f, 0.26810f, 0.73190f } };
 // 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline
 static const float kVFillIn[12][2] = { { 0.29492f, 0.70508f }, { 0.20801f, 0.79199f }, { 0.14844f, 0.85156f }, { 0.10547f, 0.89453f }, { 0.07422f, 0.92578f }, { 0.05273f, 0.94727f }, { 0.03711f, 0.96289f }, { 0.02637f, 0.97363f }, { 0.01953f, 0.98047f }, { 0.01465f, 0.98535f }, { 0.00977f, 0.99023f }, { 0.00684f, 0.99316f } };
 static const float kVFillOverlap = 0.750f, kVFillOverlapY = 3.600f;   // 2.05: up / down

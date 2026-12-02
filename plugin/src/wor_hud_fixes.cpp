@@ -2270,18 +2270,18 @@ namespace
 		return false;
 	}
 
-	bool is_trail_tex(uint32_t tex)
+	bool is_swell_tex(uint32_t tex)
 	{
-		for (uint32_t t : kVTrailTex)
+		for (uint32_t t : kVSwellTex)
 			if (t == tex)
 				return true;
 		return false;
 	}
 
-	// 2.08: what each fill sprite drew this frame (root units, before the FILL_PAD), for its trail
-	struct FillDrawn { double t; float x0, x1, y0, y1, a; bool sp; };
+	// 2.08: what each fill sprite drew this frame (root units, before the FILL_PAD), for its swell (2.16; 2.08-2.15 its
+	// trail) and (2.16) its star power ring; at_l / at_r: the stretch reaches the note's own left / right wall
+	struct FillDrawn { double t; float x0, x1, y0, y1, a; bool sp, at_l, at_r; };
 	FillDrawn g_fill_drawn[kFills] = {};
-	void *g_trail_sprite[kFills] = {};
 
 	// a pool sprite: laid over its stretch (slot by first sight), hidden when free
 	void vocal_fill(void *e)
@@ -2529,48 +2529,133 @@ namespace
 		const float na = static_cast<float>(*reinterpret_cast<const uint32_t *>(field(f->note, kElementRgbaTarget)) >> 24) / 255.0f;
 		set_alpha(e, na);
 		if (slot >= 0 && slot < kFills)
-			g_fill_drawn[slot] = { now(), x0, x1, y0, y1, na, f->sp };
+			g_fill_drawn[slot] = { now(), x0, x1, y0, y1, na, f->sp, x0 <= lo + 0.01f, x1 >= hi - 0.01f };
 	}
 
-	// 2.08 (user 2026-11-10: the blur on the trailing, already sung portions; mock_vocal_cal_v1 C approved): WoR's sung
-	// stretch swells behind the now line. Trail sprite i (first sight) rides on fill sprite i's box this frame: its right
-	// end, min(kVTrailD, the box) long, (1 + kVTrailK (1 - d / kVTrailD)) the box's height d units back (the texture),
-	// fading out over kVTrailFade s once the stretch stops growing
-	void vocal_trail(void *e)
+	// a pool sprite laid over [x, x + w] (the sprite is 1 wide, just -1 in x), centred on ym, h tall (the desc's kPaintH)
+	void pool_place(void *e, float x, float ym, float w, float h)
 	{
-		int slot = -1;
-		for (int i = 0; i < kFills && slot < 0; ++i)
-			if (g_trail_sprite[i] == e)
-				slot = i;
-		for (int i = 0; i < kFills && slot < 0; ++i)
-			if (!g_trail_sprite[i])
-				g_trail_sprite[i] = e, slot = i;
-		const double t = now();
-		const VFill *f = slot >= 0 && g_fills[slot].note ? &g_fills[slot] : nullptr;
-		const FillDrawn *d = slot >= 0 ? &g_fill_drawn[slot] : nullptr;
-		const float L = d ? (d->x1 - d->x0 < kVTrailD ? d->x1 - d->x0 : kVTrailD) : 0.0f;
-		float fade = f ? 1.0f - static_cast<float>(t - f->last - 0.034) / kVTrailFade : 0.0f;
-		fade = fade > 1.0f ? 1.0f : fade;
-		if (!f || !d || t - d->t > 0.05 || L <= 0.0f || fade <= 0.0f)
-		{
-			set_alpha(e, 0.0f);
-			return;
-		}
-		constexpr int nl = sizeof(kVTrailLen) / sizeof(kVTrailLen[0]);
-		int band = 0;
-		for (int i = 1; i < nl; ++i)
-			if (fabsf(logf(kVTrailLen[i] / L)) < fabsf(logf(kVTrailLen[band] / L)))
-				band = i;
-		set_texture_keep_dims(e, kVTrailTex[band]);
-		const float h = d->y1 - d->y0;
-		const float x = d->x1 - L - kVTrailPad, w = L + 2.0f * kVTrailPad, ym = 0.5f * (d->y0 + d->y1);
-		const float sy = (h * (1.0f + kVTrailK) + 2.0f * kVTrailPad) / kPaintH;
+		const float sy = h / kPaintH;
 		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, x, ym, 1);
 		reinterpret_cast<SetScaleFn>(kSetScale)(e, nullptr, w, sy, 0, 0);
 		f32(e, kElementPosTarget) = x, f32(e, kElementPosTarget + 4) = ym;
 		f32(e, kElementScaleTarget) = w, f32(e, kElementScaleTarget + 4) = sy;
-		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, d->sp ? kPaintSpRgba : kPaintRgba, 1);
-		set_alpha(e, d->a * fade);
+	}
+
+	// 2.16 (polish 4.9, approved as mocked: mock_polish_v1.fill_swell): WoR's sung fill glows by its distance d behind the
+	// now line: FWHM kVSwellFwAt[0] (the bar included) to kVSwellD[0], easing to kVSwellFwAt[1] by kVSwellD[1], none past
+	// it. 2.08-2.15's trail was keyed to the stretch's own end and gone 0.25 s after it stopped growing; the swell follows
+	// the position. Pieces on a fixed grid behind the line (kVSwellStep apart, each a tent kVSwellStep either side: the
+	// tents sum to 1): each piece of each fill drawn this frame gets a pool sprite at its tent (first come; the pool is
+	// shared), alpha = the fill's share of the tent x the fill's alpha (a fill's end fades over ~a step), texture = the
+	// profile for the piece's FWHM (tools/wor_vocals.py _swell_tex: the glow minus the fill's own light, Add)
+	struct SwellPiece { float x, ym, h, a, fw; bool sp; };
+	SwellPiece g_swell[kVSwellPool] = {};
+	int g_swell_n = 0;
+	double g_swell_t = -1.0;
+	void *g_swell_sprite[kVSwellPool] = {};
+
+	float swell_fw(float d)
+	{
+		float t = (d - kVSwellD[0]) / (kVSwellD[1] - kVSwellD[0]);
+		t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+		return kVSwellFwAt[0] + (kVSwellFwAt[1] - kVSwellFwAt[0]) * t;
+	}
+
+	// once a frame, at the first swell sprite's update (the fills, earlier children of the root, have updated)
+	void vocal_swell_tick()
+	{
+		const double t = now();
+		if (t - g_swell_t < 0.004)
+			return;
+		g_swell_t = t;
+		g_swell_n = 0;
+		const int nk = static_cast<int>(kVSwellD[1] / kVSwellStep + 0.5f) + 1;
+		auto prim = [](float u) { return u - 0.5f * u * fabsf(u); };   // integral of the tent 1 - |u|
+		for (int i = 0; i < kFills; ++i)
+		{
+			const FillDrawn &d = g_fill_drawn[i];
+			if (t - d.t > 0.05 || d.x1 <= d.x0 || d.a <= 0.0f)
+				continue;
+			for (int k = 0; k < nk; ++k)
+			{
+				const float xc = g_now_x - k * kVSwellStep;
+				float u0 = (d.x0 - xc) / kVSwellStep, u1 = (d.x1 - xc) / kVSwellStep;
+				u0 = u0 < -1.0f ? -1.0f : u0;
+				u1 = u1 > 1.0f ? 1.0f : u1;
+				const float share = u1 > u0 ? prim(u1) - prim(u0) : 0.0f;
+				if (share < 0.004f)
+					continue;
+				if (g_swell_n >= kVSwellPool)
+				{
+					static int full_logs = 0;
+					if (full_logs++ < 3)
+						log("vocals: swell pool full (%d pieces)", kVSwellPool);
+					return;
+				}
+				g_swell[g_swell_n++] = { xc - kVSwellStep, 0.5f * (d.y0 + d.y1), d.y1 - d.y0, share * d.a,
+				                         swell_fw(k * kVSwellStep), d.sp };
+			}
+		}
+	}
+
+	void vocal_swell(void *e)
+	{
+		int slot = -1;
+		for (int i = 0; i < kVSwellPool && slot < 0; ++i)
+			if (g_swell_sprite[i] == e)
+				slot = i;
+		for (int i = 0; i < kVSwellPool && slot < 0; ++i)
+			if (!g_swell_sprite[i])
+				g_swell_sprite[i] = e, slot = i;
+		vocal_swell_tick();
+		if (slot < 0 || slot >= g_swell_n)
+		{
+			set_alpha(e, 0.0f);
+			return;
+		}
+		const SwellPiece &p = g_swell[slot];
+		constexpr int nt = sizeof(kVSwellTex) / sizeof(kVSwellTex[0]);
+		int j = static_cast<int>((p.fw - kVSwellFw0) / kVSwellFwQ + 0.5f);
+		j = j < 0 ? 0 : (j >= nt ? nt - 1 : j);
+		set_texture_keep_dims(e, kVSwellTex[j]);
+		pool_place(e, p.x, p.ym, 2.0f * kVSwellStep, p.h + 2.0f * kVSwellPad);
+		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, p.sp ? kPaintSpRgba : kPaintRgba, 1);
+		set_alpha(e, p.a);
+		static bool logged = false;
+		if (!logged && p.a > 0.5f)
+			logged = true, log("vocals: swell piece at x %.1f (d %.1f) fwhm %.1f alpha %.2f", p.x, g_now_x - p.x - kVSwellStep, p.fw, p.a);
+	}
+
+	// 2.16 (polish 4.10, approved as mocked: mock_polish_v1.sp_fill_outline): WoR keeps the yellow outline round a star
+	// power fill: a kVRingW ring inside fill slot i's box (the desc's colour, wor_vocals.RING_RGB): k 0 the top / bottom
+	// bars along the stretch, 1 / 2 the left / right ends, an end only where the stretch meets the note's own wall
+	void *g_ring_sprite[3][kFills] = {};
+
+	void vocal_ring(void *e, int k)
+	{
+		int slot = -1;
+		for (int i = 0; i < kFills && slot < 0; ++i)
+			if (g_ring_sprite[k][i] == e)
+				slot = i;
+		for (int i = 0; i < kFills && slot < 0; ++i)
+			if (!g_ring_sprite[k][i])
+				g_ring_sprite[k][i] = e, slot = i;
+		const FillDrawn *d = slot >= 0 ? &g_fill_drawn[slot] : nullptr;
+		if (!d || now() - d->t > 0.05 || !d->sp || d->x1 <= d->x0 || (k == 1 && !d->at_l) || (k == 2 && !d->at_r))
+		{
+			set_alpha(e, 0.0f);
+			return;
+		}
+		const float ym = 0.5f * (d->y0 + d->y1), h = d->y1 - d->y0;
+		if (k == 0)
+			pool_place(e, d->x0, ym, d->x1 - d->x0, h);
+		else
+			pool_place(e, k == 1 ? d->x0 : d->x1 - kVRingW, ym, kVRingW, h);
+		set_alpha(e, d->a);
+		static bool logged = false;
+		if (!logged)
+			logged = true, log("vocals: star power fill ring over %.1f..%.1f", d->x0, d->x1);
 	}
 	// 2.01 spoken notes (user 2026-11-10: mock_spoken_wor_v1 approved, "spaced trapezoids for each word just like WOR"):
 	// the DE's spoken sprites carry our blank kVSpkSrc (theme field a53e0834), so they draw nothing and we find them
@@ -2765,9 +2850,13 @@ namespace
 		    *reinterpret_cast<uint32_t *>(field(e, kElementRgbaTarget)) != kPhraseMarkDe)
 			return;
 		reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, kPhraseMarkRgba, 1);
+		// 2.16 (polish 4.6): WoR's rows (no cap above the top line, a hard start, a short fade at the bottom) from the texture's
+		// alpha (tools/wor_vocals.py _pmark_tex); the bar keeps its place and size. Once set, it is no longer white, so it is
+		// not seen here again
+		set_texture_keep_dims(e, kVPMarkTex);
 		static int logs = 0;
 		if (logs++ < 2)
-			log("vocals: phrase-end bar dimmed (WoR's grey)");
+			log("vocals: phrase-end bar as WoR's (grey, rows)");
 	}
 
 	void vocal_now(void *e, uint32_t tex)
@@ -3278,8 +3367,10 @@ namespace
 				vocal_paint(element);
 			else if (is_fill_tex(tex))
 				vocal_fill(element);
-			else if (is_trail_tex(tex))
-				vocal_trail(element);
+			else if (is_swell_tex(tex))
+				vocal_swell(element);
+			else if (tex == kVRingTex[0] || tex == kVRingTex[1] || tex == kVRingTex[2])
+				vocal_ring(element, tex == kVRingTex[0] ? 0 : (tex == kVRingTex[1] ? 1 : 2));
 			else if (tex == kVNowHalo || tex == kVSpBg)   // 2.08 the SP line halo, 2.09 the blue SP highway: in with the flag
 				vocal_sp_glow(element);
 			else if (tex == kVNowGHalo)   // 2.09: the green line's glow, out in star power
@@ -4095,7 +4186,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.15 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.16 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

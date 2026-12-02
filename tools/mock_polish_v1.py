@@ -70,7 +70,7 @@ def sp_glow_cyan(o):
     """4.1: our two star power glows re-coloured to WoR's saturated cyan (same shape, the low one 1.24x as strong)"""
     import wor_vocals as V
     out = o.copy()
-    for key, tex, box in (('top', V._sp_glow(), V.SP_GLOW_BOX), ('low', V._sp_low_glow(), V.SP_LOW_BOX)):
+    for key, tex, box in (('top', V._sp_glow(False), V.SP_GLOW_BOX), ('low', V._sp_low_glow(False), V.SP_LOW_BOX)):
         rgb, al = _glow_layer(tex, box)
         old = rgb * al[..., None]
         new = SP_CYAN[None, None, :] * np.clip(al * SP_GAIN[key], 0, 1)[..., None]

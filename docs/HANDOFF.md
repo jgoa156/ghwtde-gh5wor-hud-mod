@@ -1,11 +1,65 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~05:20 local, branch fix/vocal-fill-inside-note, HUD 2.15a built + installed + committed locally, NOT seen in game)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~07:10 local, branch fix/vocal-fill-inside-note, HUD 2.16 built + installed + committed locally, NOT seen in game)
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
 be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 720p footage = 1.5 px of our
 2560x1080 frames. Paths without a drive letter are under `E:\Dev\ghwt\ghwt-wor-hud`.
 
-## 0.0 LATEST (2026-12-02 ~05:20): 2.15a built + installed, the star socket fixed offline, NOT seen in game
+## 0.0 LATEST (2026-12-02 ~07:10): 2.16 (the approved polish) built + installed, NOT seen in game; a venue fix to try
+
+- **2.16 = every polish item the user approved (section 4, Q3-Q14), each built from its mock, plus the vspk padding
+  (Q2).** Built 06:55 (plugin) / 07:07 (data), installed 07:07, installed = built by sha1 (table in 0.1). Plugin log
+  line "wor_hud_fixes 2.16 (GH5 / WoR HUD)". Offline tests **25 / 25**.
+  - **4.1** the vocalist's star power glows (top and under the lyrics) in saturated cyan (`SP_GLOW_RGB`), the low one
+    1.24x.
+  - **4.3** the green now line's glow re-shaped to WoR's by signed distance (`tools\wor_vocals.py` now-glow block).
+  - **4.4 / 4.5** the strip under the top line: WoR's black with its opacity by canvas row (`_bg_tex`), no shadow
+    under the top line (its own outline texture), both lines' bright rows x `LINE_K` (the spoken bumps too).
+  - **4.6** the phrase-end bars: WoR's grey (`PHRASE_MARK_RGBA` = 91,91,91,160) cut to WoR's rows by a texture
+    (`WoR_HUD_v_pmark`, UI pak), set by the plugin (`vocal_phrase_marker`, log "phrase-end bar as WoR's (grey, rows)").
+  - **4.8** the note outline: WoR's yellow (255,248,50) and the mock's crisper profile, solved so the game's drawing
+    lands on it: `tools\note_outline_216.py` (new) fits our drawn walls from run 034326 (texels linearly interpolated
+    at 0.9889x, then a Gaussian of sigma 0.261 u, rms 2.64), then bounded least squares toward the mock's remap ->
+    `tools\data\note_outline_216.npz` (read by `wor_vocals.note_outline_216`). Predicted: >= 250 over 2.50 u (WoR
+    ~2.5), 1 u in 249, 3 / 4 / 5 u out 92 / 51 / 10 (WoR 99 / 56 / 14). The end walls are solved with a smoothness
+    term (`END_SMOOTH`; unregularised they rang). The fill box (`kVNoteOut`) shrinks ~0.4 u a side with the crisper
+    outline. The old note function is kept as `_note_212`.
+  - **4.9** the sung fill swells near the now line (replaces 2.08's trail): FWHM 28 u up to 55 u behind the line,
+    linear to 14 at 100 (`SWELL_*`). Pieces are tents every 2.5 u (they sum to 1), 29 FWHM textures (14..28 by 0.5,
+    `WoR_HUD_vswell_*`), Add blend, z 2.21, a 64-sprite pool shared by all notes and placed once a frame
+    (`vocal_swell_tick`). Logs "vocals: swell piece at x ... fwhm ..." once, and "swell pool full" if it runs out.
+  - **4.10** a 2 u yellow ring round a star power fill (`RING_*`, z 2.215), only while star power is on; its end
+    pieces only at the note's own walls (`at_l` / `at_r`). Logs "vocals: star power fill ring over ..." once.
+    **Judgment call:** the mock also ringed the fill's growing end at the now line; 2.16 doesn't (the fill's end there
+    isn't a wall).
+  - **4.12 / 4.13** lyric colours: upcoming warm cream, sung a deeper blue.
+  - **4.14** the lyric band shaded as WoR's (`_lyric_band_rows`: dark top rows easing to a soft bottom; 34 u tall,
+    1 u lower). This replaces mock A's flat 0.92 band, as approved.
+  - **4.15 / 4.16** the meter box 5.3 u wider on the left with the red lamp stretched to meet it; the stripe darker,
+    the "x" of x8 grey-white, EXCELLENT (all grade words: `WORD_H` 18) 0.9 tall.
+  - **4.17 / 4.18** (`tools\wor_1g.py`): score digits x0.86 -> x0.92 (on the user's word), 2 u higher, x240/223 as
+    bright; streak digits 3.7 u higher, pitch x18.5/17.5, WoR's orange. The glasses over them (`score_front`,
+    `streak_front`) are edited (`_glass_shift`) so the moved digits keep the mock's shading. The score digits' top
+    0.4 texel now goes under the glass's bar.
+  - **4.19** the star power halo kept within ~6 u of the guitar rails: our copy of the DE's highway star power script
+    (`WoR_HUD_sp_highway_fx`, `build.py`) with WoR's rail glow texture's outer half cut (`SP_SIDE_CUT`). The build
+    decompiles our copy and checks it equals the DE's body but for the 4 materials (floats compared to 4 decimals:
+    the decompiler can print 1 ulp off).
+  - **vspk** (Q2): `WoR_HUD_vspk_f` 16x56 -> 16x64, `_l` / `_r` 40x128 -> 64x128, the art left, transparent margin;
+    sprite dims adjusted so the look stays. That was the 25th offline test.
+  - Rendered offline and compared with the mocks: the meter box (4.15 / 4.16) and the score / streak digits
+    (4.17 / 4.18) match; 4.8's predicted profile is above. All 533 desc paths resolve. Nothing of 2.16 is seen in game.
+- **The black venue in bot runs: cause found (offline), fix built, not run.** The boot screen's destroy script
+  (`ui_destroy_boot_iis`) puts the DE's `screenfader` up (`fadetoblack` on: alpha 1, z -100, over the venue and under
+  the HUD). On the normal path the menus take it down; on our AutoLaunch path nothing did, so bot runs drew the venue
+  black (seen in runs 034326 and 053641; read from the DE's scripts, not yet confirmed by a run). **Fix (test runs only, `TestAutoLaunch=1`)**: `WoR_HUD_test_sp_start` (`build.py`)
+  calls `fadetoblack off` at the song start and logs "WoR_HUD: test: the boot screen fader was still up at the song
+  start, taken down" (or "no screen fader at the song start"). Players' normal games aren't touched.
+- **Next**: one 30 s 3g1v check run (asked first; the rules in section 1). It checks both: the venue drawn behind the
+  HUD (the log line above, scene pixels not 0) and the 2.16 items (0.4 item 1). If the venue is still black, ways (2)
+  and (3) of the release gate below.
+
+## 0.0b (2026-12-02 ~05:20): 2.15a built + installed, the star socket fixed offline (since seen in run 053641)
 
 - **Run band-20261202-034326** (2.15, 3g1v, full song, 2560x1080, user-authorized): clean. 31 frames, foreground
   48/48, save restored (verified: True), INI sha1 0945ccda3467. Log: "wor_hud_fixes 2.15", the vocal highway's
@@ -59,8 +113,19 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 - **Run band-20261202-053641** (2.15a, 3g1v, 30 s): clean (6 frames, save restored and verified, INI sha1
   0945ccda3467). The band star's socket ring is concentric in every frame, no ghost rim:
   `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\run_2.15a_star_socket.png` (2.15 vs 2.15a, 3x).
-- **Next**: build the approved polish items and the vspk padding (mock numbers in section 4), each built from
-  its mock.
+- **Next** (then): build the approved polish items and the vspk padding (mock numbers in section 4), each built from
+  its mock. Done: 2.16 (0.0).
+- **v1 RELEASE GATE (user 2026-12-02: "for the final tests, before v1 is released, its CRUCIAL that we test with
+  background on, there HAS to be a way, even without autoplay")**: the final tests must show the venue behind the
+  HUD. This reverses the 2026-10-29 "dropped: automated tests with a venue background".
+  - Found 2026-12-02: bot runs DO load the venue now (run 053641's debug.txt: "AUTO LAUNCHING TO z_norway",
+    start_song "Calling Load_Venue", zone_init z_norway, "Populating Dynacam from z_norway"), but every scene pixel is
+    0 (between the strip and the highways, all 6 frames; run 034326 the same). `menu_view_cam` is already killed
+    (build.py `TEST_AUTOLAUNCH_SCRIPT`, 2026-10-29). The older "no Load_Venue in AutoLaunch runs" note is stale.
+  - Ways, in order: (1) find what blacks out the scene in the AutoLaunch path and fix it (a diagnostic run, asked
+    first); (2) a normal menu song with the DE's debug AutoPlay (Options > GHWTDE Menu > Debug Settings; known to keep
+    the venue), started by hand or by scripted menu input, the harness only capturing; (3) the user plays by hand
+    while the harness captures.
 
 ## 0. START HERE (2026-12-02)
 
@@ -68,9 +133,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 
 - **HUD repo** `E:\Dev\ghwt\ghwt-wor-hud`, branch `fix/vocal-fill-inside-note`. **Local commits only, no push** (user
   2026-12-02: "Commit locally, no push"). `04e343f` (2.00-2.11), `93d851c` (2.12-2.12c), `6e9dc67` (2.13-2.14),
-  `f42b0eb` (2.15 and the polish mocks), `737aedf` (handoff) and the 2.15a commit (see `git log`) are not on `origin/fix/vocal-fill-inside-note`. Push or
-  merge to main only when the user asks.
-- **2.15** (built, installed, committed locally; nothing of it seen in game yet):
+  `f42b0eb` (2.15 and the polish mocks), `737aedf` (handoff), `caa7672` (2.15a), `f6dafd5` / `5f6a0a4` (handoff,
+  choice cards) and the 2.16 commit (see `git log`) are not on `origin/fix/vocal-fill-inside-note`. Push or merge to
+  main only when the user asks.
+- **2.16** (built, installed, committed locally; not seen in game): the approved polish, the vspk padding and the
+  test-only venue fix, all in 0.0.
+- **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
       1280 wide from the canvas's left edge, 32 tall centred on 156 (`LYRIC_BAND_Y` / `_H` / `_A`; canvas rows
@@ -91,16 +159,19 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~05:21, with the game not running):
+- **Installed = built** (sha1 checked 2026-12-02 ~07:08, with the game not running):
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
-  | `wor_hud_fixes.asi` (2.15) | 8bbf0925 | 03:12 (= `plugin\build\wor_hud_fixes.asi`) |
+  | `wor_hud_fixes.asi` (2.16, 202,240 B) | 2603c63c | 06:55 / 07:07 (= `plugin\build\wor_hud_fixes.asi`) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.15a, 4,145,152 B) | f6b237b7 | 05:14 |
-  | `DATA\PAK\wor_hud_ui.pak.xen` | 31d0e74e | 05:14 |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 05:14 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (+ `Mod.ini` 3780e375) | bd35b68a | 05:14 |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 07:07 |
+  | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 07:07 |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | ee00de39 / e257dda6 / 9e13c076 / a327a348 | 07:07 |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (+ `Mod.ini` 3780e375) | 093402f1 | 07:07 |
+
+  The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
+  the UI pak, and the pak is aligned); checked in the pak's source listing.
 
 - **User's INI**: `C:\Users\rockb\OneDrive\Documentos\My Games\Guitar Hero World Tour Definitive Edition\GHWTDE.ini`
   (folder from `tools\paths.py` GAME_CONFIG).
@@ -109,10 +180,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.15a pass **24 / 25**.
-  - The failure is `integrity_textures_power_of_two`: `WoR_HUD_vspk_f.png` (16x56) and `WoR_HUD_vspk_l.png` /
-    `_r.png` (40x128). These are the 2.12 spoken-note textures, not 2.15's.
-  - Not fixed: ask whether to pad them to powers of two or exempt them.
+- **Tests:** the offline tests on 2.16 pass **25 / 25** (the vspk textures padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
 ### 0.2 Verified in game, and not
@@ -137,7 +205,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - The star power glow stretch on ultrawide is still not drawn (both glows fade out by px ~2180). 2.15 sets the x
     scale instead, and logs what the draw gets.
   - 16:9 isn't touched by the ultrawide code (it returns when the extension is <= 0). No 1920x1080 run yet.
-- **2.15: not seen in game.** The next run is in section 0.4.
+- 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). **2.16: not seen in game.** The next run is in section
+  0.4.
 - Still true from before:
   - The 2.12c needle arrows show (runs 020138, 020422). The 2.13 arrows were lowered and not re-measured.
   - The 2.13 padding has been in every 3g1v run since 141649, not re-measured against WoR.
@@ -152,13 +221,23 @@ User answers so far (2026-12-02 ~02:35):
 - Vocal lag: not tested with a mic, so leave it.
 - Git: commit locally, no push.
 
-1. **Go-ahead for a 2.15a verification run** (3g1v, 2560x1080; the rules in section 1). It checks:
-   - the lyrics are in place (no drift, no overlap, no missing phrases);
-   - the note widths are back to 2.12's (49.6 / 19.2 / 29.5 / 219.1 u for the song's first notes);
-   - both star power glows reach the screen's right edge, and the new log lines;
-   - mock A's band;
-   - mock B's group and star, with 2.15a's socket fitted (no ghost rim; 0.0).
-2. **The four polish mocks** (section 4; WoR / ours / MOCK, in 720p units). Approve, change or drop each item.
+Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padded (built in 2.16), every polish mock
+approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
+
+1. **Go-ahead for a 2.16 check run** (3g1v, 2560x1080, 30 s; the rules in section 1). It checks:
+   - the venue behind the HUD (the release gate): the log line "WoR_HUD: test: the boot screen fader was still up
+     ...", and scene pixels between the strip and the highways not 0;
+   - the 2.16 log lines ("wor_hud_fixes 2.16", the phrase-end bar, a swell piece; the ring only if star power shows
+     within 30 s);
+   - each 2.16 item against its mock (section 4 sheets): strip and lines, now-line glow, phrase markers, note outline
+     (>= 250 over ~2.5 u), the swell's width by distance, lyric colours and band shading, meter box, score and streak
+     digits, the star power halo at the rails (only if star power shows).
+   - With the venue drawn, the strip / band / glow checks change: they were calibrated on WoR's footage over a lit
+     venue, ours were so far over black.
+
+Answered, kept for the record (built in 2.16):
+
+2. **The four polish mocks** (section 4; WoR / ours / MOCK, in 720p units).
    - `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_polish_v1_1_strip_fx.png`:
      - 4.1 star power glow in saturated cyan;
      - 4.3 now-line glow;
@@ -183,20 +262,24 @@ User answers so far (2026-12-02 ~02:35):
      - **4.20 is the user's own setting, not the mod's.** The DE draws the highway picked in
        `PreferredGuitaristHighway` and the others (`GH5_Highway`); the DE also has `WOR_Highway`. Changing it is the
        user's call (in game or in the INI). The theme could also force a highway (not proposed).
-3. **The offline test failure** (0.1): pad the three vspk textures to powers of two, or exempt them?
-4. Still open: the vocal lag question (~370 ms), until the user has tried with a mic.
+3. **The offline test failure** (0.1): pad the three vspk textures to powers of two, or exempt them? (padded)
+
+Still open:
+
+4. The vocal lag question (~370 ms), until the user has tried with a mic.
 
 ### 0.4 Next steps, in order, once allowed
 
-1. The 2.15a verification run (0.3 item 1), then fix what it shows.
-2. Build the polish items the user approves (section 4), each with its own check run when asked.
+1. The 2.16 check run (0.3 item 1), then fix what it shows. If the venue is still black: the release gate's ways
+   (2) and (3) (0.0b).
+2. A run with star power on the vocalist (`--sp-states`, asked first) for 4.10's ring and 4.19's halo, if the 30 s
+   run doesn't reach star power.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
    `hudthemes.txt`.
 4. Re-runs when asked: 1v, 1v karaoke, 3g1v karaoke, and one 1920x1080 run to confirm 16:9 is unchanged.
 5. Housekeeping:
    - `tests\golden_textures.json`;
-   - the vspk textures (0.1);
    - `docs\RELEASE_NOTES.md` line 44 (release 0.51) still says the band multiplier bulb shows at x1. It has been
      hidden at x1 since the user's 2026-10-27 decision; see the header of `tools\wor_band.py`.
 
@@ -238,7 +321,7 @@ User answers so far (2026-12-02 ~02:35):
 cd E:\Dev\ghwt\ghwt-wor-hud
 python build.py --install          # ~10 min: descs/QB/textures -> DATA\MODS\WoR_HUD + the 6 paks in DATA\PAK
 python tools\gen_plugin_names.py   # plugin\src\names.h (after build.py, before the plugin build)
-cmd /c plugin\build.bat            # -> plugin\build\wor_hud_fixes.asi
+& cmd.exe /c "E:\Dev\ghwt\ghwt-wor-hud\plugin\build.bat"   # -> plugin\build\wor_hud_fixes.asi (a bare `cmd /c plugin\build.bat` failed from the tool shell: "not recognized")
 copy plugin\build\wor_hud_fixes.asi "D:\Games\Guitar Hero World Tour\wor_hud_fixes.asi"
 Get-FileHash -Algorithm SHA1 plugin\build\wor_hud_fixes.asi, "D:\Games\Guitar Hero World Tour\wor_hud_fixes.asi"
 python tests\run_offline.py        # 25 tests, ~5-8 min
@@ -288,7 +371,7 @@ python tests\run_offline.py        # 25 tests, ~5-8 min
 - **Desktop copy of this handoff:** `C:\Users\rockb\OneDrive\Área de Trabalho\A\GHWT_WoR_HUD_HANDOFF.md`. Keep it
   identical to `E:\Dev\ghwt\ghwt-wor-hud\docs\HANDOFF.md`.
 
-## 4. WoR detail check, 2026-12-02: the polish list (all mocked, nothing built; waiting on approval)
+## 4. WoR detail check, 2026-12-02: the polish list (all mocked; approved 2026-12-02 as mocked, built in 2.16, 4.20 kept as the user's setting)
 
 User: "double check the tinyest little details comparing our footage to WOR now that the model is maxxed", then "we
 got all elements but just need to polish them, specially their effects and minimal details". Ours = runs 002213 /

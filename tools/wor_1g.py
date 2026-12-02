@@ -278,10 +278,18 @@ K0 = SCORE_K / 1.35
 BG_OFF = (37.011, 16.931)
 # GH5 digits are wider (pitch 19 vs 18) ... (x1.15 more, user 2026-10-25: wider, as WoR); x0.86 (user 2026-10-26, mock
 # docs/mocks/mock_vocals_v4.jpg: "way too stretched", 0.86 as wide, height kept)
-SCORE_TEXT_KX = 1.242 * 0.86
+SCORE_TEXT_KX = 1.242 * 0.92    # 2.16 (polish 4.17, mock_polish_v1 sheet 3: WoR's pitch 19, ours 17.7): x0.86 -> x0.92
 SCORE_TEXT_KY = 1.147           # ... and taller than WoR's numerals (x0.91, 2026-10-25: WoR's 10.5 x 17 proportions)
 SCORE_TEXT_K = 0.90             # overall score digit size, kept centred on the same line
-SCORE_TEXT_SHIFT = (0.4, -2.0)
+# 2.16 (polish 4.17 / 4.18, approved as mocked): the score digits SCORE_DY higher and SCORE_GAIN as bright (WoR 240,
+# ours 223); the streak digits STREAK_DY higher, pitch x STREAK_KX (WoR 18.5, ours 17.5), WoR's orange (211,99,38
+# through the glass: ours rgba 255,128,0 showed 234,118,1). The digits sit under glasses (score_front, streak_front)
+# that shade them by row: over the digit windows (texel rows / columns y0, y1, x0, x1) the glass lets the moved digits
+# through as it did before the move (_glass_shift), so they keep the look the mock gave them
+SCORE_DY, SCORE_GAIN, SCORE_GLASS_WIN = -2.0, 240.0 / 223.0, (42, 65, 64, 336)
+STREAK_DY, STREAK_KX, STREAK_GLASS_WIN = -3.7, 18.5 / 17.5, (11, 39, 64, 232)
+STREAK_NUM_RGBA = (230, 107, 41, 255)
+SCORE_TEXT_SHIFT = (0.4, -2.0 + SCORE_DY)
 STAR_K = 1.14                   # gold star size
 STAR_SHIFT = (4.2, -1.0)        # relative to the (stretched) panel
 STAR_ART_C = (63.69, 70.73)     # centre of mass of the filled gold star in its 128 px texture
@@ -773,9 +781,9 @@ def band_meter():
     streak = E('streak', 'ContainerElement', just=(-1, -1), z=3.0, alpha=0.0, children=[
         E('streak_box', 'SpriteElement', pos=s_box, dims=(256, 64), scale=(sk, sk), z=3.0,
           rgba=STREAK_TINT, texture='WoR_HUD_streak'),
-        E('streak_number', 'TextBlockElement', pos=add(s_box, scale((STREAK_RIGHT, STREAK_TEXT_Y), sk)), dims=(300, 100),
-          just=(1, 0), scale=(sk * STREAK_NUM_K, sk * STREAK_NUM_K), z=STREAK_NUM_Z, rgba=(255, 128, 0, 255), font=SCORE_FONT,
-          text='c6081e83', shadow=False),
+        E('streak_number', 'TextBlockElement', pos=add(s_box, scale((STREAK_RIGHT, STREAK_TEXT_Y), sk), (0.0, STREAK_DY)),
+          dims=(300, 100), just=(1, 0), scale=(sk * STREAK_NUM_K * STREAK_KX, sk * STREAK_NUM_K), z=STREAK_NUM_Z,
+          rgba=STREAK_NUM_RGBA, font=SCORE_FONT, text='c6081e83', shadow=False),   # 2.16: polish 4.18
         E('streak_front', 'SpriteElement', pos=add(s_box, scale((3.268, 2.816), sk)), dims=(256, 64),
           scale=(sk, sk), z=3.4, rgba=STREAK_TINT, texture='WoR_HUD_streak_front'),
     ])
@@ -1089,10 +1097,42 @@ def _score_front_edit(p):
     inner = ~grown
     lum = a[..., :3].mean(-1)
     a[inner, 3] *= np.clip(lum[inner] / SCORE_GLASS_DARK, 0.0, 1.0)
+    _glass_shift(a, SCORE_GLASS_WIN, -SCORE_DY / SCORE_K, SCORE_GAIN)      # 2.16 (polish 4.17)
     Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA').save(p)
 
 
-ART_EDITS = {'WoR_HUD_score_box': _score_box_edit, 'WoR_HUD_score_front': _score_front_edit}
+def _glass_shift(a, win, d, gain=1.0):
+    """2.16: a glass (straight RGBA float, 0..255) over digits moved d texels up: in win (rows y0..y1, columns x0..x1)
+    each texel lets the digits through as the glass d rows lower did before the move, x gain (the digits' light =
+    255 (1 - alpha)), and keeps the light it adds over the empty window (rgb x alpha). Rim texels (alpha >= 0.6, here
+    or d rows lower) stay as they are."""
+    import numpy as np
+    y0, y1, x0, x1 = win
+    al = a[..., 3] / 255.0
+    ys = np.arange(y0, y1)
+    for x in range(x0, x1):
+        src = np.interp(ys + d, np.arange(a.shape[0]), al[:, x])
+        here = al[y0:y1, x]
+        ok = (here < 0.6) & (src < 0.6) & (np.interp(ys + d, np.arange(a.shape[0]), (al[:, x] >= 0.6).astype(float)) == 0)
+        new = np.clip(1.0 - gain * (1.0 - src), 0.0, 1.0)
+        for k in np.nonzero(ok)[0]:
+            y = y0 + k
+            if new[k] > 1e-3:
+                a[y, x, :3] = np.clip(a[y, x, :3] * here[k] / new[k], 0, 255)
+            a[y, x, 3] = new[k] * 255.0
+
+
+def _streak_front_edit(p):
+    """2.16 (polish 4.18): the streak glass over its digit window lets the moved digits through as before the move"""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(p).convert('RGBA')).astype(np.float32)
+    _glass_shift(a, STREAK_GLASS_WIN, -STREAK_DY / (K0 * 0.9))
+    Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA').save(p)
+
+
+ART_EDITS = {'WoR_HUD_score_box': _score_box_edit, 'WoR_HUD_score_front': _score_front_edit,
+             'WoR_HUD_streak_front': _streak_front_edit}
 MULT_NORMAL = [('WoR_HUD_mult_1', 'HUD_score_nixie_1a'), ('WoR_HUD_mult_2', 'HUD_score_nixie_2a'),
                ('WoR_HUD_mult_3', 'HUD_score_nixie_3a'), ('WoR_HUD_mult_4', 'HUD_score_nixie_4a')]
 MULT_SP = [(f'WoR_HUD_mult_sp{n}', f'HUD_score_nixie_{n}b') for n in (2, 4, 6, 8)]

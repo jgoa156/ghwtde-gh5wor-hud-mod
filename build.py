@@ -153,8 +153,10 @@ def main():
 
     # ---- DE sources
     _, tb = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'tb.pak.xen'), work,
-                              only={'0x29ebe78e.qb.xen', '0xbb76de6b.qb.xen', 'vocals_highway_fx.qb.xen', 'vocals.qb.xen'})
+                              only={'0x29ebe78e.qb.xen', '0xbb76de6b.qb.xen', 'vocals_highway_fx.qb.xen', 'vocals.qb.xen',
+                                    'guitar_starpower.qb.xen'})
     vocals_fx = next(v for k, v in tb.items() if k.endswith('vocals_highway_fx.qb.xen'))
+    sp_fx, sp_fx_de = sp_highway_fx_script(next(v for k, v in tb.items() if k.endswith('guitar_starpower.qb.xen')))
     vocals_qb = next(v for k, v in tb.items() if os.path.normpath(k) == os.path.normpath('scripts/guitar/vocals.qb.xen'))
     themes = block(tb['0x29ebe78e.qb.xen'], 'SectionStruct 0x8ef7f1be')
     choices = block(tb['0xbb76de6b.qb.xen'], 'SectionArray 0x1f644846')
@@ -529,7 +531,7 @@ def main():
             '\t:i endfunction\n]\n')
 
     # Scripts first: the compiler was seen to silently drop a Script placed after the large desc sections.
-    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), wor_karaoke.scripts(), themes2, choices2, *layouts,
+    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, sp_fx, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), wor_karaoke.scripts(), themes2, choices2, *layouts,
                        *descs, *dark_secs, sp_highway_colours(), wor_ui.pill_theme_struct(), wor_ui.loading_desc(), wor_battle.layout_struct(),
                        *wor_menus.sections(ui_wtde), wor_vocals.global_sections(vocals_fx), wor_vocals.phrase_qualities(vocals_qb), 'SectionInteger WoR_HUD_sp_sfx_set 0']) + '\n'
     open(os.path.join(OUT, f'{MOD_NAME}.txt'), 'w', encoding='utf-8').write(src)
@@ -548,6 +550,21 @@ def main():
     lost = [t for t in re.findall(r'\$printf\$%s\("([^"]+)"\)', src) if t not in back]
     if got != want or lost:
         raise RuntimeError(f'round trip lost sections: {got}/{want} decompiled; missing printf: {lost}')
+    # 2.16 (polish 4.19): our copy of the DE's 0x68e7427a must decompile to the DE's body but for the 4 materials
+    m = re.search(rf'^Script (?:WoR_HUD_sp_highway_fx|0x{qbkey("WoR_HUD_sp_highway_fx")})\b[^\n]*\[\n(.*?\n)\]\n', back,
+                  re.S | re.M | re.I)
+    if not m:
+        raise RuntimeError('WoR_HUD_sp_highway_fx not found in the round trip')
+    ours = m.group(1)
+    for key in (SP_SIDE_MAT, f'[{qbkey(SP_SIDE_MAT)}]', f'0x{qbkey(SP_SIDE_MAT)}'):
+        ours = ours.replace(f'${key}$', '$Mat_sidebar_GLOW_02$')
+
+    def f4(s):          # the decompiler prints 6 decimals: a float can come back 1 ulp off (12.199998 -> 12.199997)
+        return re.sub(r'%f\((-?[\d.]+)\)', lambda q: f'%f({float(q.group(1)):.4f})', s)
+    if f4(ours) != f4(sp_fx_de):
+        import difflib
+        diff = list(difflib.unified_diff(sp_fx_de.splitlines(), ours.splitlines(), lineterm='', n=1))[:20]
+        raise RuntimeError('WoR_HUD_sp_highway_fx round trip differs from the DE\'s 0x68e7427a:\n' + '\n'.join(diff))
     print('built', OUT, '| descs:', len(descs), '| textures:', len(TEXTURES), '| pak:', os.path.getsize(os.path.join(OUT, f'{PAK_NAME}.pak.xen')), 'bytes')
 
     if '--install' in sys.argv:
@@ -579,6 +596,69 @@ def main():
 SP_HIGHWAY_MATERIALS = ('Mat_sidebar_GLOW_02', 'Mat_Star03')
 SP_HIGHWAY_TEXTURES = ((0xd96d3be3, os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', 'd96d3be3.png')),   # sidebar01_glow02
                        (0x42235207, os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', '42235207.png')))   # Star03
+# 2.16 (polish 4.19, mock_polish_v1 sheet 4, approved): our star power halo spilled 40-50 units outside the guitar
+# rails (WoR's stays within ~6). The rails' glow sprites (the DE's 0x68e7427a: sidebar_Left / Right (2) _SPGlowp<n>)
+# get their own material: WoR's Mat_sidebar_GLOW_02 on a copy of its texture whose outer half (texel columns 0..15;
+# the right rail's sprite is mirrored) fades out from SP_SIDE_CUT keep to end canvas units outside the rail line. The
+# strikeline rush (sidebar_Center_SPRush) keeps WoR's material: it is centred, the whole texture shows. Our copy of
+# 0x68e7427a (sp_highway_fx_script) differs from the DE's only in those 4 materials. Calibration (run 023418, t175 vs
+# t160: the halo's G - R off four rails fit to the texture's profile, rms ~1): a texel is 4.4 (rows 410..450) to 5.3
+# (650..690) canvas units, its centre line 7 to 2 units inside the rail line; the cut uses rows ~550's (4.85, 4.8),
+# so it ends ~4.5 units out near the top of that span and ~11.5 near the bottom.
+SP_SIDE_MAT = 'WoR_HUD_sp_side_glow'
+SP_SIDE_TEX_PATH = 'tex\\models\\highway\\wor_hud_sp_side_glow.dds'
+SP_SIDE_CUT = {'keep': 3.0, 'end': 8.0, 'texel': 4.85, 'inside': 4.8}
+SP_SIDE_SPRITES = ('namel', 'namel2', 'namer', 'namer2')     # the DE script's id variables of the rail glows
+
+
+def sp_side_key():
+    import zlib
+    return ~zlib.crc32(SP_SIDE_TEX_PATH.lower().encode()) & 0xffffffff
+
+
+def sp_side_glow_png(out_dir):
+    """2.16 (4.19): WoR's rail glow texture (32 x 128, its centre line between columns 15 and 16) with its outer half
+    faded out by SP_SIDE_CUT (smoothstep over keep..end canvas units outside the rail line)"""
+    import numpy as np
+    a = np.asarray(Image.open(SP_HIGHWAY_TEXTURES[0][1]).convert('RGBA')).astype(float)
+    c = SP_SIDE_CUT
+    j = np.arange(a.shape[1])
+    d = (a.shape[1] / 2 - (j + 0.5)) * c['texel'] - c['inside']             # canvas units outside the rail line
+    t = np.clip((d - c['keep']) / (c['end'] - c['keep']), 0, 1)
+    keep = np.where(j < a.shape[1] // 2, 1 - t * t * (3 - 2 * t), 1.0)
+    a[..., 3] *= keep[None, :]
+    os.makedirs(out_dir, exist_ok=True)
+    p = os.path.join(out_dir, 'wor_hud_sp_side_glow.png')
+    Image.fromarray(a.round().clip(0, 255).astype(np.uint8), 'RGBA').save(p)
+    return p
+
+
+def sp_side_material_group():
+    """2.16 (4.19): WoR's Mat_sidebar_GLOW_02 group renamed SP_SIDE_MAT, on SP_SIDE_TEX_PATH"""
+    g = wor_material_group('Mat_sidebar_GLOW_02')
+    n = g.count('StructQBKey name = Mat_sidebar_GLOW_02\n') + g.count('textureproperty = tex\\models\\highway\\sidebar01_glow02.dds\n')
+    assert n == 2, n
+    return (g.replace('StructQBKey name = Mat_sidebar_GLOW_02\n', f'StructQBKey name = {SP_SIDE_MAT}\n')
+             .replace('textureproperty = tex\\models\\highway\\sidebar01_glow02.dds\n', f'textureproperty = {SP_SIDE_TEX_PATH}\n'))
+
+
+def sp_highway_fx_script(starpower_text):
+    """2.16 (4.19): the DE's 0x68e7427a (WoR's highway star power effect, guitar_starpower.qb) as WoR_HUD_sp_highway_fx,
+    the rails' 4 glow sprites (SP_SIDE_SPRITES) on SP_SIDE_MAT; returns (script, the DE's body for the round trip)"""
+    m = re.search(r'^Script 0x68e7427a\b[^\n]*\[\n(.*?\n)\]\n', starpower_text, re.S | re.M)
+    body = m.group(1)
+    parts = body.split(':i $CreateScreenElement$:s{')
+    hit = 0
+    for i, p in enumerate(parts[1:], 1):
+        head = p[:p.index(':i :s}')]
+        if any(re.search(rf'\$id\$ = %GLOBAL%\${v}\$\n', head) for v in SP_SIDE_SPRITES):
+            assert head.count('$material$ = $Mat_sidebar_GLOW_02$') == 1, head
+            parts[i] = p.replace('$material$ = $Mat_sidebar_GLOW_02$', f'$material$ = ${SP_SIDE_MAT}$', 1)
+            hit += 1
+    assert hit == len(SP_SIDE_SPRITES), hit
+    new = ':i $CreateScreenElement$:s{'.join(parts)
+    assert new.count('$Mat_sidebar_GLOW_02$') == 1           # the strikeline rush's
+    return 'Script WoR_HUD_sp_highway_fx [\n' + new + ']\n', body
 SP_HIGHWAY_LOAD = ('\t:i if $[4c1beb8d]$$value$ = $WoR_HUD_sp_highway$\n'
                    '\t\t:i $change$$[af5331bb]$ = $[8f24bf5c]$\n'
                    '\t\t:i $printf$%s("WoR_HUD: WoR highway star power effect on")\n'
@@ -602,7 +682,8 @@ SP_HIGHWAY_SCRIPTS = (
     '\t\t\t\t:i :s}\n'
     '\t\t\t:i endif\n'
     '\t\t:i endif\n'
-    '\t\t:i $spawnscriptnow$$[68e7427a]$$params$ = :s{$player$ = %GLOBAL%$player$:s}\n'
+    # 2.16 (polish 4.19): our copy of the DE's 0x68e7427a, the rails' glow cut outside them (sp_highway_fx_script)
+    '\t\t:i $spawnscriptnow$$WoR_HUD_sp_highway_fx$$params$ = :s{$player$ = %GLOBAL%$player$:s}\n'
     # a vocalist: our flag for the plugin (1.58: cyan now line and glow bands on the vocal highway)
     '\t\t:i if $playerinfoequals$%GLOBAL%$player$$part$ = $Vocals$\n'
     '\t\t\t:i $change$$WoR_HUD_vocal_sp$ = %i(1)\n'
@@ -759,6 +840,16 @@ TEST_AUTOLAUNCH_SCRIPT = ('Script WoR_HUD_ui_create_boot_iis [\n'
                           '\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestAutoLaunch")$default$ = %i(0)\n'
                           '\t:i if (%GLOBAL%$value$ = %i(1))\n'
                           '\t\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'   # the title screen's camera, again in the song
+                          # 2026-12-02 (v1 release gate, user: "its CRUCIAL that we test with background on"): the boot
+                          # screen's destroy script (ui_destroy_boot_iis) puts the DE's screenfader up (fadetoblack on,
+                          # alpha 1, z -100: over the venue, under the HUD); the menus take it down on the normal path,
+                          # nothing did on ours, so every bot run drew the venue black. Test runs only
+                          '\t\t:i if $ScreenElementExists$$id$ = $screenfader$\n'
+                          '\t\t\t:i $printf$%s("WoR_HUD: test: the boot screen fader was still up at the song start, taken down")\n'
+                          '\t\t:i else\n'
+                          '\t\t\t:i $printf$%s("WoR_HUD: test: no screen fader at the song start")\n'
+                          '\t\t:i endif\n'
+                          '\t\t:i $fadetoblack$$Off$$time$ = %f(0.0)$no_wait$\n'
                           '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_test_sp$\n'
                           '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestKaraoke")$default$ = %i(0)\n'
                           '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
@@ -1152,9 +1243,10 @@ def dark_metal_sections(work):
         if DRUM_FILL_RGBA:
             arr, _ = recolour_materials(arr, DRUM_FILL_MATERIALS, DRUM_FILL_RGBA)
         if key == '0x345d04a2':
-            for name in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS + wor_yourock.GLOW_MATS + (wor_vocals.STAR_MAT,):
+            for name in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS + wor_yourock.GLOW_MATS + (wor_vocals.STAR_MAT, SP_SIDE_MAT):
                 assert f'StructQBKey name = {name}\n' not in text, f'{name} already in the DE materials'
             groups = ''.join(wor_material_group(n) + '\n' for n in SP_HIGHWAY_MATERIALS + wor_yourock.MATERIALS)
+            groups += sp_side_material_group() + '\n'          # 2.16 (polish 4.19): the rails' glow, cut outside them
             # the YOU ROCK glow's static one-cell materials, built on WoR's spark material (tools/wor_yourock.py)
             spark = wor_material_group('sys_Particle_Spark01_sys_Particle_Spark01')
             groups += ''.join(g + '\n' for g in wor_yourock.material_groups(spark))
@@ -1262,7 +1354,8 @@ def build_border_gempak_one(work, src_name, dst_name, with_bolt):
     img = open(os.path.join(tdir, wor_1g.BORDER_TEX_NAME + '.img.xen'), 'rb').read()
     recs.append(texdict.record(int(qbkey(wor_1g.BORDER_TEX_NAME), 16), img[img.index(b'DDS '):]))
     # WoR's highway star power effect textures (SP_HIGHWAY_TEXTURES), keyed like the DE's highway textures
-    for key, src_png in SP_HIGHWAY_TEXTURES + tuple(wor_yourock.texture_pngs()) + tuple(wor_vocals.star_texture_pngs(tdir)):
+    for key, src_png in SP_HIGHWAY_TEXTURES + tuple(wor_yourock.texture_pngs()) + tuple(wor_vocals.star_texture_pngs(tdir)) + \
+            ((sp_side_key(), sp_side_glow_png(tdir)),):
         png_k = os.path.join(tdir, f'sphwy_{key:08x}.png')
         shutil.copy(src_png, png_k)
         run(['node', os.path.join(TOOLS, 'png2img.js'), tdir, png_k], TOOLS)

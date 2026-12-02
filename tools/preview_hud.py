@@ -154,7 +154,29 @@ def draw(img, root, origin, k, vals, additive=True):
                 im.putalpha(im.split()[3].point(lambda p: int(p * alpha)))
             # anchor offset (just) then rotate about the anchor point
             ax, ay = (e.just[0] + 1) / 2 * im.width, (e.just[1] + 1) / 2 * im.height
+            if st.get('_rot', e.rot) % 360.0 == 0.0:
+                # 2026-12-02: unrotated sprites go straight on (PIL's rotate with a centre never short-cuts 0 degrees:
+                # every sprite got a padded canvas ~3x its size, minutes per tile at 6x); same pixels as before
+                pad = int(max(im.size) * 1.5) + 4            # the same rounding as the padded path below
+                x, y = int(cx - pad) + int(pad - ax), int(cy - pad) + int(pad - ay)
+                if x >= img.width or y >= img.height or x + im.width <= 0 or y + im.height <= 0:
+                    continue
+                if additive and e.extra.get('blend') == 'Add':
+                    from PIL import ImageChops
+                    base = img.crop((x, y, x + im.width, y + im.height))
+                    prem = Image.new('RGBA', im.size, (0, 0, 0, 0))
+                    prem.paste(im, (0, 0), im)
+                    added = ImageChops.add(base.convert('RGB'), Image.composite(prem, Image.new('RGBA', im.size), im).convert('RGB'))
+                    img.paste(added, (x, y))
+                elif cx - pad >= 0 and cy - pad >= 0:
+                    img.alpha_composite(im, (x, y)) if x >= 0 and y >= 0 else img.paste(im, (x, y), im)
+                else:
+                    img.paste(im, (x, y), im)
+                continue
             pad = int(max(im.size) * 1.5) + 4
+            if int(cx - pad) >= img.width or int(cy - pad) >= img.height or int(cx - pad) + 2 * pad <= 0 \
+                    or int(cy - pad) + 2 * pad <= 0:
+                continue                                      # entirely off the image (crops at 6x)
             canvas = Image.new('RGBA', (pad * 2, pad * 2), (0, 0, 0, 0))
             canvas.alpha_composite(im, (int(pad - ax), int(pad - ay)))
             canvas = canvas.rotate(-st.get('_rot', e.rot), resample=Image.BICUBIC, center=(pad, pad))

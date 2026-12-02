@@ -1,11 +1,11 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~03:45 local, branch fix/vocal-fill-inside-note, HUD 2.15 built + installed + committed locally, NOT seen in game)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~05:20 local, branch fix/vocal-fill-inside-note, HUD 2.15a built + installed + committed locally, NOT seen in game)
 
 Sections 0-7 are the current state and replace every older "START HERE" further down. Everything under **HISTORY**
 is the 2026-11-30 handoff kept for reference (the reasons behind past decisions, old measurements); anything there may
 be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 720p footage = 1.5 px of our
 2560x1080 frames. Paths without a drive letter are under `E:\Dev\ghwt\ghwt-wor-hud`.
 
-## 0.0 LATEST (2026-12-02 ~04:30): run 034326 checked; star group bug found, fix designed, NOT built
+## 0.0 LATEST (2026-12-02 ~05:20): 2.15a built + installed, the star socket fixed offline, NOT seen in game
 
 - **Run band-20261202-034326** (2.15, 3g1v, full song, 2560x1080, user-authorized): clean. 31 frames, foreground
   48/48, save restored (verified: True), INI sha1 0945ccda3467. Log: "wor_hud_fixes 2.15", the vocal highway's
@@ -14,49 +14,49 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Lyrics: aligned under their notes in strips t090..t175. strip_03..05 are not viewed yet.
   - Glows reach px ~2340; the fade ends at px ~2500, as designed.
   - Score box left rim at 932 (= WoR).
-- **BUG (user: "you misaligned the star counter group in the score meter")**: a pale ghost star rim sits below and
+- **BUG (user: "you misaligned the star counter group in the score meter")**: a pale ghost star rim sat below and
   right of the band star.
-  - Not the star layers: a desc dump shows every star layer, the 32 `band_hud_star_overlay_os*` copies included, got
-    0.9x plus (-3.1, -1.6) and is concentric.
-  - Cause: the box art's **star socket**. WoR_HUD_score_box (back: a filled socket with a bright radial centre) and
-    WoR_HUD_score_front (its rim, lifted pale by `_score_front_edit`) carry a socket that the 1.0 star covered (see the
-    comment in `wor_1g._score_box_edit`: "the star holder stays").
-  - Mock B's `rescale_star` scaled the star *with* its ring. The build scaled only the star sprites, so the socket
-    stayed at 1.0 size and position.
-- **Fix (designed + prototyped, not built, not verified)**: band-only copies of both box textures with the socket
-  warped like the star.
-  - The warp: 0.9x about the pre-fit `star_centre`, plus the nudge, in each texture's texel space
-    (KX = SCORE_K x SCORE_X_K, KY = SCORE_K; back at SCORE_C, front at `sx(sm(40.857, 18.429))`).
-  - Socket = texel columns >= the split, per row: back rows 34..90 split 341, front rows 32..92 split 340, every
-    other row 300.
-  - The body runs on from column split-1 up to the warped split. Warp premultiplied, composite "over".
-  - Names: `WoR_HUD_score_box_band` / `WoR_HUD_score_front_band` (d = 0) and `..._band3` (3g1v, STAR_D_3G1V).
-  - In `wor_band.score_desc`, switch the textures of score_back, score_back_os* and score_front. Add the 4 textures
-    to `wor_band.textures()` / `sources()`.
-  - Prototype: `E:\Dev\ghwt\ghwt-wor-hud\tools\wip_socket_fix.py`. Run `E:\Dev\ghwt\ghwt-wor-hud\tools\wip_socket_alpha.py`
-    first: it writes the edited arrays (`back_edited.npy` / `front_edited.npy`) that the prototype loads. Set `S` in
-    both scripts to a live folder. `main()` renders 1.0 / 2.15 / FIX tiles at 6x with `preview_hud.draw`. The render
-    was started but never looked at.
-  - Risks to check on that render:
-    - band case (no nudge): a 1-2 row step in the top rim at column ~340;
-    - band case: a small spur where the bottom rim bends into the lower-left leg (rows 88..92, columns 323..330).
-    - The 3g1v case should be seamless (the nudge cancels most of the shift).
-- **Next**:
-  1. Check the render.
-  2. Build (`python build.py --install`, game closed; plugin unchanged).
-  3. Run the offline tests.
-  4. Ask before a test run.
-  5. Add run 034326 to section 6 and commit locally (no push).
-- Still waiting on the user: approval of the polish sheets 1-4 (section 4), and the vspk offline-test choice
-  (section 0.3).
+  - Cause: the box art's **star socket**. WoR_HUD_score_box (back: a filled socket) and WoR_HUD_score_front (its rim,
+    lifted pale by `_score_front_edit`) carry a socket that the 1.0 star covered ("the star holder stays" in
+    `wor_1g._score_box_edit`). 2.15 scaled only the star sprites to 0.9x, so the socket stayed at 1.0.
+  - Not the star layers: every one, the 32 `band_hud_star_overlay_os*` copies included, got 0.9x plus the nudge and is
+    concentric.
+- **2.15a (built 05:11, installed 05:14; data only, plugin unchanged at 2.15)**: the band score descs (band and 3g1v)
+  get their own copies of both box textures with the socket warped like the star.
+  - `tools\wor_band.py`: `socket_textures()` -> `WoR_HUD_score_box_band` / `WoR_HUD_score_front_band` (d = 0) and
+    `..._band3` (3g1v, `STAR_D_3G1V`). `score_desc` points score_back, its 32 `score_back_os*` copies and score_front
+    at them. The 1-player meter keeps the stock textures.
+  - The warp: 0.9x about the 1-player `star_centre`, plus the nudge, in each texture's texel space (scale from the
+    sprite's own scale x dims / texture size); premultiplied, composite "over".
+  - Socket = texel columns >= the row's split (`SOCKET_SPLITS`, read off the art): box rows 34..74 341, 75..80 328
+    (the gap between the box's two strips), 81..89 341; front rows 34..84 340, 85..87 330 (the white top line stays
+    with the box: taken with the leg it stood up as a nub), 88..92 324 (the lower-left leg joins the bottom rim there).
+    Every other row: 300. The box runs on from column split-1 to the warped split.
+  - Evidence (built textures, `preview_hud`; 1.0 reference / 2.15 / 2.15a, 3g1v and band):
+    `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\socket_fix_2.15a_6x.png` (6x) and
+    `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\socket_fix_2.15a_game_px.png` (1080p pixels, 4x nearest). The ghost rim
+    is gone in both layouts; the socket ring is concentric with the 0.9x star, and the box's top and bottom rims meet
+    it as in the 1.0 reference.
+  - **Theme pak budget**: the 4 copies (64 KB each, DXT5) took `hud_ghwor.pak.xen` to 4,247,552 B, over the 4 MiB
+    cap. Fix: the 24 `WoR_HUD_starfire_*` frames (102 KB) moved to the UI pak. No desc has named them since the fire
+    glow was removed on 2026-10-07, so the plugin (`kStarFire`) never finds a sprite for them. Theme pak now
+    **4,145,152 B** (49 KB under the cap); all 24 frames checked in `wor_hud_ui`, none in the theme pak.
+  - `tools\preview_hud.py`: unrotated sprites skip PIL's rotate, and sprites off the image are culled (a 6x star render
+    took > 10 min). Output checked pixel-identical to before.
+  - The prototypes `tools\wip_socket_fix.py` / `tools\wip_socket_alpha.py` (737aedf) are removed: superseded by
+    `wor_band.socket_textures`.
+- Offline tests: 24 / 25 (only the known vspk item, 0.3 item 3).
+- **Next**: ask for a 2.15a check run (3g1v, 2560x1080, `--play 30` unless the user allows the full song): the band
+  star group (socket concentric, no ghost rim), plus 0.3 item 1's list. Still waiting on the user: the polish sheets
+  1-4 (section 4) and the vspk choice (0.3).
 
 ## 0. START HERE (2026-12-02)
 
 ### 0.1 Code, builds, install
 
 - **HUD repo** `E:\Dev\ghwt\ghwt-wor-hud`, branch `fix/vocal-fill-inside-note`. **Local commits only, no push** (user
-  2026-12-02: "Commit locally, no push"). `04e343f` (2.00-2.11), `93d851c` (2.12-2.12c), `6e9dc67` (2.13-2.14) and
-  the 2.15 commit (2.15 and the polish mocks; see `git log`) are not on `origin/fix/vocal-fill-inside-note`. Push or
+  2026-12-02: "Commit locally, no push"). `04e343f` (2.00-2.11), `93d851c` (2.12-2.12c), `6e9dc67` (2.13-2.14),
+  `f42b0eb` (2.15 and the polish mocks), `737aedf` (handoff) and the 2.15a commit (see `git log`) are not on `origin/fix/vocal-fill-inside-note`. Push or
   merge to main only when the user asks.
 - **2.15** (built, installed, committed locally; nothing of it seen in game yet):
   - `tools\wor_vocals.py`, mock A:
@@ -79,16 +79,16 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~03:35, with the game not running):
+- **Installed = built** (sha1 checked 2026-12-02 ~05:21, with the game not running):
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
   | `wor_hud_fixes.asi` (2.15) | 8bbf0925 | 03:12 (= `plugin\build\wor_hud_fixes.asi`) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` | 5a533566 | 03:12 |
-  | `DATA\PAK\wor_hud_ui.pak.xen` | e7c9fc13 | 03:12 |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 03:12 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (+ `Mod.ini` 3780e375) | 5da673a8 | 03:12 |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.15a, 4,145,152 B) | f6b237b7 | 05:14 |
+  | `DATA\PAK\wor_hud_ui.pak.xen` | 31d0e74e | 05:14 |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 05:14 |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (+ `Mod.ini` 3780e375) | bd35b68a | 05:14 |
 
 - **User's INI**: `C:\Users\rockb\OneDrive\Documentos\My Games\Guitar Hero World Tour Definitive Edition\GHWTDE.ini`
   (folder from `tools\paths.py` GAME_CONFIG).
@@ -97,7 +97,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.15 pass **24 / 25**.
+- **Tests:** the offline tests on 2.15a pass **24 / 25**.
   - The failure is `integrity_textures_power_of_two`: `WoR_HUD_vspk_f.png` (16x56) and `WoR_HUD_vspk_l.png` /
     `_r.png` (40x128). These are the 2.12 spoken-note textures, not 2.15's.
   - Not fixed: ask whether to pad them to powers of two or exempt them.
@@ -140,12 +140,12 @@ User answers so far (2026-12-02 ~02:35):
 - Vocal lag: not tested with a mic, so leave it.
 - Git: commit locally, no push.
 
-1. **Go-ahead for a 2.15 verification run** (3g1v, 2560x1080; the rules in section 1). It checks:
+1. **Go-ahead for a 2.15a verification run** (3g1v, 2560x1080; the rules in section 1). It checks:
    - the lyrics are in place (no drift, no overlap, no missing phrases);
    - the note widths are back to 2.12's (49.6 / 19.2 / 29.5 / 219.1 u for the song's first notes);
    - both star power glows reach the screen's right edge, and the new log lines;
    - mock A's band;
-   - mock B's group and star.
+   - mock B's group and star, with 2.15a's socket fitted (no ghost rim; 0.0).
 2. **The four polish mocks** (section 4; WoR / ours / MOCK, in 720p units). Approve, change or drop each item.
    - `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_polish_v1_1_strip_fx.png`:
      - 4.1 star power glow in saturated cyan;
@@ -176,7 +176,7 @@ User answers so far (2026-12-02 ~02:35):
 
 ### 0.4 Next steps, in order, once allowed
 
-1. The 2.15 verification run (0.3 item 1), then fix what it shows.
+1. The 2.15a verification run (0.3 item 1), then fix what it shows.
 2. Build the polish items the user approves (section 4), each with its own check run when asked.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
@@ -377,7 +377,10 @@ Not compared: the Get Ready text (our captures start at 90 s).
 **Earlier user decisions, kept:** arrows (4.7), ball on the line and no trail (4.11), multiplier bulb hidden at x1
 (2026-10-27), strip alpha 0.65 ("yes 0.65").
 
-## 5. What 2.12c, 2.13, 2.14 and 2.15 changed (2026-11-30 .. 12-02)
+## 5. What 2.12c, 2.13, 2.14, 2.15 and 2.15a changed (2026-11-30 .. 12-02)
+
+- **2.15a** (2026-12-02 ~05:11, data only, after run 034326; details in 0.0): the band score descs' box textures with
+  the star socket fitted to the 0.9x star (`wor_band.socket_textures`); the starfire frames moved to the UI pak.
 
 - **2.15** (2026-12-02 ~03:12, after run 023418; details in 0.1):
   - mock A, the lyric band (`tools\wor_vocals.py`);
@@ -461,6 +464,7 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-003645 | 2.14 data, 2.13 plugin | 3g1v | broken fill (plugin not copied); window-close request (SDL_QUIT) at ~84 s, no frames |
 | band-20261202-003843 | 2.14 | 3g1v | the game closed during boot (~6 s), no frames: 2.14 still unseen |
 | band-20261202-023418 | 2.14 | 3g1v | full song, 37 frames (21 gameplay, t090..t190): fill one block OK; ultrawide lyric drift + short notes found (fixed in 2.15); the source of the polish mocks |
+| band-20261202-034326 | 2.15 | 3g1v | full song (user-authorized), 31 frames: note widths back to 2.12's, lyrics under their notes, glows to px ~2340; the ghost star rim found (fixed in 2.15a) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)
@@ -2437,7 +2441,7 @@ User's requirements:
   - a desc text whose fit_height is "clip top lines" vanishes when the font is taller than its box;
   - textures that live in `z_in_game` can't be overridden from our paks (the per-song reload wins); gem-pak textures can;
   - after changing star/score geometry in `tools/wor_1g.py`, ALWAYS run `python tools/gen_plugin_names.py` before
-    `pluginuild.bat`;
+    `plugin\build.bat`;
   - send mocks to the user with SendUserFile (writing them to `verify/` is not enough);
   - never insert a line above a script's `${ ... }$` default-parameter block: it voids the defaults (froze YOU ROCK).
 
@@ -2491,7 +2495,7 @@ All Main Menu Music).
   Since 6e398df the root also has Ultrawide Fix 1.1 (`ghwtde_ultrawide.asi` + `.ini`); the old addon32 is gone.
 - Vendored ReShade files: `extras/reshade`. ReShade dll: `E:\Dev\ghwt
 eshade-6.8.0`, ASI loader:
-  `E:\Dev\ghwtsi-loader-9.7.4` (paths.py `RESHADE`, `ASI_LOADER`). `addon/build/ghwt_bgfx.addon32` = the tested binary.
+  `E:\Dev\ghwt\asi-loader-9.7.4` (paths.py `RESHADE`, `ASI_LOADER`). `addon/build/ghwt_bgfx.addon32` = the tested binary.
 - The user's game folder was reverted: old install moved to `E:\Dev\ghwt\game-backup-2026-10-06` (incl. GHWTDE.ini.bak);
   GHWTDE.ini now `HUDTheme=ghwor`. Next test = extract the Desktop zip into the game folder (+ the optional folder's
   contents) as a clean user would. Release notes: `docs/RELEASE_NOTES.md`.

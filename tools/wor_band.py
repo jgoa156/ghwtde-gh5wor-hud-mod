@@ -63,7 +63,27 @@ STAR_IDS = ('band_hud_star_frame', 'star_bg', 'band_hud_star_overlay', 'band_HUD
 # the group (same ids and props), used by that layout only
 NAME_3G1V = 'wor_band_score_3g1v_ghwor'
 STAR_D_3G1V = (-3.1, -1.6)
-TUBE_IDS = ('lights_bg', 'red_light', 'yellow_light', 'green_light')
+# The box art's star socket (2026-12-02, user on run 034326: "you misaligned the star counter group in the score
+# meter"): WoR_HUD_score_box (a filled socket) and WoR_HUD_score_front (its rim, lifted pale by _score_front_edit)
+# carry a socket the 1.0 star covered; with the star at 0.9x its rim showed below and right as a pale ghost. These
+# layouts get their own copies of both textures with the socket warped like the star (0.9x about the star centre, +
+# the nudge): the socket is every texel column >= a split, per row; outside the box's rows the whole row. Splits read
+# off the art (where each row stops matching the box's own profile): the box ends at 340/341 in its strips; the
+# back's socket starts at 328 between the box's two strips; the front's lower-left leg joins the bottom rim from 324
+# (rows 88..92), its white top line (85..87) stays with the box up to 330 (taken with the leg it stood up as a nub).
+SOCKET_SPLITS = {'box': ((34, 74, 341), (75, 80, 328), (81, 89, 341)),
+                 'front': ((34, 84, 340), (85, 87, 330), (88, 92, 324))}
+SOCKET_OUT = 300                                      # rows outside the box: the socket from here on
+SOCKET_SRC = {'box': 'band_HUD_star_score_meter', 'front': 'band_HUD_star_score_meter_front'}
+SOCKET_BASE = {'box': 'WoR_HUD_score_box', 'front': 'WoR_HUD_score_front'}
+SOCKET_TAG = {NAME: ('band', (0.0, 0.0)), NAME_3G1V: ('band3', STAR_D_3G1V)}
+
+
+def socket_name(part, desc_name):
+    return f'{SOCKET_BASE[part]}_{SOCKET_TAG[desc_name][0]}'
+
+
+TUBE_IDS =('lights_bg', 'red_light', 'yellow_light', 'green_light')
 WTPLUS_PROPS = ['multiplier_text', 'band_mult_text'] + [
     f'band_HUD_{k}' for p in range(1, 5) for k in (
         f'p{p}_mask_dims', f'p{p}_fill_rgba', f'instrument_p{p}_texture', f'instrument_p{p}_alpha',
@@ -89,9 +109,76 @@ def _glow():
     return Image.merge('RGBA', (lum, lum.point(lambda v: v // 2), lum.point(lambda v: 0), a))
 
 
+def _edited_art(part):
+    """The shipped box texture (WoR's png + wor_1g.ART_EDITS) as straight RGBA float."""
+    import shutil
+    import tempfile
+    import numpy as np
+    from PIL import Image
+    import wor_1g
+    d = tempfile.mkdtemp()
+    try:
+        p = os.path.join(d, SOCKET_BASE[part] + '.png')
+        shutil.copy(os.path.join(WOR_ZIG, SOCKET_SRC[part] + '.png'), p)
+        wor_1g.ART_EDITS[SOCKET_BASE[part]](p)
+        return np.asarray(Image.open(p).convert('RGBA')).astype(np.float32)
+    finally:
+        shutil.rmtree(d, True)
+
+
+def _socket_fit(a, elem, centre, k, d, splits):
+    """a: the box texture (straight RGBA float), elem: its sprite (centred, pos / scale / dims); the socket (columns >=
+    the row's split) k x about centre then + d (canvas units), the box running on from its split to the warped one,
+    composited over (premultiplied)."""
+    import cv2
+    import numpy as np
+    h, w = a.shape[:2]
+    kx, ky = elem.scale[0] * elem.dims[0] / w, elem.scale[1] * elem.dims[1] / h
+    split = np.full(h, SOCKET_OUT)
+    for r0, r1, s in splits:
+        split[r0:r1 + 1] = s
+    m = (np.arange(w)[None, :] >= split[:, None]).astype(np.float32)[..., None]
+    prem = a.copy()
+    prem[..., :3] *= a[..., 3:4] / 255.0
+    cu = w / 2 + (centre[0] - elem.pos[0]) / kx - 0.5            # cv2's pixel-centre coordinates
+    cv = h / 2 + (centre[1] - elem.pos[1]) / ky - 0.5
+    du, dv = d[0] / kx, d[1] / ky
+    M = np.float32([[k, 0, cu * (1 - k) + du], [0, k, cv * (1 - k) + dv]])
+    sock = cv2.warpAffine(prem * m, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    base = prem * (1 - m)
+    for r in range(h):
+        s = split[r]
+        e = int(np.ceil(cu + k * (s - cu) + du))                  # where the row's split lands after the warp
+        if s != SOCKET_OUT and e > s:
+            base[r, s:e + 1] = prem[r, s - 1]
+    out = sock + base * (1 - sock[..., 3:4] / 255.0)
+    rgb = np.where(out[..., 3:4] > 0, out[..., :3] / np.maximum(out[..., 3:4], 1e-6) * 255.0, 0)
+    return np.concatenate([rgb, out[..., 3:4]], -1).clip(0, 255)
+
+
+def socket_textures():
+    """{name: PIL image}: the box and front with the socket fitted to the band star, per band score desc."""
+    import numpy as np
+    from PIL import Image
+    import desc_gen, wor_1g
+    wor_1g.all_descs()
+    meter = desc_gen.ROOTS['wor_band_meter_1g_ghwor']
+    centre = star_centre(meter)
+    elems = {'box': next(c for c in meter.children if c.local_id == 'score_back'),
+             'front': next(c for c in meter.children if c.local_id == 'score_front')}
+    art = {part: _edited_art(part) for part in SOCKET_BASE}
+    out = {}
+    for desc_name, (tag, d) in SOCKET_TAG.items():
+        for part in SOCKET_BASE:
+            a = _socket_fit(art[part], elems[part], centre, STAR_BAND_K, d, SOCKET_SPLITS[part])
+            out[socket_name(part, desc_name)] = Image.fromarray((a + 0.5).astype(np.uint8), 'RGBA')
+    return out
+
+
 def textures():
     out = {BULB_TEX[n]: _bulb(n) for n in DIGIT_SRC}
     out[GLOW_TEX] = _glow()
+    out.update(socket_textures())
     return out
 
 
@@ -99,6 +186,11 @@ def sources():
     out = {BULB_TEX[n]: {'src': BULB_SRC, 'digit': DIGIT_SRC[n], 'x': X_SRC, 'tilt': TILT, 'box': None, 'flip': False}
            for n in DIGIT_SRC}
     out[GLOW_TEX] = {'src': GLOW_SRC, 'rgb': [255, 128, 0], 'box': None, 'flip': False}
+    for desc_name, (tag, d) in SOCKET_TAG.items():
+        for part in SOCKET_BASE:
+            out[socket_name(part, desc_name)] = {
+                'src': os.path.join(WOR_ZIG, SOCKET_SRC[part] + '.png'), 'edit': SOCKET_BASE[part], 'box': None,
+                'flip': False, 'socket': {'k': STAR_BAND_K, 'd': list(d), 'splits': [list(s) for s in SOCKET_SPLITS[part]]}}
     return out
 
 
@@ -152,6 +244,11 @@ def score_desc(desc_name=NAME, star_d=(0.0, 0.0)):
         if c.local_id == 'star_filler':
             c.dims = (c.dims[0] * 0.7, c.dims[1])
     _star_fit(meter, STAR_BAND_K, star_d)
+    # the box art with its star socket fitted to this star (SOCKET_SPLITS); score_back's outer shadow copies too
+    for c in meter.children:
+        for part, base in SOCKET_BASE.items():
+            if c.extra.get('texture') == base:
+                c.extra['texture'] = socket_name(part, desc_name)
     sc = wor_1g.SCORE_C
     meter.children.append(E(BULB_ID, 'SpriteElement', pos=(sc[0] + BULB_C[0], sc[1] + BULB_C[1]), dims=(BULB_D, BULB_D),
                             just=(0, 0), z=8.0, texture='WoR_HUD_blank'))

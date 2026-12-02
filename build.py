@@ -427,12 +427,14 @@ def main():
         pngs.append(out)
         sources[name] = {'src': lead, 'box': None, 'flip': False, 'comet': list(rgb)}
     ship(wor_1g.PROG_BACK_NAME, os.path.join(WOR_PNG, 'hud_song_progression_back.png'))
-    # the star's fire glow (WoR FC_GLOW: band_HUD_gold_star_glow under Fire_2D noise) as a loop the plugin plays
+    # the star's fire glow (WoR FC_GLOW: band_HUD_gold_star_glow under Fire_2D noise) as a loop the plugin plays.
+    # No desc has named it since 2026-10-07 (wor_1g: the 'star_fire' sprite was removed), so the plugin never finds
+    # it; the frames ride in the UI pak (2026-12-02: 102 KB the theme pak needed for the band star's socket copies)
     star_glow = os.path.join(WOR_PNG, 'band_HUD_gold_star_glow.png')
     for name, im in zip(wor_1g.STAR_FIRE_NAMES, wor_art.fire_frames(star_glow, noise, wor_1g.STAR_FIRE_FRAMES)):
         out = os.path.join(work, name + '.png')
         im.save(out)
-        pngs.append(out)
+        ui_pngs.append(out)
         sources[name] = {'src': star_glow, 'noise': noise, 'box': None, 'flip': False}
     # bottom glow and fill-top cap: WoR's SB_Tubeglow01 under unique names
     # neon needles (SB_TubeNeedle01's own frame, drawn like the half divider): the fill-top cap as white core + blue

@@ -3270,16 +3270,32 @@ namespace
 	// 2.15: by its x scale. 2.13 set the dims (logged "-> ..1453.3"), but runs 000726, 002213 and 023418 drew both glows
 	// at their desc size (the one under the lyrics faded out by px 2180 = its own 96..1264 box); every sprite this plugin
 	// sizes per frame (fills, trails, paint) goes by the scale. Checked every update; the dims and scale logged once
-	// each while star power shows it, to see what the draw gets
-	void uw_glow_widen(void *e)
+	// each while star power shows it, to see what the draw gets.
+	// 2.17 (polish 4.2, mock_kick_glow_v1 variant B, approved): 2.15's scale showed (runs 131848 / 121532: x scale 1.205 /
+	// 1.162) but the BOX ended 40 short of the edge and the textures carry WoR's own fade (alpha 0 at u ~0.97), so both
+	// glows were gone by px ~2420, and the one under the lyrics kept its 16:9 start (canvas 96, visible from px ~560)
+	// while the lines and the lyric band run px 0..2560. Now each box ends at the screen's right edge (1280 + ext), so
+	// WoR's fade ends there; the top glow keeps its start at the now line, the one under the lyrics starts at the left
+	// edge (-ext): its pos moves there
+	void uw_glow_widen(void *e, bool under)
 	{
 		const float ext = ultrawide_ext();
 		if (ext <= 0.0f)
 			return;
 		const float dw = f32(e, kElementDims), sx = f32(e, kElementScale), w = dw * sx;
-		const float x0 = f32(e, kElementPos) + kVRootX;
-		const float want = 1280.0f + ext - 40.0f - x0;
-		if (!(dw > 1.0f) || !(sx > 0.0f) || dw > 1300.0f || want <= dw)
+		if (!(dw > 1.0f) || !(sx > 0.0f) || dw > 1300.0f)
+			return;
+		float x0 = f32(e, kElementPos) + kVRootX;
+		if (under && fabsf(x0 + ext) > 0.01f)
+		{
+			static int pos_logs = 0;
+			if (pos_logs++ < 2)
+				log("ultrawide: star power glow under the lyrics %p moved: canvas x %.1f -> %.1f", e, x0, -ext);
+			reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, -ext - kVRootX, f32(e, kElementPos + 4), 1);
+			x0 = -ext;
+		}
+		const float want = 1280.0f + ext - x0;
+		if (want <= dw)
 			return;
 		const float k = want / dw;
 		if (fabsf(sx - k) > 1e-3f)
@@ -3356,7 +3372,7 @@ namespace
 				vocal_now(element, tex);
 			else if (tex == kVSpGlow || tex == kVSpGlow2)   // 2.12: the top glow and the one under the lyrics
 			{
-				uw_glow_widen(element);
+				uw_glow_widen(element, tex == kVSpGlow2);
 				vocal_sp_glow(element);
 			}
 			else if (tex == kWhiteTex)
@@ -3827,7 +3843,33 @@ namespace
 	// +0x5c start_color (r, g, b, a bytes). With the WoR HUD up, the star power phrase burst (GuitarEvent_StarSequenceBonus)
 	// gets WoR's particle sizes: Star01 0.55 -> 0.25, Star02 0.5 -> 0.125 at half alpha, its cyan Spark01 1.5 -> 0.5
 	// (only that one: the gem explosions use Spark01 at other sizes). A mod cannot redefine the script itself.
+	// 2.17 (mock_kick_glow_v1, approved): +0x00/+0x04 pos, +0x48 parent id (read from 0x4aaae0: pos 0x7f261953 at
+	// 0x4aab5a, parent 0xc2719fb0 at 0x4aabbd, both stored before this hook). The engine draws a 2D particle system at
+	// its parent's world position plus its own pos, without the parent's scale; our 3-highway theme scales each gem
+	// container's x by K3 (wor_battle, about the highway centre), so the DE's particles in gem_container<p> (the kick
+	// hit at (640, 630), note-hit smoke / sparks, drum accents, phrase stars) landed 640 (1 - K3) = 54 units right and
+	// 1 / K3 too wide (runs 121532 / 131848: kick spikes centred px ~1363 vs the highway's 1280). A particle system
+	// inside a gem container gets pos.x and both scales' x times that container's own Scale.x. The stock DE never
+	// scales a gem container's x (get_highway_pos_and_scale: Scale.x 1.0), so this acts only on ours.
 	void *g_particle_tramp = nullptr;
+	constexpr uint32_t kGemContainers[] = { 0xaa68504c, 0x336101f6, 0x44663160, 0xda02a4c3 };   // gem_containerp1..4
+	int g_particle_k_logs = 0;
+
+	float gem_container_kx(uint32_t parent_id)
+	{
+		void *manager = *reinterpret_cast<void **>(kElementManager);
+		if (!manager || !parent_id)
+			return 1.0f;
+		void *p = reinterpret_cast<FindElementFn>(kFindElement)(manager, nullptr, parent_id);
+		for (int depth = 0; p && depth < 16; ++depth, p = *reinterpret_cast<void **>(field(p, kElementParent)))
+		{
+			const uint32_t id = *reinterpret_cast<uint32_t *>(field(p, kElementId));
+			for (uint32_t g : kGemContainers)
+				if (id == g)
+					return f32(p, kElementScale);
+		}
+		return 1.0f;
+	}
 
 	void __cdecl particle_fix(uint8_t *cfg)
 	{
@@ -3845,6 +3887,21 @@ namespace
 		}
 		else if (mat == 0xc5c51fee && ss[0] > 1.49f && ss[0] < 1.51f)       // sys_Particle_Spark01 (burst only)
 			ss[0] = ss[1] = 0.5f;
+		// 2.17: after the size fixes above (they match the DE's own sizes)
+		const float kx = gem_container_kx(*reinterpret_cast<uint32_t *>(cfg + 0x48));
+		if (kx > 0.5f && kx < 1.5f && fabsf(kx - 1.0f) > 1e-3f)
+		{
+			float *pos = reinterpret_cast<float *>(cfg);
+			if (g_particle_k_logs < 6)
+			{
+				++g_particle_k_logs;
+				log("particles: material %08x in gem container %08x scale x %.3f: pos x %.1f -> %.1f, start scale x %.3f -> %.3f",
+				    mat, *reinterpret_cast<uint32_t *>(cfg + 0x48), kx, pos[0], pos[0] * kx, ss[0], ss[0] * kx);
+			}
+			pos[0] *= kx;
+			ss[0] *= kx;
+			es[0] *= kx;
+		}
 	}
 
 	__declspec(naked) void particle_hook()
@@ -4186,7 +4243,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.16 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.17 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

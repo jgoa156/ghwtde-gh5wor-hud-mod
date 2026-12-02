@@ -1,6 +1,21 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~15:15 local, branch fix/vocal-fill-inside-note, HUD 2.16d built + installed + committed locally; 2.16c SEEN in run 131848: 4.19 done; 2.16d (texture cut dropped) not seen, no live test by the user's call; 3 NEW MOCKS waiting for approval (0.0-new): kick / hit particles misaligned on 3 highways, 4.2 glows on ultrawide (NOT done), settled sung bar)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~19:45 local, branch fix/vocal-fill-inside-note, HUD 2.17 built + installed + committed locally, NOT seen in game: the 3-highway particle fix, 4.2 glows to the screen edges (variant B), the settled sung bar's glow below half (0.0-new); 2.16c seen in run 131848; 2.16d not seen)
 
-## 0.0-new (2026-12-02 ~15:15): three findings, mocked, nothing built (each needs approval)
+## 0.0-new (2026-12-02 ~15:15; BUILT as 2.17 ~19:40): three findings, mocked, approved, built, NOT seen in game
+
+**User ~19:30: "All three, glows B".** Built + installed as 2.17 (0.1); offline tests on 2.17 pass **25 / 25**
+(~19:44). The fill texture checked in `build\preview\WoR_HUD_vfill_10.png`: the glow peaks at alpha 88 (0.35) at the
+box's edge, under half.
+What to look for in the next run (none was run: ask first):
+- K: the drummer's kick spikes centred on the blue pad (px 1280 on 2560x1080), the ellipse's ring no longer outside
+  the right rail; note-hit embers on their own flames. Plugin log: up to 6 lines "particles: material ... in gem
+  container ... scale x 0.915: pos x 640.0 -> 585.6 ..." (kick) and others.
+- G: both vocal star power glows fading out at px ~2510 (the right edge), the one under the lyrics from px ~0-200.
+  Log: "ultrawide: star power glow under the lyrics ... moved: canvas x 96.0 -> -213.3", then the scale lines
+  (top 1.000 -> 1.250, under -> 1.461).
+- S: the settled sung bar's FWHM ~ the outline's (~14.6-15 vs 16.45 before; WoR 13.7-14.1). **It cannot reach the
+  mock's 13.7 by the glow alone**: the bar is the outline's box, and our outline is 14.6 tall vs WoR's ~13.7 (31
+  WoR frames, every 2 s from 20 s: outline median 13.72, sung 13.69, sung - outline +0.2; ours 14.61 / 16.45 / +1.86
+  over runs 110407..131848). Shorter notes (unsung too) would be a new item, not mocked.
 
 User, on run 131848's t059: "observe the middle highway note hit effect is really misaligned"; "did you fix the
 matter of the ultrawide mod not completely showing the star power highway outer glow? ... it crops"; "anything you
@@ -330,6 +345,10 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   Tour's own star power side glows, the real source of 4.19's halo (0.0-prev); seen working in run 131848 (0.0).
   **2.16d** (data only): the 2.16 / 2.16b texture cut dropped (WoR's rail sprites whole again, from the DE's
   0x68e7427a); built, installed, NOT seen in game (user: no live test); committed after it.
+  **2.17** (plugin + data; user "All three, glows B" on `docs\mocks\mock_kick_glow_v1.png` /
+  `mock_sung_bar_v1.png`; built + installed ~19:35-19:41, NOT seen in game; 0.0-new): `particle_fix` scales pos.x
+  and the x scales of particle systems inside a gem container by its Scale.x (K); `uw_glow_widen` variant B (G);
+  `FILL_GLOW_GAIN` 0.55 -> 0.35 (S). Log line "wor_hud_fixes 2.17".
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -351,7 +370,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~14:00, with the game not running). 2.16a changed only
+- **Installed = built** (sha1 checked 2026-12-02 ~19:41, with the game not running). 2.17 changed the plugin and
+  the two paks that hold the sung fill textures (`WoR_HUD_vfill_0` in the theme pak, the rest in the UI pak), nothing
+  else. Before 2.17 (~14:00): 2.16a changed only
   `WoR_HUD.qb.xen` (2.16's 093402f1); 2.16b only the 4 gem paks (2.16 / 2.16a: ee00de39 / e257dda6 / 9e13c076 /
   a327a348); 2.16c only `WoR_HUD.qb.xen` (2.16a / 2.16b: 91042773); 2.16d the QB (2.16c: 441853a6, 996,288 B ->
   993,412) and the 4 gem paks (2.16b / 2.16c: c5a44c30 / a4007fd1 / 3167bded / 2d367496; each one texture fewer,
@@ -361,12 +382,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
-  | `wor_hud_fixes.asi` (2.16, 202,240 B) | 2603c63c | 06:55 / 07:07 (= `plugin\build\wor_hud_fixes.asi`) |
+  | `wor_hud_fixes.asi` (2.17, 203,264 B) | f86da127 | 19:35 / ~19:40 (= `plugin\build\wor_hud_fixes.asi`; 2.16: 2603c63c) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.16, 4,145,152 B: 49 KB under the 4 MiB cap) | 92566073 | 12:11 |
-  | `DATA\PAK\wor_hud_ui.pak.xen` (21,475,328 B) | 6a7e41b0 | 12:11 |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58 |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d; + `Mod.ini` 3780e375) | 0806c238 | 13:58 |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.17, 4,145,152 B: 49 KB under the 4 MiB cap) | 9b1edc97 | 19:39 (2.16: 92566073) |
+  | `DATA\PAK\wor_hud_ui.pak.xen` (2.17) | 137836ff | 19:39 (2.16: 6a7e41b0) |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.17) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 19:39, unchanged |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d = 2.17; + `Mod.ini` 3780e375) | 0806c238 | 13:58; re-installed 19:39, unchanged |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -378,7 +399,7 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.16d pass **25 / 25** (2026-12-02 ~14:03; 2.16a-c too; the vspk textures
+- **Tests:** the offline tests on 2.17 pass **25 / 25** (2026-12-02 ~19:44; 2.16d ~14:03, 2.16a-c too; the vspk textures
   padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
@@ -427,8 +448,8 @@ Later answers (2026-12-02 ~05:40, 0.0b): the 2.15a run (done: 053641), vspk padd
 approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
 1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
-2. **Approve or not (0.0-new): K the particle fix, G 4.2 variant A or B, S the settled sung bar 17 -> 14.** The
-   sung bar question ("mock it, or leave it?") is answered by the mock.
+2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new.) **New, not mocked:** our note outlines are 14.6
+   tall vs WoR's ~13.7; mock shorter notes, or leave it?
 3. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
 
@@ -469,6 +490,8 @@ Still open:
 
 1. (Done: 4.19 fixed in 2.16c and seen. 2.16d dropped the texture cut, not seen in game: the user said no live
    test. The next run of any kind shows it; look outside the rails in star power: flat venue beyond a few px.)
+   **2.17 is not seen either** (0.0-new lists what to check: K / G / S). A 30 s 3g1v run with vocal star power and
+   kick notes covers all three, if the user allows one.
 2. The precise comparison with the user's recording (0.3 item 3), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or

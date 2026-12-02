@@ -1782,6 +1782,12 @@ FILL_PAD = 3.0 * FILL_BLUR
 # glow FILL_GLOW sigma at FILL_GLOW_GAIN (WoR: ~2-3 px of glow above and below the sung bar at 720p). The sprite spans
 # the stretch exactly along x and FILL_PAD more above and below.
 FILL_EDGE, FILL_GLOW, FILL_GLOW_GAIN = 0.4, 1.6, 0.55
+# 2.17 (mock_sung_bar_v1, approved "17 -> 14"): over 31 WoR band frames (every 2 s) the settled sung bar is as tall
+# as its own unsung outline (FWHM - outline outer height +0.2 units); ours was +1.9 (16.45 vs 14.6, runs 110407 ..
+# 131848): the glow at 0.55 sat above half the bar's brightness, so it widened the bar ~0.7 units each side. Below 0.5
+# it stays a soft halo and the bar's FWHM is the outline's box. (The outline itself: ours 14.6, WoR's ~13.7; not
+# changed here.)
+FILL_GLOW_GAIN = 0.35
 FILL_END_TH, FILL_SIDE_TH = 0.1, 0.4                  # of the walls' peak alpha
 FILL_BANDS = [2 ** (i / 2) for i in range(19)]      # 1 .. 512 units
 FILL_TEXS = [f'WoR_HUD_vfill_{i}' for i in range(len(FILL_BANDS))]

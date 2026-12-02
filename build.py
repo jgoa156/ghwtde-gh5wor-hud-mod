@@ -15,7 +15,7 @@ import atexit, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
-import desc_edit, paths, texdict, wor_1g, wor_art, wor_font, wor_menu_music, wor_menus, wor_band, wor_battle, wor_modes, wor_mp, wor_star_burst, wor_ui, wor_versus, wor_vocals, wor_yourock  # noqa: E402
+import desc_edit, paths, texdict, wor_1g, wor_art, wor_font, wor_menu_music, wor_menus, wor_band, wor_battle, wor_karaoke, wor_modes, wor_mp, wor_star_burst, wor_ui, wor_versus, wor_vocals, wor_yourock  # noqa: E402
 
 ROOT = paths.REPO
 TOOLS, SDK, GAME, WOR_PNG, WOR_UI_PNG = paths.GH_TOOLS, paths.SDK, paths.GAME, paths.WOR_PNG, paths.WOR_UI_PNG
@@ -527,7 +527,7 @@ def main():
             '\t:i endfunction\n]\n')
 
     # Scripts first: the compiler was seen to silently drop a Script placed after the large desc sections.
-    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), themes2, choices2, *layouts,
+    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), wor_karaoke.scripts(), themes2, choices2, *layouts,
                        *descs, *dark_secs, sp_highway_colours(), wor_ui.pill_theme_struct(), wor_ui.loading_desc(), wor_battle.layout_struct(),
                        *wor_menus.sections(ui_wtde), wor_vocals.global_sections(vocals_fx), wor_vocals.phrase_qualities(vocals_qb), 'SectionInteger WoR_HUD_sp_sfx_set 0']) + '\n'
     open(os.path.join(OUT, f'{MOD_NAME}.txt'), 'w', encoding='utf-8').write(src)
@@ -758,9 +758,9 @@ TEST_AUTOLAUNCH_SCRIPT = ('Script WoR_HUD_ui_create_boot_iis [\n'
                           '\t:i if (%GLOBAL%$value$ = %i(1))\n'
                           '\t\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'   # the title screen's camera, again in the song
                           '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_test_sp$\n'
-                          '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestStaticVocals")$default$ = %i(0)\n'
+                          '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestKaraoke")$default$ = %i(0)\n'
                           '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
-                          '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_static_vocals$\n'
+                          '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_karaoke$\n'
                           '\t\t:i endif\n'
                           '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestSPStates")$default$ = %i(0)\n'
                           '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
@@ -787,13 +787,15 @@ TEST_AUTOLAUNCH_SCRIPT = ('Script WoR_HUD_ui_create_boot_iis [\n'
                           '\t:i $change$$structurename$ = $band1_status$$star_power_display_amount$ = %GLOBAL%$level$\n'
                           '\t:i $printf$%s("WoR_HUD: test star power level %l")$l$ = %GLOBAL%$level$\n'
                           '\t:i endfunction\n]\n\n'
-                          # 2026-11-30 (user: "test karaoke mode as well"): GHWT:DE's karaoke-style vocal view is
-                          # "Static" (player info vocals_highway_view = static). With [WoR_HUD] TestStaticVocals=1 (set
-                          # and reverted by tests/capture_band.py --static-vocals) the first song start sets every
-                          # player's view to static and restarts the song, as the pause menu's view toggle does
-                          # (options_change_vocals_highway_view: set the view, stop sounds, career_restart_song); the
-                          # restarted song finds the view static and goes on. The save is restored by the harness.
-                          'Script WoR_HUD_test_static_vocals [\n'
+                          # 2.13 (user 2026-11-30: karaoke mode, tools/wor_karaoke.py): with [WoR_HUD] TestKaraoke=1
+                          # (set and reverted by tests/capture_band.py --karaoke) the karaoke flag is on (the test's
+                          # flag wins over the save) and the first song start sets every player's view to static and
+                          # restarts the song, as the pause menu's view toggle does (options_change_vocals_highway_view:
+                          # set the view, stop sounds, career_restart_song); the restarted song finds the view static
+                          # and goes on. The save is restored by the harness.
+                          'Script WoR_HUD_test_karaoke [\n'
+                          '\t:i $change$$WoR_HUD_karaoke_test$ = %i(1)\n'
+                          '\t:i $change$$WoR_HUD_karaoke$ = %i(1)\n'
                           '\t:i $wait$%f(1.0)$seconds$\n'
                           '\t:i $GameMode_GetNumPlayersShown$\n'
                           '\t:i $restart$ = %i(0)\n'
@@ -806,11 +808,11 @@ TEST_AUTOLAUNCH_SCRIPT = ('Script WoR_HUD_ui_create_boot_iis [\n'
                           '\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
                           '\t:i loop_to %GLOBAL%$num_players_shown$\n'
                           '\t:i if (%GLOBAL%$restart$ = %i(1))\n'
-                          '\t\t:i $printf$%s("WoR_HUD: test static vocals: view set, restarting the song")\n'
+                          '\t\t:i $printf$%s("WoR_HUD: test karaoke: view set, restarting the song")\n'
                           '\t\t:i $GH3_SFX_fail_song_stop_sounds$\n'
                           '\t\t:i $spawnscriptnow$$career_restart_song$\n'
                           '\t:i else\n'
-                          '\t\t:i $printf$%s("WoR_HUD: test static vocals: view is static")\n'
+                          '\t\t:i $printf$%s("WoR_HUD: test karaoke: view is static")\n'
                           '\t:i endif\n'
                           '\t:i endfunction\n]\n\n'
                           'Script WoR_HUD_test_sp_states [\n'

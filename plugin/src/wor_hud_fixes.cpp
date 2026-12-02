@@ -1109,6 +1109,18 @@ namespace
 		// 1.99: pause -> Practice crashed (gem paks unloaded under the paused song's live HUD): build.py WoR_HUD_Load_Venue
 		{ 0x9da7a3e3 /* Load_Venue */, 0xde8d6fe7 /* wor_hud_load_venue */, 0xe67dbbbc /* _orig */,
 		  "practice crash guard 2: Load_Venue kills the gem scroller first when the HUD is still up (pause -> practice)" },
+		// 2.13 (user 2026-11-30): WoR's karaoke vocal view (tools/wor_karaoke.py): the static view's phrase lyrics as two
+		// big lines with the strip hidden; Karaoke in band mode's vocal view menu and the pause menu's view toggle.
+		// (vocals_create_phrase_lyrics is not wrapped: dead QB, the engine builds those lyrics natively; a QB watcher
+		// mirrors them, WoR_HUD_karaoke_watch)
+		{ 0xb6978733 /* options_change_vocals_highway_view */, 0x415962d8 /* wrapper */, 0x4b3f470f /* _orig */,
+		  "karaoke: options_change_vocals_highway_view wrapped (Scrolling -> Static -> Karaoke)" },
+		{ 0x73992ac3 /* ui_band_mode_create_menu_lefty */, 0x4bbba64a /* wrapper */, 0x495fa66a /* _orig */,
+		  "karaoke: ui_band_mode_create_menu_lefty wrapped (Karaoke in band mode's vocal view menu)" },
+		{ 0xbbba6a37 /* ui_band_mode_choose */, 0x295e7753 /* wrapper */, 0x42a5960b /* _orig */,
+		  "karaoke: ui_band_mode_choose wrapped (the karaoke flag set with the vocal view)" },
+		{ 0xaa167043 /* ui_create_options_vocals_view_warning */, 0x5074a7eb /* replacement */, 0,
+		  "karaoke: ui_create_options_vocals_view_warning replaced (the popup names Karaoke)" },
 	};
 
 	uint8_t *find_symbol(uint32_t checksum)
@@ -1755,12 +1767,13 @@ namespace
 		for (int i = 0; i < bands; ++i)
 			if (kVNote[i] == tex)
 				band = i;
-		const float *in = kVNoteIn[band];
 		const float top = cy - 0.5f * h;
-		// 2.07 (user: 2.06 made the hit fill smaller, not asked for): along the note the fill's reach is 2.05's inside
-		// (kVFillIn), not the outline's, whose ends moved 5 units in for wider gaps; up and down the outline's inside
-		x0 = left + kVFillIn[band][0] * w, x1 = left + kVFillIn[band][1] * w;
-		y0 = top + in[2] * h, y1 = top + in[3] * h;
+		// 2.14 (user 2026-12-02: the sung fill "needs to be seemlessly ... no borders, it needs to perfectly blend in"):
+		// the outline's whole box (kVNoteOut, measured on the band's texture), so the fill covers the walls entirely;
+		// 2.07-2.13 used the 2.05 / 2.07 inside, ~2 units short of the 2.12 outline on every side
+		const float *o = kVNoteOut[band];
+		x0 = left + o[0] * w, x1 = left + o[1] * w;
+		y0 = top + o[2] * h, y1 = top + o[3] * h;
 		return true;
 	}
 
@@ -1773,11 +1786,181 @@ namespace
 	// 1.93 (user 2026-11-07: "any elements outside 1080p range should fade"): the window clips the notes and lyrics at
 	// the 16:9 edges (root -290 / 990), well past the highway lines' ends (root kVLineL / kVLineR): from the lines' ends
 	// to the clip edges they fade out instead of being sliced
+	// 2.13 ultrawide (mock_ultrawide_v1, user "Start the plan" 2026-11-30): on a screen wider than 16:9 the window grows
+	// to the screen edges (canvas -ext .. 1280 + ext; the Ultrawide Fix 1.3 draws the vocal highway "wide", so nothing
+	// past the 16:9 edges is cut) and its children move back by the same amount, so the notes and lyrics stay where they
+	// are and run on past the left 16:9 edge to the screen's. The notes still spawn at the old right edge (note_scale x
+	// 1280), so the right fade stays there (g_fade_right) until the spawn is moved; the spawn is logged for that.
+	constexpr float kVRootX = 288.0f;   // the desc root's x in the vocal highway (= canvas x)
+	float g_fade_right = 1e9f;    // the right fade's end (root x): the window's right edge, or the spawn edge when widened
+	void *g_uw_win = nullptr;
+	int g_uw_spawn_logs = 0;
+
+	float ultrawide_ext()
+	{
+		const float w = *reinterpret_cast<const float *>(0xd5ab60), h = *reinterpret_cast<const float *>(0xd5ab64);
+		if (!(w > 0.0f) || !(h > 0.0f) || w / h <= 16.0f / 9.0f + 0.01f)
+			return 0.0f;
+		return 0.5f * (1280.0f * (w / h) / (16.0f / 9.0f) - 1280.0f);   // canvas units past each 16:9 edge
+	}
+
+	// 2.13 ultrawide spawn (mock_ultrawide_v1: notes and lyrics run to the screen edges). The engine's scrolling vocal
+	// highway (vtable 0xa11ba0, built at each song start: exe 0x46b160) keeps T = vocal_scrolling_highway_timespan / the
+	// song's vocals_scroll_speed; every frame the speed is 865.0 (the double at 0xa11bd8, its only reader 0x46b3e3) / T
+	// units a ms, and notes and lyrics are taken in up to now + T ahead (0x46f7a0, 0x470540): so they enter 865 units
+	// past the now line, the 16:9 right edge. Both times f keeps the speed and moves the entry 865 (f - 1) right: f puts
+	// it just past the screen's right edge. Set once, when the screen size is known, before any song builds its highway
+	// (boot); 16:9 and narrower: untouched.
+	constexpr uint32_t kVocalTimespan = 0x969d9dd7;   // vocal_scrolling_highway_timespan (vocals_highway.qb, 3000)
+	constexpr uintptr_t kVocalSpanUnits = 0xa11bd8;   // double 865.0
+	bool g_uw_spawn_done = false, g_uw_spawn = false;
+
+	// and on the left: the same update (exe 0x46e170, per element of note_scale) destroys a note once its right end
+	// passes note_scale x 0 (0x46e621: comisd xmm1, xmm2(0); jb destroy) and a lyric once its right end passes 160 or 0
+	// (0x46e73d: comisd xmm2, xmm0; the movss between; jb destroy): the 16:9 left edge, the words a bit before it (they
+	// vanished near canvas 160 in the 11-30 frames). Both compares are moved to stubs that compare with ours: notes with
+	// g_uw_kill_note (0 = the engine's), lyrics with min(the engine's 160 / 0, g_uw_kill_lyric) (1e30 = the engine's).
+	// uw_kill_update sets them to the screen's left edge in note_scale units (its x 0 is canvas 1, unchanged by
+	// uw_widen) only while our widened vocal window is live; with any other HUD theme the engine's edges stay.
+	double g_uw_kill_note = 0.0, g_uw_kill_lyric = 1e30, g_uw_kill_x = 0.0;
+	bool uw_kill_patch(uintptr_t site, const uint8_t *orig, size_t len, const uint8_t *stub, size_t stub_len, size_t disp_at,
+	                   const double *var, uintptr_t kill, const char *what)
+	{
+		if (memcmp(reinterpret_cast<const void *>(site), orig, len) != 0)
+		{
+			log("ultrawide: %s left edge not moved (unexpected bytes at %08x)", what, static_cast<unsigned>(site));
+			return false;
+		}
+		uint8_t *s = static_cast<uint8_t *>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+		if (!s)
+			return false;
+		size_t n = stub_len;
+		memcpy(s, stub, stub_len);                                    // the site's work, comparing with *var
+		*reinterpret_cast<uint32_t *>(s + disp_at) = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(var));
+		s[n++] = 0x0F, s[n++] = 0x82;                                 // jb destroy
+		*reinterpret_cast<int32_t *>(s + n) = static_cast<int32_t>(kill - (reinterpret_cast<uintptr_t>(s) + n + 4)), n += 4;
+		s[n++] = 0xE9;                                                // jmp back after the site
+		*reinterpret_cast<int32_t *>(s + n) = static_cast<int32_t>((site + len) - (reinterpret_cast<uintptr_t>(s) + n + 4)), n += 4;
+		DWORD old = 0;
+		if (!VirtualProtect(reinterpret_cast<void *>(site), len, PAGE_EXECUTE_READWRITE, &old))
+			return false;
+		uint8_t *p = reinterpret_cast<uint8_t *>(site);
+		p[0] = 0xE9;
+		*reinterpret_cast<int32_t *>(p + 1) = static_cast<int32_t>(reinterpret_cast<uintptr_t>(s) - (site + 5));
+		for (size_t i = 5; i < len; ++i)
+			p[i] = 0x90;
+		VirtualProtect(p, len, old, &old);
+		FlushInstructionCache(GetCurrentProcess(), p, len);
+		return true;
+	}
+
+	void uw_spawn_try()
+	{
+		const float w = *reinterpret_cast<const float *>(0xd5ab60), h = *reinterpret_cast<const float *>(0xd5ab64);
+		if (!(w > 0.0f) || !(h > 0.0f))
+			return;                                       // the screen size isn't known yet
+		g_uw_spawn_done = true;
+		const float ext = ultrawide_ext();
+		if (ext <= 0.0f)
+			return;
+		uint8_t *g = find_symbol(kVocalTimespan);
+		double *units = reinterpret_cast<double *>(kVocalSpanUnits);
+		const int32_t t = g ? *reinterpret_cast<int32_t *>(g + 0xc) : 0;
+		if (!g || t < 500 || t > 20000 || *units != 865.0)
+		{
+			log("ultrawide: vocal spawn not moved (timespan symbol %p value %d, units %.1f)", g, t, *units);
+			return;
+		}
+		const double f = 1.0 + (ext + 1.0) / 865.0;
+		DWORD old;
+		if (!VirtualProtect(units, sizeof(double), PAGE_READWRITE, &old))
+			return;
+		*units = 865.0 * f;
+		VirtualProtect(units, sizeof(double), old, &old);
+		*reinterpret_cast<int32_t *>(g + 0xc) = static_cast<int32_t>(t * f + 0.5);
+		// (2026-12-02 run 001532: with only the two above, nothing entered past the 16:9 edge and the notes ran 25% slow)
+		// the notes' and lyrics' x is nowx + (W - nowx) (t - now) / T (exe 0x46e5ab, W the double 1280 at 0xa11c40,
+		// loaded once per element at 0x46e561, a constant other code shares) and a new one is placed at the float 1280
+		// at 0xa11b88 (0x46cec4): both loads repointed to W' = 1280 + 865 (f - 1), so they enter at W' at the same
+		// speed (W' - 415) / (T f) = 865 / T, and the pitch wave (865 f / T f) keeps pace
+		static double w_d;
+		static float w_f;
+		w_d = 1280.0 + 865.0 * (f - 1.0);
+		w_f = static_cast<float>(w_d);
+		const auto repoint = [](uintptr_t disp, uint32_t was, const void *now_) {
+			if (*reinterpret_cast<const uint32_t *>(disp) != was)
+				return false;
+			DWORD o = 0;
+			if (!VirtualProtect(reinterpret_cast<void *>(disp), 4, PAGE_EXECUTE_READWRITE, &o))
+				return false;
+			*reinterpret_cast<uint32_t *>(disp) = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(now_));
+			VirtualProtect(reinterpret_cast<void *>(disp), 4, o, &o);
+			FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void *>(disp), 4);
+			return true;
+		};
+		const bool w1 = repoint(0x46e565, 0xa11c40, &w_d), w2 = repoint(0x46cec6, 0xa11b88, &w_f);
+		log("ultrawide: vocal highway width 1280 -> %.1f (update %s, new elements %s)", w_d, w1 ? "ok" : "NOT patched",
+		    w2 ? "ok" : "NOT patched");
+		g_uw_spawn = true;
+		log("ultrawide: vocal spawn moved %.1f units right (x%.4f: timespan %d -> %d ms, units 865 -> %.1f, same speed)",
+		    865.0 * (f - 1.0), f, t, *reinterpret_cast<int32_t *>(g + 0xc), *units);
+		g_uw_kill_x = -(ext + 2.0);
+		static const uint8_t note_orig[] = { 0x66, 0x0F, 0x2F, 0xCA, 0x0F, 0x82, 0xB1, 0x02, 0x00, 0x00 };
+		static const uint8_t lyric_orig[] = { 0x66, 0x0F, 0x2F, 0xD0, 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x38,
+		                                      0x0F, 0x82, 0x83, 0x01, 0x00, 0x00 };
+		static const uint8_t note_stub[] = { 0x66, 0x0F, 0x2F, 0x0D, 0, 0, 0, 0 };                  // comisd xmm1, [var]
+		static const uint8_t lyric_stub[] = { 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x38,                    // movss [esp+0x38], xmm1
+		                                      0xF2, 0x0F, 0x5D, 0x05, 0, 0, 0, 0,                    // minsd xmm0, [var]
+		                                      0x66, 0x0F, 0x2F, 0xD0 };                              // comisd xmm2, xmm0
+		const bool a = uw_kill_patch(0x46e621, note_orig, sizeof(note_orig), note_stub, sizeof(note_stub), 4, &g_uw_kill_note,
+		                             0x46e8dc, "notes");
+		const bool b = uw_kill_patch(0x46e73d, lyric_orig, sizeof(lyric_orig), lyric_stub, sizeof(lyric_stub), 10,
+		                             &g_uw_kill_lyric, 0x46e8d0, "lyrics");
+		log("ultrawide: vocal notes %s, lyrics %s, until note_scale x %.1f (the screen's left edge) with the WoR vocals",
+		    a ? "kept" : "NOT kept", b ? "kept" : "NOT kept", g_uw_kill_x);
+	}
+
+	void uw_widen(void *win)
+	{
+		const float ext = ultrawide_ext();
+		const float sx = f32(win, kElementScale);
+		const float left = f32(win, kElementPos), width = f32(win, kElementDims) * sx;
+		if (ext <= 0.0f || !(sx > 0.0f))
+		{
+			g_fade_right = left + width;
+			return;
+		}
+		if (win == g_uw_win && width > 1290.0f)
+			return;
+		if (width > 1290.0f)
+		{
+			g_uw_win = win;                                  // already widened (the same element after a restart)
+			return;
+		}
+		// the root sits at canvas kVRootX: the window's left goes to canvas -ext
+		const float new_left = -ext - kVRootX, d = left - new_left;
+		const float new_w = width + d + (1280.0f + ext - kVRootX) - (left + width);
+		// the right fade: at the screen's edge once the spawn is moved there (uw_spawn_try), else at the old right edge
+		// where the notes enter
+		g_fade_right = g_uw_spawn ? new_left + new_w : left + width;
+		reinterpret_cast<SetDimsFn>(kSetDims)(win, nullptr, new_w / sx, f32(win, kElementDims + 4), 0);
+		reinterpret_cast<SetPosFn>(kSetPos)(win, nullptr, new_left, f32(win, kElementPos + 4), 1);
+		int n = 0;
+		for (void *c = *reinterpret_cast<void **>(field(win, kElementFirstChild)); c && n < 32;
+		     c = *reinterpret_cast<void **>(field(c, kElementNextSibling)), ++n)
+			reinterpret_cast<SetPosFn>(kSetPos)(c, nullptr, f32(c, kElementPos) + d / sx, f32(c, kElementPos + 4), 1);
+		g_uw_win = win;
+		g_uw_spawn_logs = 0;
+		log("ultrawide: vocal window %.1f..%.1f -> %.1f..%.1f (root x, ext %.1f canvas units), %d children moved %.1f",
+		    left, left + width, new_left, new_left + new_w, ext, n, d / sx);
+	}
+
 	float edge_alpha(float x)
 	{
-		const float dl = kVLineL - g_win_left, dr = g_win_right - kVLineR;
+		const float right = g_fade_right < g_win_right ? g_fade_right : g_win_right;
+		const float dl = kVLineL - g_win_left, dr = right - kVLineR;
 		const float al = dl > 1.0f ? (x - g_win_left) / dl : 1.0f;
-		const float ar = dr > 1.0f ? (g_win_right - x) / dr : 1.0f;
+		const float ar = dr > 1.0f ? (right - x) / dr : 1.0f;
 		const float a = al < ar ? al : ar;
 		return a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
 	}
@@ -2212,7 +2395,7 @@ namespace
 		// touches the walls"): the stretch, clamped to the rectangle's inside plus kVFillOverlap into each wall; a stretch
 		// from the note's start begins at its left wall
 		float x0 = left + f->u0, x1 = left + (f->u1 - f->u0 < 0.5f ? f->u0 + 0.5f : f->u1);
-		const float lo = ix0 - kVFillOverlap, hi = ix1 + kVFillOverlap;
+		const float lo = ix0, hi = ix1;   // 2.14: the outline's outer box (note_inside), no overlap needed
 		x0 = x0 < lo ? lo : x0;
 		x1 = x1 > hi ? hi : x1;
 		if (x0 < g_win_left)   // the window clips the notes there; the root doesn't clip the fill
@@ -2222,7 +2405,8 @@ namespace
 		const float len = x1 - x0;
 		// 2.05 (user 2026-11-10: WoR's sung notes look blurred): up and down the fill covers the walls and a little
 		// beyond (kVFillOverlapY), its texture soft at those edges (tools/wor_vocals.py _fill_tex)
-		const float y0 = iy0 - kVFillOverlapY, y1 = iy1 + kVFillOverlapY;
+		// 2.14: the outline's box exactly; the texture adds the soft top / bottom and glow in the kVFillPad above / below
+		const float y0 = iy0, y1 = iy1;
 		if (len <= 0.0f || y1 <= y0)
 		{
 			set_alpha(e, 0.0f);
@@ -2271,7 +2455,8 @@ namespace
 				++band;
 			set_texture_keep_dims(e, kVFillTex[band]);
 		}
-		const float px0 = x0 - kVFillPad, plen = len + 2.0f * kVFillPad;
+		// 2.14: hard ends, so the sprite spans the stretch exactly along the note (the pad is above / below only)
+		const float px0 = x0, plen = len;
 		reinterpret_cast<SetPosFn>(kSetPos)(e, nullptr, px0, ym, 1);
 		// the length by SCALE (the sprite is 1 wide in the desc): the 1.93 test frames showed SetDims changes the field
 		// (46.2 in the log) but not the drawn quad (1 px ticks at each sung note's start); the phrase box grows by scale too.
@@ -2819,11 +3004,18 @@ namespace
 			if (!win)
 				return;
 			g_vns = ns, g_vwin = win, g_vwin_t = now();
+			uw_widen(win);
 			g_win_left = f32(win, kElementPos);
 			g_win_right = g_win_left + f32(win, kElementDims) * f32(win, kElementScale);
 			float l, w, c;
 			if (note_root(e, l, w, c))
 			{
+				if (g_uw_win == win && g_uw_spawn_logs < 6 && l > g_fade_right - 40.0f)
+				{
+					++g_uw_spawn_logs;          // where notes enter, to move the spawn to the screen edge
+					log("ultrawide: note %p enters at root x %.1f (w %.1f), window right %.1f, fade right %.1f, t %.3f",
+					    e, l, w, g_win_right, g_fade_right, now());
+				}
 				// the notes ignore the element alpha (band run 044314: full bright at the clip edge); their rgba's alpha
 				// byte is what draws: scaled here (the engine's colour changes reset it, re-applied the next frame)
 				const uint32_t rgba = *reinterpret_cast<uint32_t *>(field(e, kElementRgbaTarget));
@@ -2866,21 +3058,57 @@ namespace
 		// the one we wrote last is the DE's) and the colour gets DE alpha x fade
 		if (texture_of(e) == 0)
 		{
-			struct TextFade { void *e; uint8_t wrote, base; };
-			static TextFade cache[96] = {};
-			static int next = 0;
-			TextFade *c = nullptr;
+			// 2.14 (user 2026-12-02 on run 002213: "artifacts in the lyrics"; upcoming words missing right of the line):
+			// 96 entries reused round robin; the ultrawide window keeps far more elements alive (longer lookahead, kept to
+			// the screen's left edge), so live words were evicted and re-entered with our faded alpha (0 at the spawn edge)
+			// taken as the DE's. Now 512 entries, a new element takes the stalest one (unseen longest)
+			struct TextFade { void *e; double t; float x, a; uint8_t wrote, base; };
+			constexpr int kTextFades = 512;
+			static TextFade cache[kTextFades] = {};
+			static int live_evicts = 0;
+			const double tn = now();
+			TextFade *c = nullptr, *stale = &cache[0];
 			for (TextFade &t : cache)
+			{
 				if (t.e == e)
 				{
 					c = &t;
 					break;
 				}
+				if (t.t < stale->t)
+					stale = &t;
+			}
 			const uint8_t cur = static_cast<uint8_t>(rgba >> 24);
 			if (!c)
-				c = &cache[next++ % 96], c->e = e, c->base = cur, c->wrote = cur;
+			{
+				if (stale->e && tn - stale->t < 0.2 && live_evicts < 10)
+					++live_evicts, log("vocals: text fade cache full: evicting %p seen %.0f ms ago", stale->e, (tn - stale->t) * 1000.0);
+				c = stale, c->e = e, c->base = cur, c->wrote = cur;
+			}
 			else if (cur != c->wrote)
 				c->base = cur;
+			c->t = tn, c->x = x, c->a = a;
+			// 2.14 diagnostics: every 2 s (20 times), the live text elements (seen this last 0.1 s): root x, the DE's alpha,
+			// our fade
+			{
+				static double sum_t = 0.0;
+				static int sums = 0;
+				if (sums < 20 && tn - sum_t > 2.0)
+				{
+					sum_t = tn, ++sums;
+					char buf[1400];
+					int k = 0, live = 0;
+					for (const TextFade &t : cache)
+						if (t.e && tn - t.t < 0.1)
+						{
+							++live;
+							if (k < 1300)
+								k += snprintf(buf + k, sizeof(buf) - k, " %.0f:%u/%.2f", t.x, t.base, t.a);
+						}
+					buf[k] = 0;
+					log("vocals: text fades t %.1f, %d live (x:DE alpha/fade):%s", tn, live, buf);
+				}
+			}
 			const uint8_t want = static_cast<uint8_t>(c->base * a + 0.5f);
 			if (cur != want)
 				reinterpret_cast<SetRgbaFn>(kSetRgba)(e, nullptr, (rgba & 0x00ffffffu) | (static_cast<uint32_t>(want) << 24), 1);
@@ -2918,6 +3146,28 @@ namespace
 		}
 	}
 #endif
+
+	// 2.13 ultrawide (mock_ultrawide_v1 row 4: "SP glows fading at the screen edge"): the top glow and the one under the
+	// lyrics (children of the desc root, just -1, canvas x = pos + kVRootX) end short of the 16:9 right edge; wider than
+	// 16:9 each is stretched from its left end so its fade ends 40 units before the screen's right edge. Once per element.
+	void uw_glow_widen(void *e)
+	{
+		const float ext = ultrawide_ext();
+		if (ext <= 0.0f)
+			return;
+		const float sx = f32(e, kElementScale), w = f32(e, kElementDims) * sx;
+		const float x0 = f32(e, kElementPos) + kVRootX;
+		const float want = 1280.0f + ext - 40.0f - x0;
+		if (!(sx > 0.0f) || w > 1300.0f || want <= w + 1.0f)
+			return;
+		reinterpret_cast<SetDimsFn>(kSetDims)(e, nullptr, want / sx, f32(e, kElementDims + 4), 0);
+		static int logs = 0;
+		if (logs < 4)
+		{
+			++logs;
+			log("ultrawide: star power glow %p canvas x %.1f..%.1f -> ..%.1f", e, x0, x0 + w, x0 + want);
+		}
+	}
 
 	// the star power glow bands: fade in / out with the flag
 	void vocal_sp_glow(void *e, bool inverse = false)
@@ -2966,7 +3216,10 @@ namespace
 			else if (is_vocal_now(tex))
 				vocal_now(element, tex);
 			else if (tex == kVSpGlow || tex == kVSpGlow2)   // 2.12: the top glow and the one under the lyrics
+			{
+				uw_glow_widen(element);
 				vocal_sp_glow(element);
+			}
 			else if (tex == kWhiteTex)
 				vocal_phrase_marker(element);
 			else if (tex == kVSpFill)
@@ -3018,6 +3271,15 @@ namespace
 				}
 		if (!g_script_swaps_done)
 			script_swaps_try();
+		if (!g_uw_spawn_done)
+			uw_spawn_try();
+		if (g_uw_spawn)
+		{
+			// our widened vocal window live (its notes seen in the last 3 s): the screen's edge, else the engine's
+			const bool live = g_uw_win && g_uw_win == g_vwin && now() - g_vwin_t < 3.0;
+			g_uw_kill_note = live ? g_uw_kill_x : 0.0;
+			g_uw_kill_lyric = live ? g_uw_kill_x : 1e30;
+		}
 #ifdef WOR_DIAG_FILLS
 		watch_check(element, "after our hook, before update of");
 		g_element_update(element, edx);
@@ -3783,7 +4045,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.12 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.14 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

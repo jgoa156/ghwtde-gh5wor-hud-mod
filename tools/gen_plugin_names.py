@@ -194,6 +194,10 @@ def main():
             f'static const float kVNoteIn[{len(wor_vocals.NOTE_BANDS)}][4] = {{ '
             + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_interior(i)) + ' }'
                         for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
+            '// 2.14: each note band outline box (the sung fill covers it), fractions of the note sprite (left, right, top, bottom)',
+            f'static const float kVNoteOut[{len(wor_vocals.NOTE_BANDS)}][4] = {{ '
+            + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_outer(i)) + ' }'
+                        for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
             '// 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline',
             f'static const float kVFillIn[{len(wor_vocals.NOTE_BANDS)}][2] = {{ '
             + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_fill_span(i)) + ' }'

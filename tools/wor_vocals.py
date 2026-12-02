@@ -1223,7 +1223,8 @@ def global_sections(fx_text):
     assert n_fx == 4, n_fx
     return '\n'.join([wor, 'SectionInteger WoR_HUD_vocal_sp 0\n', 'SectionInteger WoR_HUD_get_ready 0\n',
                       'SectionInteger WoR_HUD_phrase_start 0\n', 'SectionInteger WoR_HUD_phrase_end 0\n',
-                      'SectionInteger WoR_HUD_phrase_ms 0\n'])
+                      'SectionInteger WoR_HUD_phrase_ms 0\n',
+                      'SectionInteger WoR_HUD_karaoke 0\n', 'SectionInteger WoR_HUD_karaoke_test 0\n'])
 
 def _globals_body(ours):
     if os.environ.get('WOR_NO_VGLOBALS'):          # bisect switch (2026-10-27 crash at vocals_create_highway)
@@ -1269,6 +1270,8 @@ SCRIPTS = (
     '\t\t:i $spawnscriptnow$$WoR_HUD_vocal_get_ready$$id$ = $WoR_HUD_vocal_get_ready$\n'
     '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_vocal_phrase_watch$\n'
     '\t\t:i $spawnscriptnow$$WoR_HUD_vocal_phrase_watch$$id$ = $WoR_HUD_vocal_phrase_watch$\n'
+    '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_karaoke_start$\n'                     # 2.13 karaoke (karaoke_scripts)
+    '\t\t:i $spawnscriptnow$$WoR_HUD_karaoke_start$$id$ = $WoR_HUD_karaoke_start$\n'
     '\t:i endif\n'
     '\t:i endfunction\n]\n\n'
     # the phrase box over the whole phrase (user 2026-11-07: "the precision bar needs to be the sum of all notes in the
@@ -1515,6 +1518,17 @@ PAINT_TEX = 'WoR_HUD_vpaint'
 # band (FILL_BANDS lower edges; the plugin picks by the stretch's length and lays the sprite FILL_PAD wider each side)
 FILL_BLUR = 1.5
 FILL_PAD = 3.0 * FILL_BLUR
+# 2.14 (user 2026-12-02 on run 001532: "when the note is filled it needs to be seemlessly ... it looks like a glowing
+# border with a yellow slightly different where it should be the same, also it should have no glow on the sides, only on
+# top and bottom"; then "no borders, it needs to perfectly blend in, really just fill the fuckin thing";
+# docs/mocks/mock_sung_fill_v1.png): the 2.08 fill sat inside the 2.07 rectangle, ~2 units short of the 2.12 outline on
+# every side, soft on all four edges, so the outline's walls showed round it as a dimmer ring. Now the sung stretch is
+# one opaque block over the outline's whole box (note_outer: the walls' outer half-brightness edges up and down, their
+# FILL_END_TH edge along the note), hard ends, and a soft top / bottom only: FILL_EDGE (sigma, anti-aliasing) plus a
+# glow FILL_GLOW sigma at FILL_GLOW_GAIN (WoR: ~2-3 px of glow above and below the sung bar at 720p). The sprite spans
+# the stretch exactly along x and FILL_PAD more above and below.
+FILL_EDGE, FILL_GLOW, FILL_GLOW_GAIN = 0.4, 1.6, 0.55
+FILL_END_TH, FILL_SIDE_TH = 0.1, 0.4                  # of the walls' peak alpha
 FILL_BANDS = [2 ** (i / 2) for i in range(19)]      # 1 .. 512 units
 FILL_TEXS = [f'WoR_HUD_vfill_{i}' for i in range(len(FILL_BANDS))]
 # the trail (WoR: the stretch just sung swells behind the now line, 23-28 units tall 8 units back, 22-24 at 30, 16-19
@@ -1590,7 +1604,9 @@ SPIKE_PX = 8                                  # texels a unit while drawing
 # texture (_spike), size s x WoR's 24 x 16 units (fit to the footage median: 0.95), dark pixels' alpha 1-(1-a)^shadow_k.
 # Placed by the fit: the sprite's top at canvas y `top`, its centre dx from our now line's x (ours 406.2 on the canvas;
 # the fit's centres 406.0 top, 406.75 bottom). Replaces SPIKE_BASE / RIM / RGB_K (kept for _spike_212b).
-SPIKE_NEEDLE = dict(s=0.95, shadow_k=3.0, top={'down': 62.75, 'up': 157.0}, dx={'down': -0.2, 'up': 0.55})
+# 2.13: run 020422 (1v) measured the top arrow 0.7 and the bottom 0.35 units higher than WoR from their lines (the
+# game draws sprites ~0.7 higher than the mock model): top 62.75 -> 63.45, bottom 157.0 -> 157.35.
+SPIKE_NEEDLE = dict(s=0.95, shadow_k=3.0, top={'down': 63.45, 'up': 157.35}, dx={'down': -0.2, 'up': 0.55})
 NOW_BOX = (NOW_BOX[0], NOW_BOX[1] + LINE_DY['top'], NOW_BOX[2], NOW_BOX[3] + LINE_DY['bottom'] - LINE_DY['top'])
 # 5. the green line's glow one-sided (NOW_G_HALO_PROF + WoR's glow minus 2.11's, by signed distance; out of the core)
 NOW_G_HALO_W = 56.0
@@ -1722,10 +1738,35 @@ def _paint_tex():
     return Image.fromarray(np.dstack([rgb, rgb, rgb, al]).astype(np.uint8), 'RGBA')
 
 
+_NOTE_OUTER = {}
+
+
+def note_outer(i):
+    """2.14: band i's outline box as fractions of the note sprite (left, right, top, bottom): along the note where the
+    texture's alpha falls to FILL_END_TH of its peak (the end walls' glow included), up and down where the walls' outer
+    flanks cross FILL_SIDE_TH (interpolated). The sung fill covers exactly this."""
+    import numpy as np
+    if i not in _NOTE_OUTER:
+        a = np.asarray(_note(i))[..., 3].astype(float) / 255.0
+        H, W = a.shape
+        pk = a.max()
+        xs = np.nonzero(a.max(0) >= FILL_END_TH * pk)[0]
+        col = a[:, (xs.min() + xs.max()) // 2]
+        th = FILL_SIDE_TH * col.max()
+        top = next(y for y in range(H) if col[y] >= th)
+        bot = next(y for y in range(H - 1, -1, -1) if col[y] >= th)
+        # sub-texel crossings (texel y covers [y, y + 1), its value at y + 0.5)
+        yt = top - 0.5 + (th - col[top - 1]) / (col[top] - col[top - 1]) if top > 0 else 0.0
+        yb = bot + 0.5 + (col[bot] - th) / (col[bot] - col[bot + 1]) if bot + 1 < H else float(H)
+        _NOTE_OUTER[i] = (xs.min() / W, (xs.max() + 1) / W, yt / H, yb / H)
+    return _NOTE_OUTER[i]
+
+
 def fill_height():
-    """the fill sprite's nominal height (canvas units): the rectangle's inside + FILL_OVERLAP_Y up and down"""
-    ih = (note_interior(0)[3] - note_interior(0)[2]) * NOTE_H_CANVAS * 32 / 17   # the inside's height, canvas units
-    return ih + 2 * FILL_OVERLAP_Y
+    """the fill's nominal height (canvas units): 2.14 the outline's box (note_outer) on the note sprite's nominal
+    height (NOTE_H_CANVAS x the tube's 32/17)"""
+    o = note_outer(0)
+    return (o[3] - o[2]) * NOTE_H_CANVAS * 32 / 17
 
 
 def _box_blur(n, length, pad, sigma):
@@ -1748,10 +1789,17 @@ def _fill_tex(i):
     FILL_BLUR units on all four edges, for band i's middle length; the sprite spans the box + FILL_PAD each side (the
     plugin lays it so). 2.05-2.07: one 16 x 64 texture, top / bottom FILL_SOFT smoothstep, hard ends."""
     import numpy as np
-    L = fill_mid(i)
-    w = 64 if L < 16 else 128 if L < 64 else 256 if L < 160 else 512
-    h = 64
-    al = np.outer(_box_blur(h, fill_height(), FILL_PAD, FILL_BLUR), _box_blur(w, L, FILL_PAD, FILL_BLUR))
+    # 2.14: opaque across (hard ends: the sprite spans the stretch exactly), soft above / below only (FILL_EDGE), with a
+    # glow (FILL_GLOW) there; one profile for every band (the band textures stay, the plugin still picks by length)
+    w, h = 16, 128
+    fh = fill_height()
+    y = (np.arange(h) + 0.5) / h * (fh + 2 * FILL_PAD) - FILL_PAD - fh / 2      # units from the box's middle
+    d = np.abs(y) - fh / 2                                                       # units outside the box (< 0 inside)
+    import math
+    edge = 0.5 * (1 - np.vectorize(math.erf)(d / (math.sqrt(2) * FILL_EDGE)))
+    glow = FILL_GLOW_GAIN * np.exp(-0.5 * (np.maximum(d, 0) / FILL_GLOW) ** 2)
+    col = np.clip(np.maximum(edge, glow), 0, 1)
+    al = np.repeat(col[:, None], w, 1)
     wh = np.full((h, w), 255.0)
     return Image.fromarray(np.dstack([wh, wh, wh, (al * 255).round().clip(0, 255)]).astype(np.uint8), 'RGBA')
 

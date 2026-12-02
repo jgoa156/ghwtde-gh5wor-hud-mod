@@ -118,8 +118,13 @@ GAMERTAG_TEX = 'WoR_HUD_gamertag_bg'
 # User 2026-10-22: they must touch, corrected for the thickness: the user's clip (1:15) showed a 22.5 px gap there at
 # 30, so 30 - 22.5 / 2 makes the borders meet at the bottom edge.
 SEP = 22.0                              # 19 -> 22 (user 2026-10-22): the borders, lowered (wor_1g.BORDER_DY), must not touch
-SEP3 = 3.4                              # 15.0 -> 3.4 with K3 (user approved mock_vocal_cal_v1 A, 2026-11-10)
-K3 = 0.945                              # 3 instrument highways drawn 0.945 as wide (WoR b020: rings 95 px apart vs
+SEP3 = 0.0                              # 15.0 -> 3.4 with K3 (user approved mock_vocal_cal_v1 A, 2026-11-10); 3.4 -> 0.0
+                                        # with K3 0.915 (2.13, mock_hw3_padding_v1, user "Start the plan" 2026-11-30): WoR
+                                        # full-band video, 60 frames: outer strike gems' centres -+405 from 640 (ours 411.1)
+K3 = 0.915                              # 0.945 -> 0.915 (2.13): the same 60 frames put WoR's gems 61.3 / 61.35 / 60.95
+                                        # apart on the 3 highways vs our 63.2 (x 0.968); the video's scale checked on the
+                                        # now line + vocal meter's right edge (both within 0.5 unit). Before (2.08):
+                                        # 0.945 (WoR b020: rings 95 px apart vs
                                         # our 100.5; at 1.0 + SEP3 15 the outer corners sat ~9 units outside 16:9),
                                         # by the gem container's Scale.x about the highway centre (local x 640), so
                                         # highway, gems, nowbar, strings, sidebars and FX narrow together.

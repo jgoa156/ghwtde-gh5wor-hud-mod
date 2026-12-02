@@ -165,8 +165,8 @@ def run(name, parts, a, out):
             sets += [('Graphics', 'ResolutionX', str(int(w))), ('Graphics', 'ResolutionY', str(int(h)))]
         if getattr(a, 'sp_states', False):   # fixed star power states (build.py WoR_HUD_test_sp_states)
             sets.append(('WoR_HUD', 'TestSPStates', '1'))
-        if getattr(a, 'static_vocals', False):   # karaoke-style "Static" vocal view (build.py WoR_HUD_test_static_vocals)
-            sets.append(('WoR_HUD', 'TestStaticVocals', '1'))
+        if getattr(a, 'karaoke', False):   # 2.13 karaoke vocal view (build.py WoR_HUD_test_karaoke, tools/wor_karaoke.py)
+            sets.append(('WoR_HUD', 'TestKaraoke', '1'))
         # muted runs (user 2026-11-07: "just mute the game"): the DE's stream mute (the ini is restored afterwards)
         # and the game's own Windows audio session muted while it runs (mute_game), nothing else on the PC
         sets.append(('Audio', 'MuteStreams', '1'))
@@ -327,7 +327,7 @@ def main():
     ap.add_argument('--every', type=int, default=0)      # seconds between frames (0 = SHOT_EVERY)
     ap.add_argument('--play', type=int, default=0)       # seconds of gameplay from the plugin's marker, then kill
     ap.add_argument('--native', action='store_true')     # windowed borderless at the screen's size (no stretching)
-    ap.add_argument('--static-vocals', action='store_true')   # user 2026-11-30 "test karaoke mode": Static vocal view
+    ap.add_argument('--karaoke', action='store_true')   # 2.13 karaoke vocal view (replaces --static-vocals)
     ap.add_argument('--sp-states', action='store_true')  # 25/45/70/100 % then deploy, every 28 s (compare_wor.py)
     ap.add_argument('--bulb-cycle', action='store_true')   # band line-ups: every bulb in turn with its popup
     ap.add_argument('--from', dest='shot_from', type=int, default=0)   # seconds after the launch for the first frame (0 = SHOT_FROM)

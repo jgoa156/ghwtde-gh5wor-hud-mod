@@ -1,4 +1,27 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~20:15 local, branch fix/vocal-fill-inside-note, HUD 2.17a built + installed + committed locally; run 200742 (2.17): 4.2 glows to the edges OK, sung bar 16.45 -> 15.4, the particle fix never ran (gate) -> 2.17a fixes the gate, NOT seen in game)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~20:30 local, branch fix/vocal-fill-inside-note, HUD 2.17a built + installed + committed locally; run 202444 (2.17a): **K verified**, the kick spikes centred (px 1279.5 vs 1280) and inside the pads; 2.17 G + S seen in run 200742; every user-flagged item of 0.0-new now seen in game)
+
+## 0.0-new3 (2026-12-02 ~20:30): run 202444 (2.17a): K VERIFIED
+
+- **Run band-20261202-202444** (2.17a, 3g1v, `--play 30 --every 5`, user "Yes, run 30 s"; no full-screen app, the
+  done flag deleted first): 6 frames t031..t056, foreground 12/12, save restored (3 files, verified: True), the run's
+  INI sha1 0945ccda3467, the game closed. Plugin log "wor_hud_fixes 2.17a" (installed asi b083674e, re-checked 20:30).
+- **K works.** Log: "particles: material 67ab99e5 (sys_Particle_Elipse01) in gem container 44663160 (p3) scale x
+  0.915: pos x 640.0 -> 585.6, start scale x 10.450 -> 9.562" (the kick's ring; the `Kickhit01` spikes came after
+  the 6-line log cap, and t037 below shows them scaled too); the note-hit embers (cdb2d1a9 / fe19a9a7 / 6710f81d)
+  "pos x 506.2 -> 463.2" = the red lane (54.4 + 463.2 = canvas 517.6 = px 1096.4; the red gem measures 1096.1). Also
+  scaled: `sys_Particle_lnzflare02` (3a9a5d3e, the DE's star-earned flare) at local (66, 20) under two children of
+  gem containers (parents 450855f5 / ac6bf0c0, unnamed): 66 -> 60.4, the same correction (~8 px).
+- **t037 caught a kick hit**: spikes px 1055..1504, mid 1279.5 (gems 1052..1508, mid 1280; the mock predicted
+  1057..1503); each lane's spike centroid within 3.5 px of its gem (1092.8 / 1190.4 / 1276.5 / 1370.1 / 1465.5 vs
+  1096 / 1188 / 1280 / 1372 / 1464). Nothing outside the right rail any more. Sheet `docs\mocks\run_2.17a_kick.png`
+  (2.16c 131848 t059 over 2.17a 202444 t037).
+- Flames on all three highways sit on their gems (t037 / t042 / t052: yellow, blue, red, the cyan star power one at
+  t056). Embers spread both ways from the flame on the right highway (t042); on the middle highway they spill mostly
+  right of the red lane (the leftmost), and some fly outside the left rail (particles aren't clipped). Their drift is
+  the particle system's own velocity; the spawn point is now exact. Not compared against WoR frame by frame.
+- **2.16d seen** (WoR's rail sprites whole, the cut dropped): t056, drums in star power: no halo outside either rail
+  of the middle highway, flat venue beyond a few px (0.4 item 1 closed).
+- G and S unchanged from 2.17 (data and glow code the same; log lines identical to run 200742).
 
 ## 0.0-new2 (2026-12-02 ~20:15): run 200742 (2.17); 2.17a built + installed
 
@@ -24,7 +47,7 @@
   systems created are logged ("particles: created material ... parent ... pos ... gem container scale x ...").
   Next run: expect "scale x 0.915" lines and kick spikes centred px 1280.
 
-## 0.0-new (2026-12-02 ~15:15; BUILT as 2.17 ~19:40): three findings, mocked, approved, built, NOT seen in game
+## 0.0-new (2026-12-02 ~15:15; BUILT as 2.17 ~19:40): three findings, mocked, approved, built; G + S seen in run 200742, K (2.17a) in run 202444
 
 **User ~19:30: "All three, glows B".** Built + installed as 2.17 (0.1); offline tests on 2.17 pass **25 / 25**
 (~19:44). The fill texture checked in `build\preview\WoR_HUD_vfill_10.png`: the glow peaks at alpha 88 (0.35) at the
@@ -373,8 +396,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   `mock_sung_bar_v1.png`; built + installed ~19:35-19:41, NOT seen in game; 0.0-new): `particle_fix` scales pos.x
   and the x scales of particle systems inside a gem container by its Scale.x (K); `uw_glow_widen` variant B (G);
   `FILL_GLOW_GAIN` 0.55 -> 0.35 (S). Log line "wor_hud_fixes 2.17". Seen in run 200742 (0.0-new2): G and S yes,
-  K never ran. **2.17a** (plugin only, ~20:11, NOT seen in game): K's correction no longer behind `any_star_bar()`;
-  logs the first 4 particle systems created (material, parent, pos, container scale). Log line "wor_hud_fixes 2.17a".
+  K never ran. **2.17a** (plugin only, ~20:11; seen in run 202444, 0.0-new3: K works): K's correction no longer
+  behind `any_star_bar()`; logs the first 4 particle systems created (material, parent, pos, container scale). Log
+  line "wor_hud_fixes 2.17a".
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -454,8 +478,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 - 2.15 / 2.15a were seen in runs 034326 and 053641 (0.0b). 2.16 was seen in run 110407 and 2.16a in run 115533,
   both with the venue (0.0-prev2, 0.0-prev3): every 2.16 item checked OK but 4.19. 2.16b was seen in run 121532
   (full song, 0.0-prev): its cut changed nothing outside the rails; the halo is the DE's side glow. **2.16c (hides
-  it) was seen in run 131848 (0.0): 4.19 fixed.** Every approved polish item is now verified in game but 4.2
-  (0.0-new G: the ultrawide glows still end at px ~2420, the one under the lyrics starts at px ~560).
+  it) was seen in run 131848 (0.0): 4.19 fixed.** 4.2 (0.0-new G) was the last polish item: fixed in 2.17, seen in
+  run 200742. **Every approved polish item is now verified in game**, and so are the user's three 0.0-new findings
+  (K in run 202444, 0.0-new3).
 - Still true from before:
   - The 2.12c needle arrows show (runs 020138, 020422). The 2.13 arrows were lowered and not re-measured.
   - The 2.13 padding has been in every 3g1v run since 141649, not re-measured against WoR.
@@ -477,7 +502,7 @@ approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new.) **New, not mocked:** our note outlines are 14.6
    tall vs WoR's ~13.7; mock shorter notes, or leave it? And the sung bar's last ~0.8 over its outline
    (FILL_SIDE_TH 0.4 -> 0.5, 0.0-new2): tighten it, or keep 2.14's seam setting?
-3. Another 30 s run to see 2.17a (K)?
+3. (Answered ~20:24: "Yes, run 30 s": run 202444, K verified, 0.0-new3.)
 4. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
 
@@ -516,11 +541,9 @@ Still open:
 
 ### 0.4 Next steps, in order, once allowed
 
-1. (Done: 4.19 fixed in 2.16c and seen. 2.16d dropped the texture cut, not seen in game: the user said no live
-   test. The next run of any kind shows it; look outside the rails in star power: flat venue beyond a few px.)
-   2.17 was seen in run 200742 (0.0-new2): G OK, S 15.4, K never ran. **2.17a (K's gate) is not seen**: the next
-   30 s 3g1v run, if the user allows one, checks the "particles:" log lines and the kick / ember positions (a kick
-   hit has to fall on a frame time: `--every 2` gives more chances).
+1. (Done: 4.19 fixed in 2.16c and seen; 2.16d seen in run 202444 t056, flat venue outside the rails. 2.17 seen in
+   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) Nothing built is unseen now. Open
+   choices are the user's (0.3 item 2: note height, FILL_SIDE_TH).
 2. The precise comparison with the user's recording (0.3 item 4), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
@@ -816,6 +839,7 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-121532 | 2.16b | 3g1v | full song, `--every 5`, 37 frames t090..t270 (user recorded the screen): 4.19's halo unchanged by the cut, found to be the DE's side glow (2.16c) |
 | band-20261202-131848 | 2.16c | 3g1v | `--play 30 --every 5`, 6 frames t034..t059, foreground 10/10, save restored (verified), INI unchanged: **4.19 fixed** (no halo outside the rails, no 16:9 edge; sheet `docs\mocks\run_2.16c_rail_halo.png`) |
 | band-20261202-200742 | 2.17 | 3g1v | `--play 30 --every 5` (user "Yes, run 30 s"), 6 frames t030..t055, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: **G works** (t055; sheet `docs\mocks\run_2.17_glows.png`), **S 16.45 -> 15.4**, **K never ran** (gated on any_star_bar(), null in band mode) -> 2.17a | rim (`docs\mocks\run_2.15a_star_socket.png`) |
+| band-20261202-202444 | 2.17a | 3g1v | `--play 30 --every 5` (user "Yes, run 30 s"), 6 frames t031..t056, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: **K works** (log "pos x 640.0 -> 585.6"; t037 kick spikes 1055..1504, mid 1279.5; sheet `docs\mocks\run_2.17a_kick.png`), flames on their gems on all 3 highways, 2.16d OK in star power (t056) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

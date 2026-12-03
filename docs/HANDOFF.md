@@ -1,4 +1,67 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~21:35 local, branch fix/vocal-fill-inside-note, **HUD 2.18 SEEN in game: run 212901, the whole of Deadbolt with sound**: the note outline matches WoR (13.75 / hole 5.92 / walls 3.93); the sung bar is 14.20, +0.45 over its outline vs WoR's +0.2 (open, 0.0-new6). **Deadbolt loads its notes through AutoLaunch**: the final v1 tests can use it (`--song deadbolt`))
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~22:15 local, branch fix/vocal-fill-inside-note, **"final stretch" (0.0-new7): YOU ROCK sound fixed in code (not built); mocks waiting for the user's OK: star power needle, vocal blur, native star burst, vocal 370 ms timing plan. No runs until those are built; then 3g1v + 1v, 30 s, muted, Deadbolt**. HUD 2.18 seen in run 212901 (whole Deadbolt, with sound))
+
+## 0.0-new7 (2026-12-02 ~22:15): the "final stretch" list: findings, YOU ROCK fix (code), four mocks for approval
+
+- **User ~21:40, verbatim intent:** (1) "the needle in the star power tube shouldnt be as visible when star power is
+  loaded, not sure if it goes behind the loaded charge, check in WOR footage"; (2) "vocal notes are indeed having a
+  delay when filling the notes, also I think there's too much blur on hitting notes"; (3) "its crucial that we solely
+  play the YOU ROCK SFX from WOR and completely mute the WT one" (then: "we already have the WOR you rock sfx, you only
+  need to NOT PLAY the WT one and ONLY play the WOR one"); (4) "for the next runs we need full band and vocal only,
+  30s max and muted, and only run after we fixed those 3 points"; (5) the star-earned "blow up" looks pixelated, "the
+  previous GH5 effect was more functional, should we fix ours to completely recreate WOR (investigate WOR files if
+  necessary) or just revert to GH5?" (Claude recommended the native WoR recreation; mock below.)
+- **(3) YOU ROCK sound, root cause + fix (in `tools\wor_yourock.py`, NOT built yet).** GuitarEvent_SongWon_Spawned's
+  bytecode fires `SoundEvent event = You_Rock_End_SFX` AFTER `Create_HandsOfGod` returns (symbol order: Create_HandsOfGod
+  text = winner_text at 2770, the SoundEvent at 2788), so 10-30's `stopsoundevent You_Rock_End_SFX` inside our
+  create_exploding_text ran before the stock sound started: World Tour's played over WoR's. The stock container
+  (`scripts\game\audio\global_sound_events.qb`: priority 50, front_end, norepeatfor 0.1, stop_oldest, limit 1,
+  playsound, sounds [{You_Rock vol 4.5}]; fired only by GuitarEvent_SongWon_Spawned) is now redefined in our QB with
+  WoR's sound (`WoR_HUD_you_rock`, vol 4.5): data, not a script (the comet-table precedent), so the game's own YOU ROCK
+  moment plays WoR's sound and never World Tour's. The early stop + SoundEvent in create_exploding_text are gone. Backup:
+  `WoR_HUD_yr_sound_guard`, spawned from WoR_HUD_Create_HandsOfGod (WoR theme), from the next frame for 120 frames stops
+  `You_Rock` if it plays and then plays WoR's (only if WoR's isn't already playing: never twice), and logs whether WoR's
+  plays. **Side effect:** every You Rock theme now plays WoR's sound (the container is global). Verifying needs a run
+  that reaches the song's end (a 30 s run doesn't).
+- **(1) Needle.** WoR's `uidesc_hud_sidebar_starpowermeter` draws the marker (SB_TubeNeedle01) at rgba
+  (128,128,128,125), z 0.4, OVER the fills (0.2) and the fudge hider (0.3): it is in front of the charge in WoR too, but
+  grey at half opacity, so it barely shows. Ours (`tools\wor_1g.py` sp_marker) is opaque white. Mock
+  `docs\mocks\mock_sp_needle_v1.png` (preview_hud render at 30 / 50 / 80 %, now vs WoR's rgba). Fix: sp_marker rgba
+  (128,128,128,125); check the band tubes (wor_mp / plugin copies) pick it up.
+- **(2a) Vocal blur.** The sung bar's swell (SWELL_FW 28 -> 14 units FWHM over 55 -> 100 behind the line, 4.9) is the
+  "too much blur": WoR's sung bar stays crisp with a thin glow (wor720s s115). Mock `docs\mocks\mock_vocal_blur_v1.png`
+  (run 212901 t170 / t165 / t151): A = no swell, only the fill's own glow (sigma 1.6 at 0.27; recommended, matches WoR);
+  B = a small swell (FWHM 20 easing to nothing by 70 units back). Mock artefacts: a jagged lower edge, faint traces
+  where the halo was cut. A would make the separate FILL_GLOW_GAIN retune (0.0-new6) a smaller question (re-measure
+  after).
+- **(2b) Vocal delay = the 370 ms open question, now answered by the user.** The engine scores a note ~370 ms (118
+  root units) before it reaches our now line (1.97, band run 064243); `kVEngineLead` (plugin, wor_hud_fixes.cpp ~1644 /
+  2178) holds the fill back that long so it lines up at the line. So the whole vocal highway runs ~370 ms behind the
+  audio, and a singer following our line would be scored late. Plan (no layout change): move note_scale (and the lyric
+  container `lyrics`, if its words are placed relative to it) 118 root units left so a note reaches our line when the
+  engine scores it; kVEngineLead -> 0; the notes' entry moved 118 units right with the existing span patch
+  (kVocalSpanUnits 865 + timespan by the same factor, speed kept; today only on ultrawide) so they still come in at
+  the screen's right edge; the left kill (note_scale x 0) then sits 118 units further left, past the clip. Unknowns:
+  how the engine places lyrics (root or container), karaoke mirror (`tools\wor_karaoke.py`). Verify with a plugin log
+  line per engine note start (song note c7f8 changes: that note's left x in root; target = the line, 118 ± 5; today
+  ~236).
+- **(5) Star burst.** The current burst (`tools\wor_star_burst.py`, frames lifted from WoR footage) carries WoR's own
+  star as a pale ghost, a hard black cut on the left (WoR's score box), compression smear, and washes to a white blob
+  over a bright venue. WoR's `son_of_HUD_animate_star_meter_flames` (ghwor-extract\dec\guitar_events.txt): two
+  Mat_Meter_Wibble_Glow sprites (SB_Tubeglow02, rgba 255,200,64, dims 228 / 128, z 12 / 13, alpha 1 over 0.1 s from
+  +0.1, 0 over 0.3 s), `create2dparticlesystem` x3: lnzflare02 (LNZFlare; 255,255,128 -> 255,128,0,0; scale
+  0.25 -> 1; radius 6; rate 0.0015; velocity 12.1; friction 0,24; time 0.1; destroyed at +0.1), Spark01 (255,200,0 ->
+  white clear; 0.5 -> 1.5; rate 0.005; time 0.25), Spark01 streaks (white -> black; 1.5 -> (5.5, 0.15); rate 0.01;
+  time 0.15; z -1), sound Audio_Powers_Star_Acquire at +0.1. **The DE has create2dparticlesystem with the same
+  parameter set and ships `sys_Particle_Spark01_sys_Particle_Spark01` in hud_sh.pak** (its own guitar_events /
+  guitar_starpower / vocals_highway_fx use it); the lnzflare02 material is only in FadeToBlack_anims.pak (not a
+  gameplay pak) and Mat_Meter_Wibble_Glow is absent. Native port: the two Spark01 systems as WoR's exact calls, the
+  glows as Add sprites on WoR's SB_Tubeglow02 (e729574d, 64 px), the flare burst as sprites on WoR's LNZFlare
+  (03211f3e, 128 px). Mock `docs\mocks\mock_star_burst_native_v1.png` (+ `_1to1`): WoR footage | ours now | native,
+  simulated in Python (particle units guessed and tuned to the footage: velocity per frame at 60 fps, flare size =
+  its 128 px, sparks 32): the look and timing, not the engine's exact particles. Plugin 1.87's swap of
+  Star_Meter_Sparks01 stays, its target script changes.
+- **Next:** the user approves / adjusts the mocks -> build (needle, blur, burst, timing, YOU ROCK) -> offline tests
+  -> runs 3g1v + 1v (`--song deadbolt --play 30 --every 5`, muted, pre-checks) -> verify save / INI -> HANDOFF + commit.
 
 ## 0.0-new6 (2026-12-02 ~21:35): runs 212711 + 212901 (2.18 on Deadbolt, with sound): notes OK, bar +0.25 too tall
 

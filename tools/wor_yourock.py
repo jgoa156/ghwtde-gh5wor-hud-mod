@@ -93,13 +93,50 @@ YR_EVENT = 'WoR_HUD_YouRock'
 # stops it first, and ours plays at the DE's loudness
 YR_STOCK_EVENT = 'You_Rock_End_SFX'
 YR_SOUND_DB = 4.5
-YR_EVENT_SECTION = (f'SectionStruct {YR_EVENT}_container\n{{\n\tStructHeader\n\t{{\n\t\tStructInt default_priority = 50\n'
-                    '\t\tStructQBKey default_buss = front_end\n\t\tStructFloat norepeatfor = 0.10000000149011612\n'
-                    '\t\tStructQBKey instancemanagement = ignore\n\t\tStructInt instancelimit = 1\n'
-                    '\t\tStructQBKey command = playsound\n\t\tStructQBKey randomness = None\n\t\tStructArray sounds\n'
-                    f'\t\t{{\n\t\t\tArrayStruct\n\t\t\t[\n\t\t\t\tStructHeader\n\t\t\t\t{{\n\t\t\t\t\tStructQBKey {YR_SOUND}\n'
-                    f'\t\t\t\t\tStructFloat vol = {YR_SOUND_DB}\n'
-                    '\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n}\n')
+
+def _event_container(name, management='ignore'):
+    return (f'SectionStruct {name}_container\n{{\n\tStructHeader\n\t{{\n\t\tStructInt default_priority = 50\n'
+            '\t\tStructQBKey default_buss = front_end\n\t\tStructFloat norepeatfor = 0.10000000149011612\n'
+            f'\t\tStructQBKey instancemanagement = {management}\n\t\tStructInt instancelimit = 1\n'
+            '\t\tStructQBKey command = playsound\n\t\tStructQBKey randomness = None\n\t\tStructArray sounds\n'
+            f'\t\t{{\n\t\t\tArrayStruct\n\t\t\t[\n\t\t\t\tStructHeader\n\t\t\t\t{{\n\t\t\t\t\tStructQBKey {YR_SOUND}\n'
+            f'\t\t\t\t\tStructFloat vol = {YR_SOUND_DB}\n'
+            '\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n}\n')
+
+
+# 2026-12-02 (user: "NOT PLAY the WT one and ONLY play the WOR one"): GuitarEvent_SongWon_Spawned's bytecode (symbols in
+# order: ... Create_HandsOfGod text = winner_text, SoundEvent event = You_Rock_End_SFX ...) fires the stock event AFTER
+# Create_HandsOfGod returns, so the 10-30 stop inside our create_exploding_text ran before the stock sound started and
+# World Tour's YOU ROCK played over WoR's. Now the stock event's own container is redefined in our QB (data, not a
+# script: the comet table / download_LevelZoneArray precedent) to play WoR's sound, so the game's own YOU ROCK moment
+# plays WoR's and never World Tour's (every You Rock theme). WoR_HUD_yr_sound_guard backs it up if the engine kept the
+# stock container: one frame later World Tour's sound (You_Rock) is stopped and WoR's played through our own event.
+# The stock container (scripts/game/audio/global_sound_events.qb): priority 50, front_end, norepeatfor 0.1, stop_oldest,
+# limit 1, playsound, sounds [{You_Rock vol 4.5}]: only the sound changes. Only GuitarEvent_SongWon_Spawned
+# (guitar_events.qb) fires it.
+YR_STOCK_SOUND = 'You_Rock'
+YR_EVENT_SECTION = _event_container(YR_EVENT) + '\n' + _event_container(YR_STOCK_EVENT, 'stop_oldest')
+# Acts only while World Tour's sound is actually playing (never on "WoR's not started yet": that would play it twice).
+YR_GUARD = (
+    'Script WoR_HUD_yr_sound_guard [\n'
+    '\t:i $wait$${\n\t\tStructInt 1\n\t\tStructQBKey gameframe\n\t}$\n'
+    '\t:i while \n'
+    f'\t\t:i if $issoundplaying$${{StructQBKey {YR_STOCK_SOUND}}}$\n'
+    f'\t\t\t:i $StopSound$${{StructQBKey {YR_STOCK_SOUND}}}$\n'
+    '\t\t\t:i $printf$%s("WoR_HUD: YOU ROCK: World Tour sound was playing, stopped")\n'
+    f'\t\t\t:i if NOT $issoundplaying$${{StructQBKey {YR_SOUND}}}$\n'
+    f'\t\t\t\t:i $SoundEvent$${{StructQBKey event = {YR_EVENT}}}$\n'
+    '\t\t\t\t:i $printf$%s("WoR_HUD: YOU ROCK: WoR sound played by the fallback")\n'
+    '\t\t\t:i endif\n'
+    '\t\t:i endif\n'
+    '\t\t:i $wait$${\n\t\t\tStructInt 1\n\t\t\tStructQBKey gameframe\n\t\t}$\n'
+    '\t:i loop_to %i(120)\n'
+    f'\t:i if $issoundplaying$${{StructQBKey {YR_SOUND}}}$\n'
+    '\t\t:i $printf$%s("WoR_HUD: YOU ROCK: WoR sound playing")\n'
+    '\t:i else \n'
+    '\t\t:i $printf$%s("WoR_HUD: YOU ROCK: WoR sound NOT playing")\n'
+    '\t:i endif\n'
+    '\t:i endfunction\n]\n')
 
 
 def you_rock_sound(out_dir):
@@ -287,16 +324,9 @@ def ported_scripts():
             # our converted WoR title font; the text in capitals ("YOU ROCK!" as in WoR; the DE passes "You Rock!")
             assert body.count('$fontgrid_title_a1$') == 1, 'create_exploding_text: font changed'
             body = body.replace('$fontgrid_title_a1$', f'${TITLE_FONT}$')
-            # WoR plays its YOU ROCK sound as the sequence starts (audio_ui_gameplay_play_you_rock_sfx)
-            # (sound OFF: $playsound$ of our pak sound froze the game at YOU ROCK twice, with and without an ID3 tag)
-            if YR_SOUND_PLAY:
-                # AFTER the script's default-parameter block (${ ... }$): a line above it voided the defaults
-                # (parent, text, placement) and froze the game at YOU ROCK (2026-10-11, twice)
-                d0 = body.index('${')
-                assert not body[:d0].strip(), 'create_exploding_text: no leading default block'
-                d1 = body.index('\n\t}$', d0) + len('\n\t}$')
-                body = (body[:d1] + f'\n\t:i $stopsoundevent$${{StructQBKey {YR_STOCK_EVENT}}}$'
-                        f'\n\t:i $SoundEvent$${{StructQBKey event = {YR_EVENT}}}$' + body[d1:])
+            # WoR plays its YOU ROCK sound as the sequence starts (audio_ui_gameplay_play_you_rock_sfx). 2026-12-02: no
+            # longer here (it played WoR's, then the stock event played World Tour's on top): the stock event itself
+            # now plays WoR's sound (YR_EVENT_SECTION), backed by WoR_HUD_yr_sound_guard
             k = body.index('\t:i $FormatText$$checksumname$ = $cont_id$')
             body = (body[:k] + '\t:i $GetUpperCaseString$%GLOBAL%$text$\n\t:i %GLOBAL%$text$ = %GLOBAL%$uppercasestring$\n'
                     + body[k:])
@@ -356,6 +386,8 @@ WRAPPER = (
     '\t\t:i return\n'
     '\t:i endif\n'
     '\t:i $destroy_all_exploding_text$\n'
+    # the stock You_Rock_End_SFX fires right after this script returns: the guard checks it a frame later
+    + ('\t:i $spawnscriptnow$$WoR_HUD_yr_sound_guard$\n' if YR_SOUND_PLAY else '')
     # WoR clears the highway and HUD before YOU ROCK (v0.48 video: ours showed them for ~0.8 s): faded out here
     + ''.join(f'\t:i if $ScreenElementExists$$id$ = ${e}$\n\t\t:i ${e}$.$se_setprops$$alpha$ = %f(0.0)$time$ = %f(0.2)\n'
               '\t:i endif\n' for e in HIDE_ON_YOU_ROCK) +
@@ -379,7 +411,8 @@ WRAPPER = (
 
 
 def scripts():
-    return WRAPPER + '\n' + FLIPBOOK + '\n' + ported_scripts() + ('\n' + YR_EVENT_SECTION if YR_SOUND_PLAY else '')
+    return (WRAPPER + '\n' + FLIPBOOK + '\n' + ported_scripts() +
+            ('\n' + YR_GUARD + '\n' + YR_EVENT_SECTION if YR_SOUND_PLAY else ''))
 
 
 def load_script():

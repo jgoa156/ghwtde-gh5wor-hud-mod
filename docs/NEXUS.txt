@@ -8,7 +8,7 @@ Installation instructions
 
 1. Open the folder that has GHWT_Definitive.exe.
 2. Extract the zip there (DATA\MODS\WoR_HUD, the DATA\PAK files, wor_hud_fixes.asi, ghwtde_ultrawide.asi and .ini, dinput8.dll). If you already have an ASI loader (dinput8.dll), keep yours.
-3. Start the game, then Options > HUD Theme > "Guitar Hero: Warriors of Rock". Gem Theme = Warriors of Rock gives the full WoR look; the WoR highway border also shows with the other stock gem themes.
+3. Start the game, then Options > HUD Theme > "Guitar Hero: Warriors of Rock" (the other menus it adds a choice to are listed below). Gem Theme = Warriors of Rock gives the full WoR look; the WoR highway border also shows with the other stock gem themes.
 4. Optional, the WoR shader look: copy the contents of "Optional - ReShade (WoR shaders)" next to GHWT_Definitive.exe. Already have ReShade? Keep your d3d9.dll and ReShade.ini, copy only GHWoRHudModPreset.ini, ghwt_bgfx.addon32 and the shaders, and pick the preset in the ReShade overlay (Home key).
 5. Updating from a beta: extract over it. If ghwtde_ultrawide.addon32 is still in the game folder, delete it.
 
@@ -16,7 +16,7 @@ To uninstall, delete DATA\MODS\WoR_HUD, DATA\PAK\hud_ghwor.pak.xen, wor_hud_ui.p
 Main features
 
 * WoR's rock meter (LED needle) and star power tube on the highway border, at each highway's angle in every layout.
-* WoR's score box: score with thousands separators, note streak, gold star meter with WoR's star burst, multiplier badge and streak lights.
+* WoR's score box: score with thousands separators, note streak, gold star meter with WoR's star burst, the xN multiplier and streak lights.
 * Star power like WoR's: smooth animated fill, charged glow, Tesla arc on the gems, the teal highway, the burst and lightning.
 * Vocals in the WoR style: WoR's meter panel, phrase box and grade flip (SLOPPY! to EXCELLENT!), WoR-style notes that fill as you sing, the green lightning now line (cyan in star power), WoR's lyric band, font and colours, and the star power star and fireball only while you sing.
 * Band, face-off, pro face-off and battle laid out like WoR: each player's tubes on their own highway, versus score boxes in WoR's colours, battle power-up slots on the rail.
@@ -24,6 +24,26 @@ Main features
 * WoR's menus: helper pills, popups, pause screen, failed / song ended box, loading screen with the spinning load ball, and the whole YOU ROCK sequence with its sound.
 * Ultrawide screens: GHWT:DE Ultrawide Fix 1.3 is included; the HUD, vocal highway and menus are drawn right on 21:9 (the vocal strip runs the full width). Nothing changes at 16:9.
 * Optional ReShade preset for the WoR look, with an add-on that keeps the effects off the HUD and highway.
+
+Options it adds to the game's menus
+Each of these gets a "Guitar Hero: Warriors of Rock" choice; pick it in each one you want, the others stay as you set them:
+
+* HUD Theme: the whole gameplay HUD (also switches on WoR's star power highway effect, the 6th star and the career rock needle).
+* Helper Pill theme: the button prompts at the bottom of the menus.
+* Loading Screen theme: WoR's loading art, plate and spinning load ball.
+* Menu Popup theme: WoR's popup frame, title banner and selection bar.
+* Pause Menu theme: WoR's pause screen over the gameplay.
+* You Rock theme: WoR's YOU ROCK sequence and sound.
+
+There are no on / off switches for single features: each one comes with its theme choice. With Star Power Activation SFX left on "HUD Theme Dependent", the WoR HUD plays Band Hero's star power sounds (the same as WoR's); a sound you picked yourself stays. Ultrawide settings are in ghwtde_ultrawide.ini, not in the menus.
+
+What it does not do
+
+* No badges.
+* Drum fill sections: WoR's animated fill line isn't reproduced; the game's own fill streaks are coloured WoR's purple instead.
+* The highway itself (its shape and surface) is the game's: only its border, metal tint and star power effects are WoR's.
+* The venues, crowd and band animations are the game's; the HUD and menus are what change.
+* The vocal star power star and fireball were tested with the game's bot singing on pitch; how they behave when you sing off pitch on a real mic hasn't been checked.
 
 Requirements
 

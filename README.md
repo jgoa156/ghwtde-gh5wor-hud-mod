@@ -50,7 +50,9 @@ sources in `addon\deps`, see `addon/README.md`).
 
 ## Layout
 
-- `build.py`: builds, installs and packages the mods.
+- `build.py`: builds, installs and packages the mods; `main()` runs the stages in order (`stage_sources`,
+  `stage_descs`, `stage_theme_row`, `stage_theme_pak`, `stage_other_paks`, `stage_qb`, `stage_install`).
+- `qb/*.q`: QB scripts as source (the SDK's text form; `//` lines are notes), read by `build.py qb_source()`.
 - `tools/wor_1g.py`: the HUD itself (every position, size, tint and shadow setting is at the top of its section).
 - `tools/`: desc generator, texture / font converters, pak helpers, `paths.py`.
 - `tools/mocks/`: side-by-side mocks of settings on a calibrated in-game base (`tools/mocks/mock.py`,
@@ -61,4 +63,6 @@ sources in `addon\deps`, see `addon/README.md`).
 - `tests/`: offline suite, in-game smoke test, passive screenshot collector.
 - `addon/`: the background-only shaders ReShade add-on and the GH5 grade shader.
 - `plugin/`: the HUD fixes plugin (`wor_hud_fixes.asi`); `tools/gen_plugin_names.py` writes its generated header.
+  `plugin/src/wor_hud_fixes.cpp` includes `plugin/src/parts/NN_<feature>.inl` in order inside one namespace (a
+  unity build: one translation unit, so a part sees everything the parts before it define).
 - `docs/`: `HANDOFF.md` (current state), `MODLOG.md` (full history), `PLUGIN_NOTES.md` (plugin reverse engineering).

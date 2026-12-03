@@ -1,4 +1,27 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~02:00 local, branch fix/vocal-fill-inside-note, HUD 2.20a (plugin 2.20) + Ultrawide Fix 1.3 WIP; read "START HERE (2026-12-03)" first)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~04:20 local, branch fix/vocal-fill-inside-note, HUD plugin 2.22 + Ultrawide Fix 1.3; read "NEWEST" then "START HERE (2026-12-03)")
+
+## NEWEST (2026-12-03 ~04:20): review done, release prep next
+
+- **Code review finished, no behaviour change** (user: "WE HAVE NO REGRESSIONS, WE LOSE NOTHING, WE'RE JUST
+  REORGANIZING"). Status table at the top of `docs\CODE_REVIEW_2026-12.md`. Local commits, NOT pushed:
+  - HUD repo: `290d77e` B8, `2ac1b1f` C (plugin in `plugin\src\parts\`), `e6ffc4b` B7, `b82f8e7` B4 (`qb\*.q`),
+    `f44fcdd` B3 + B6, then the docs commit.
+  - Ultrawide repo: `ed70053` (review A + B, Nexus 1.3), `5b438e7` C (`src\parts\`), `b7ea849` (README: Catalog /
+    DumpFrames / Ctrl+Shift+U are dev-only).
+  - Proofs: both plugins with `/Brepro` byte-identical before / after (release + dev; script pattern: set `CL=/Brepro`
+    and `LINK=/Brepro`, run `build.bat` and `build.bat dev`); Python release and dev builds identical to
+    `tests\results\review-2026-12\baseline_release_222.json` / `baseline_dev_222.json` (only `texture_sources.json`
+    differs: temp-folder names); `names.h` byte-identical; offline 25 / 25. The installed game files are untouched
+    (still 2.22 dev); no game run was needed or made.
+  - Left on purpose (they change compiled code, so need runs): Element view, LOG_ONCE, dispatch table, map_ui split
+    into functions, the `wor_vocals` package (mocks patch its globals), phase E. With the WTDE port.
+  - `ghwtde-ultrawide-fix\deps\` is still there: removal was blocked by a safety check; the user can `git rm -r deps`.
+- **Nexus:** `docs\NEXUS.txt` (HUD 1.0: description, options it adds to the menus, what it does not do, changelog)
+  and `ghwtde-ultrawide-fix\docs\NEXUS.txt` (1.3). Screenshots: `E:\Dev\ghwt\nexus-screenshots\` and the user's
+  Desktop ("WoR HUD - full band.png" = run 024231 t120, "WoR HUD - vocals.png" = run 025300 t086).
+- **Release steps left** (ask first): `VERSION` in `build.py` 0.51 -> 1.0; Ultrawide README / README.txt headings 1.2
+  -> 1.3 and its zip; release builds (`python build.py`, `plugin\build.bat`, Ultrawide `build.bat`), then
+  `python build.py --package`; the zips into `releases\`; push; the Nexus pages.
 
 ## START HERE (2026-12-03)
 

@@ -15,9 +15,9 @@ in the future".
 - Python was also audited with an AST script: function sizes, names assigned twice, imports inside functions, functions
   nothing calls, production code importing mocks.
 
-**Status (2026-12-03 ~00:30; user: "proceed with ALL"):** phases A and B are applied in both working trees (not
-committed, not yet run in game). C, D and E are open: mechanical work, left for a cheaper model (`docs\HANDOFF.md`
-0.0-new13).
+**Status (2026-12-03 ~04:20; user: "plan the whole thing and execute it, BUT MAKE SURE ... WE HAVE NO
+REGRESSIONS"):** A, B (run in game since), B8, C and D done and committed locally (not pushed), every step proven
+byte-identical (table). E and the parts of C / D that would change compiled code are left for the WTDE port.
 
 | Item | State |
 |---|---|
@@ -35,7 +35,16 @@ committed, not yet run in game). C, D and E are open: mechanical work, left for 
 | 2.4 version-tag comments | partly (the removed code's comments only) |
 | B8 tools reorg | done 2026-12-03: 35 mocks -> `tools\mocks\`, 8 one-offs -> `tools\oneoff\`, 3 generators -> `tools\calib\` (each moved script finds `tools\` through `_TOOLS`); `tools\checks\` stays; offline 25 / 25; a fresh `python build.py --dev` gives the QB and all 6 paks byte-identical to the installed 2.22 files (sha1 compared; `baseline_dev_prefold.json` is older than 2.20a / 2.21, so it differs there by design) |
 | B9 `verify\` | moot: not tracked in git |
-| C, D, E | open |
+| C: plugin split | done 2026-12-03 as a unity build: `plugin\src\parts\01..22_*.inl` (HUD), `ghwtde-ultrawide-fix\src\parts\01..08_*.inl` (Ultrawide, U4 by file), included in the old order inside the same namespace. Proof: the parts reassemble the old files line for line; with `/Brepro` (set `CL=/Brepro` and `LINK=/Brepro`, then `build.bat` / `build.bat dev`) all four .asi are byte-identical to before (HUD a9366d3b / 7861c2dc, Ultrawide e158e6c4 / 7a61114b), no warnings |
+| C: not done, on purpose | `common\` library, `Element` view (H6), `addresses.h` as its own TU (H7), `LOG_ONCE` (H5), the element dispatch table (H9), `map_ui` split into functions: each changes the compiled code, so none can be proven byte-identical; they need game runs on every layout. Do them with the WTDE port (phase E) |
+| D: B3 `build.py` stages | done: `main()` runs `stage_sources` .. `stage_install` on a context `b`; bodies unchanged |
+| D: B4 QB to `.q` | done for the five literal scripts (`qb\*.q`, `// ` notes, `build.py qb_source()`); `SP_HIGHWAY_SCRIPTS` (generated), `wor_karaoke.scripts()` and `wor_battle.scripts()` (parameterised) stay in Python |
+| D: B5 `wor_vocals` package | **not done, on purpose**: the mocks set `wor_vocals` module globals before rendering; a package re-exporting them would silently stop those patches reaching the code. Do it with the mocks moved to explicit parameters |
+| D: B6 imports | done for stdlib / third-party (146 moved up); sibling-module imports stay lazy (import cycles: `wor_battle` / `wor_mp` / `hw_geom`) |
+| D: B7 `gen_plugin_names` | done as helpers `h()` / `hs()` / `rgba()`, `names.h` byte-identical |
+| D proof | release build vs `baseline_release_222.json` and dev vs `baseline_dev_222.json` (both in `tests\results\review-2026-12\`): identical except `texture_sources.json` (temp-folder names); release QB without test scripts; offline 25 / 25 |
+| E | open (changes the desc-to-plugin contract; needs runs on every layout; with the WTDE port) |
+| `ghwtde-ultrawide-fix\deps\` | still on disk and in git: deleting it was blocked by a safety check (`git rm -r deps` in that repo, by hand) |
 
 The text below is the review as written on 2026-12-02 (line numbers are from before the changes).
 

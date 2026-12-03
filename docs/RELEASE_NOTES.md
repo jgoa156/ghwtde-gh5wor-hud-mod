@@ -149,7 +149,7 @@ Everything ships in one drop-in zip, `GH5-WoR_HUD_0.40.zip`:
 - The theme does not apply in Career mode yet.
 - Band, multiplayer and microphone layouts still use the stock DE layouts.
 
-## Planned
+### Planned at 0.40 (since done, except the crowd and drummer)
 - Star power look: teal highway wash, neon borders, activation burst, gem lightning.
 - WoR layouts for multiplayer and vocals; drums gem theme check against WoR footage.
 - Score thousands separators; Helper Pill and Menu Popup themes.

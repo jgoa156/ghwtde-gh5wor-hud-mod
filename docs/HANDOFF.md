@@ -1,4 +1,46 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~22:46 local, branch fix/vocal-fill-inside-note, **2.19 built + installed (0.0-new8): needle at WoR's grey, swell off, native star burst, YOU ROCK = WoR's sound only, vocal highway clock moved to the scoring's. NOT seen in game: the user skipped the offline tests and the runs ("skip offline tests and run, go straight to handoff after build"). Next: runs 3g1v + 1v, 30 s, muted, Deadbolt, then read the 2.19 log lines (0.0-new8 "Verify")**. HUD 2.18 seen in run 212901 (whole Deadbolt, with sound))
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~23:00 local, branch fix/vocal-fill-inside-note, **2.19 run on Deadbolt (runs 225211 3g1v + 225326 1v, 30 s, muted, clean): the vocal clock hook never ran (GHWTDE.dll owns the vtable slot it hangs off). Plugin 2.19a takes the slot instead: built + installed (670da0b5), NOT run yet. Next: with the user's go-ahead, the same two runs on 2.19a, then read the clock lines (0.0-new9 "Watch")**. 2.19's needle / swell / burst / YOU ROCK not yet checked on frames)
+
+## 0.0-new9 (2026-12-02 ~23:00): runs 225211 (3g1v) + 225326 (1v) on 2.19; vocal clock hook dead -> plugin 2.19a installed, not run yet
+
+- **User ~22:50: "far cry closed, run them"** (after "read handoff and proceed with final steps"; Far Cry 4 had been
+  full-screen in the foreground, so nothing was launched until then). Both runs `--song deadbolt --play 30 --every 5`,
+  muted, clean: 6 frames each, foreground 9/9, save restored (3 files, verified: True), INI 0945ccda3467, the game
+  closed after each (section 6).
+- **Finding: 2.19's vocal clock never ran.** The log says "vocals: highway clock hooked" (the 7 bytes at 0x4709c0
+  matched), but the hook's first-call line ("vocals: highway clock <p>: VocalsVisualLag ...") never appears, and every
+  engine note ends "(highway clock not live)". So notes, words and the fill ran exactly as 2.18 (the fill held back by
+  kVEngineLead; fills start at left 108..118 of the line 118).
+- **Cause (GHWT_Definitive.exe + GHWTDE.dll, static):** 0x4709c0 is a real function start, but it is reached only through
+  the highway owner's vtable (0xa11c8c) slot 11 at **0xa11cb8**. The only write of the clock field `[+0x1550c]` in the exe
+  is inside it (0x4709f6). **GHWTDE.dll** writes its own function into that slot at its init
+  (GHWTDE.dll .text ~+0x6c9a3: `mov [esp], 0xa11cb8` ... call; it also patches the lag reads at 0x47184d / 0x473dca).
+  Its replacement (GHWTDE.dll +0x76be0; 0x70cf6be0 at image base 0x70c80000) does
+  `[+0x1550c] = song_ms(fild [its offset] + [ecx+0x155b8])`. So it **still reads the same lag field every frame**, and
+  the 2.19 idea holds; only the hook point was wrong.
+- **2.19a** (`plugin\src\wor_hud_fixes.cpp`, plugin only; nothing else rebuilt):
+  - The 0x4709c0 jmp patch is gone (`kVHwTime` -> `kVHwSlot = 0xa11cb8`).
+  - `vhw_slot_take()` (called first thing in `vocal_tick_hook`, i.e. every vocal frame) puts `vhw_time_hook` in the
+    slot if it isn't there. It chains to whatever the slot held (the DE's function, or 0x4709c0 without the DE), with
+    VirtualProtect around the 4-byte write, and logs "vocals: highway clock slot 00a11cb8 taken (lag +375 ms to start),
+    chaining to <p> (GHWTDE.dll +6b410)" (the DE's slot value is a thunk, `jmp` to its function at +76be0). If the
+    DE ever rewrites the slot, it is taken again.
+  - Init line: "vocals: highway clock: vtable slot 00a11cb8 taken at the first vocal frame ...". Version line
+    "wor_hud_fixes 2.19a".
+  - Built ~22:56 (only the 2 old fopen warnings), installed: `D:\Games\Guitar Hero World Tour\wor_hud_fixes.asi`
+    **670da0b5**, 205,312 B (= `plugin\build`). `names.h` unchanged (no build.py change), so no gen_plugin_names.
+- **Watch on the next run** (needs the user's go-ahead; same flags, 3g1v then 1v):
+  - the "slot ... taken ... GHWTDE.dll +6b410" line;
+  - then "vocals: highway clock <p>: VocalsVisualLag ... -> ... (+375)";
+  - the engine-note lines without "(highway clock not live)", with |residual| settling to <= 4 units.
+  - **Risk: the measurement pairing.** In these two runs most notes were "ambiguous" or paired wildly (-451 / +267
+    units). Only one note per run was usable (+96.7 units = +302 ms, a 30 ms note, while the lag was still the DE's).
+    With the clock live, only unambiguous pairs move the lag (0.6 of the residual, at most 60 ms a note, clamped
+    -500..+1500), but if a wrong pair passes the checks the lag will wander. If it does, freeze it at the start value
+    (375, or ~300 from these runs) and drop the measurement.
+  - Frames: fills begin at the line as each note reaches it, the words still sit under their notes.
+- **Not checked in these runs:** the native star burst (a star was earned between t034 and t040, but 5 s frames miss a
+  0.5 s effect: use `--every 1` around the star, or `--video`); the needle and swell look (both confirmed in the built
+  desc, 0.0-new8, not yet on frames); YOU ROCK (needs the song's end).
 
 ## 0.0-new8 (2026-12-02 ~22:46): 2.19 built + installed ("Build all four"), not tested
 
@@ -1080,6 +1122,8 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-202444 | 2.17a | 3g1v | `--play 30 --every 5` (user "Yes, run 30 s"), 6 frames t031..t056, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: **K works** (log "pos x 640.0 -> 585.6"; t037 kick spikes 1055..1504, mid 1279.5; sheet `docs\mocks\run_2.17a_kick.png`), flames on their gems on all 3 highways, 2.16d OK in star power (t056) |
 | band-20261202-212711 | 2.18 | 3g1v | `--song deadbolt --sound --play 30 --every 5` (user "Yes, on Deadbolt" + "WITH SOUND"): game window minimised by T+43 and closed normally at T+49 (exit 0, no crash), 3 frames, none usable; save restored (3 files, verified), INI 0945ccda3467 |
 | band-20261202-212901 | 2.18 | 3g1v | `--song deadbolt --sound --play 420 --until 480 --every 5` (user "run again, full song full audio"): the whole song, quit by itself T+204, 34 frames t035..t200, foreground 35/39, save restored (3 files, verified), INI 0945ccda3467: **Deadbolt loads via AutoLaunch**; outline 13.75, hole 5.92, walls 3.93 (WoR 13.72 / 5.80 / 3.96), **sung bar 14.20, +0.45 over the outline** (WoR +0.2); sheet `docs\mocks\run_2.18_deadbolt_strip.png` |
+| band-20261202-225211 | 2.19 | 3g1v | `--song deadbolt --play 30 --every 5`, muted (user "far cry closed, run them"): marker T+33, 6 frames t034..t060, foreground 9/9, save restored (3 files, verified), INI 0945ccda3467, log "wor_hud_fixes 2.19": **the highway clock hook never ran** (every engine note "highway clock not live"; no per-highway clock line): GHWTDE.dll owns the vtable slot -> 2.19a (0.0-new9). Fills still at the line by 1.97's lead (left 108..118 of 118); one unambiguous note measurement +96.7 units = +302 ms |
+| band-20261202-225326 | 2.19 | 1v | same flags: marker T+33, 6 frames t034..t060, foreground 9/9, save restored (3 files, verified), INI 0945ccda3467: same as 225211 (clock not live; one unambiguous measurement +96.7 units = +302 ms) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

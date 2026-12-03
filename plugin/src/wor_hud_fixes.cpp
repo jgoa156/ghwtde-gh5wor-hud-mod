@@ -1655,7 +1655,12 @@ namespace
 	// (the whole clock moves, nothing is placed). The start is this machine's 375 ms; each note the engine starts measures
 	// what is left (the note's left end vs where it should be) and the lag follows it slowly, so another calibration
 	// converges in a few notes.
-	constexpr uintptr_t kVHwTime = 0x4709c0;   // void __thiscall (highway owner): its clock, per frame
+	// 2.19a (runs 225211 / 225326: every note "highway clock not live", the 0x4709c0 hook never ran): GHWTDE.dll puts its
+	// own clock function in the owner's vtable slot 11 (0xa11cb8; GHWTDE.dll+0x76be0: [+0x1550c] = song ms + its own
+	// offset + [+0x155b8], the same lag field, read every frame), so 0x4709c0 never runs with the DE. The SLOT is taken
+	// instead (vhw_slot_take, from the vocal tick), chaining to whatever was there: the DE's function, or 0x4709c0
+	// without the DE. No code bytes are patched.
+	constexpr uintptr_t kVHwSlot = 0xa11cb8;   // void __thiscall (highway owner): its clock, per frame
 	constexpr size_t kVHwNow = 0x1550c, kVHwLag = 0x155b8;
 	constexpr float kVLagStartMs = 375.0f;
 	constexpr float kVLagRate = 150.0f;        // ms of lag per second while following a measurement (notes ~15% faster)
@@ -1715,6 +1720,39 @@ namespace
 			g_vhw = hw, g_vhw_t = t;
 		}
 		g_vhw_time(hw, edx);
+	}
+
+	// 2.19a: the owner's vtable slot -> vhw_time_hook, chaining to what it held; again whenever it isn't ours
+	void vhw_slot_take()
+	{
+		static int logs = 0;
+		void **slot = reinterpret_cast<void **>(kVHwSlot);
+		void *cur = *slot, *ours = reinterpret_cast<void *>(&vhw_time_hook);
+		if (cur == ours || !cur)
+			return;
+		DWORD old;
+		if (!VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old))
+		{
+			if (logs < 8)
+				++logs, log("vocals: highway clock slot %08x NOT taken (VirtualProtect failed)", static_cast<unsigned>(kVHwSlot));
+			return;
+		}
+		g_vhw_time = reinterpret_cast<VHwTimeFn>(cur);
+		*slot = ours;
+		VirtualProtect(slot, sizeof(void *), old, &old);
+		if (logs < 8)
+		{
+			++logs;
+			HMODULE m = nullptr;
+			char name[MAX_PATH] = "?";
+			if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			                       static_cast<LPCSTR>(cur), &m))
+				GetModuleFileNameA(m, name, MAX_PATH);
+			const char *base = strrchr(name, '\\');
+			log("vocals: highway clock slot %08x taken (lag +%.0f ms to start), chaining to %p (%s +%x)",
+			    static_cast<unsigned>(kVHwSlot), g_vlag_cur, cur, base ? base + 1 : name,
+			    static_cast<unsigned>(reinterpret_cast<uintptr_t>(cur) - reinterpret_cast<uintptr_t>(m)));
+		}
 	}
 
 	float g_vspeed = 0.0f;        // the notes' scroll, root units per second (negative: they move left)
@@ -3164,6 +3202,7 @@ namespace
 		}
 		g_vocal_obj = vocal;
 		g_vocal_obj_t = now();
+		vhw_slot_take();
 		g_vocal_tick(vocal, edx);
 		vocal_clock_measure();
 	}
@@ -4390,7 +4429,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.19 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.19a (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())
@@ -4412,19 +4451,10 @@ namespace
 		// not the 0x4727d0 first hooked, so the hook sits on their common caller)
 		g_vocal_tick = reinterpret_cast<VocalTickFn>(install_jmp(kVocalTick, 6, reinterpret_cast<void *>(&vocal_tick_hook)));
 		log(g_vocal_tick ? "vocals: phrase tracker hooked (live phrase box)" : "vocals: phrase tracker hook failed");
-		// 2.19: cmp byte ptr [0xd4ebb4], 0 = 7 bytes, one whole instruction (absolute operand: moves as is). Checked here,
-		// not in kSites: a mismatch only leaves the fill one 1.97 lead behind, as in 2.18
-		{
-			static const uint8_t pro[] = { 0x80, 0x3D, 0xB4, 0xEB, 0xD4, 0x00, 0x00 };
-			if (memcmp(reinterpret_cast<const void *>(kVHwTime), pro, sizeof(pro)) == 0)
-				g_vhw_time = reinterpret_cast<VHwTimeFn>(install_jmp(kVHwTime, sizeof(pro), reinterpret_cast<void *>(&vhw_time_hook)));
-			if (g_vhw_time)
-				log("vocals: highway clock hooked (notes and words reach the line when the engine scores them; lag +%.0f ms to start)",
-				    kVLagStartMs);
-			else
-				log("vocals: highway clock NOT hooked (unexpected bytes at %08x): the fill waits %.0f units as before",
-				    static_cast<unsigned>(kVHwTime), kVEngineLead);
-		}
+		// 2.19a: the highway clock is taken through the owner's vtable slot at the first vocal frame (vhw_slot_take), not
+		// by patching 0x4709c0 (GHWTDE.dll replaces that slot); until then the fill waits 1.97's lead, as in 2.18
+		log("vocals: highway clock: vtable slot %08x taken at the first vocal frame (notes and words reach the line when "
+		    "the engine scores them)", static_cast<unsigned>(kVHwSlot));
 		// sub esp, 2c; push edi; mov edi, ecx = 6 bytes of whole instructions
 		g_cond_float = reinterpret_cast<CondFloatFn>(install_jmp(kCondFloatUpdate, 6, reinterpret_cast<void *>(&cond_float_hook)));
 		log(g_cond_float ? "streak widget: observer update hooked (diagnostics)" : "streak widget: observer hook failed");

@@ -1,6 +1,36 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~21:20 local, branch fix/vocal-fill-inside-note, **HUD 2.18 built + installed + committed locally, NOT seen in game**: WoR's thinner note walls + the sung bar to its outline (mock_note_height_v1 A + B, user "Build A + B"); 2.17a's K verified in run 202444. **Final v1 tests: the song Deadbolt by Thrice** (`--song deadbolt`, a MODS song: AutoLaunch risk, 0.0-new5))
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~21:35 local, branch fix/vocal-fill-inside-note, **HUD 2.18 SEEN in game: run 212901, the whole of Deadbolt with sound**: the note outline matches WoR (13.75 / hole 5.92 / walls 3.93); the sung bar is 14.20, +0.45 over its outline vs WoR's +0.2 (open, 0.0-new6). **Deadbolt loads its notes through AutoLaunch**: the final v1 tests can use it (`--song deadbolt`))
 
-## 0.0-new5 (2026-12-02 ~21:20): 2.18 built (A + B), NOT seen in game; the final tests use Deadbolt
+## 0.0-new6 (2026-12-02 ~21:35): runs 212711 + 212901 (2.18 on Deadbolt, with sound): notes OK, bar +0.25 too tall
+
+- **User ~21:25: "Yes, on Deadbolt" then "WAIT WAIT, BUT WITH SOUND THIS TIME".** `tests\capture_band.py` got
+  `--sound`: no `[Audio] MuteStreams=1` for the run and the game's Windows audio session kept unmuted every second
+  (`mute_game(pid, not sound)`; Windows remembers an app's mute between launches). Default runs stay muted. Also new:
+  with `--play`, if no gameplay marker by T+75 s (`PLAY_FALLBACK`), frames start anyway (before: no frames at all).
+- **Run band-20261202-212711** (`--song deadbolt --sound --play 30 --every 5`): marker at T+27, but the game window
+  was minimised by T+43 (frame t043 = the desktop) and closed normally at T+49 (exit 0; debug.txt: pause, then
+  netNotifyWindowClosed, "Thanks for playing!"; no crash). 3 frames, none usable. Save restored (3 files, verified),
+  INI 0945ccda3467. **User ~21:28: "run again, full song full audio"**.
+- **Run band-20261202-212901** (2.18, 3g1v, `--song deadbolt --sound --play 420 --until 480 --every 5`): marker at
+  T+24, the whole song played, results screen, the game quit by itself at T+204. 34 frames t035..t200, foreground
+  35/39, save restored (3 files, verified), INI 0945ccda3467, log "wor_hud_fixes 2.18". **Deadbolt's notes load
+  through AutoLaunch** on all four parts, venue visible (the num917rb2dlc empty-highway case doesn't apply to it).
+- **2.18 measured** (`tools\mock_note_height_v1.py` metric; medians over 22 frames with >= 20 outline columns, 14
+  with >= 20 sung columns; per-frame spread ~±0.05):
+
+  | | outline (FWHM) | outer (per wall) | hole | walls | settled sung bar | bar - outline |
+  |---|---|---|---|---|---|---|
+  | WoR (31 frames) | 13.72 | 13.72 | 5.80 | 3.72 / 4.19 | 13.69 | +0.2 |
+  | 2.17 / 2.17a runs | 14.64 | 14.68 | 4.72 | 5.00 / 4.96 | 15.40 | +0.76 |
+  | **2.18, run 212901** | **13.75** | **13.77** | **5.92** | **3.93 / 3.92** | **14.20** | **+0.45** |
+
+  A (walls) is on target: outline +0.03, hole +0.12, walls' mean 3.93 vs WoR's 3.96. B (bar) went 15.40 -> 14.20 but
+  stops +0.25 short of WoR's +0.2 relation. Of 0.0-new5's two 1D models, the second predicted +0.43 at gain 0.27
+  (measured +0.45); by its slope (~+0.024 per 0.01 of gain) +0.2 needs `FILL_GLOW_GAIN` ~0.17-0.18 (outside the
+  0.25 / 0.30 bracket, close to the mock's "~0.2"). Not built: a HUD change needs the user's OK.
+- Look: `docs\mocks\run_2.18_deadbolt_strip.png` (t141 / t151 / t170 / t175 vocal strips): outlines thin and even,
+  the sung bar and swell clean, slide connectors drawn. Star power fill ring and slides not measured.
+
+## 0.0-new5 (2026-12-02 ~21:20): 2.18 built (A + B), since seen in run 212901 (0.0-new6); the final tests use Deadbolt
 
 - **User ~20:50: "Build A + B"** (on `docs\mocks\mock_note_height_v1.png`, 0.0-new4). Built + installed as 2.18 (0.1).
   - A: `tools\note_outline_218.py` (new) thins 2.16's drawn walls x0.770 about each wall's centre and re-solves the
@@ -568,9 +598,9 @@ approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
 1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
 2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new. ~20:32 "Yes, mock both": the note height and the
-   bar. ~20:50 "Build A + B" on `docs\mocks\mock_note_height_v1.png`: built as 2.18, 0.0-new5.) **Open:** a 30 s
-   run to see 2.18? And whether that run (or a separate one) should be on `--song deadbolt`, to find out early if
-   the final tests' song loads its notes through AutoLaunch (0.0-new5)?
+   bar. ~20:50 "Build A + B" on `docs\mocks\mock_note_height_v1.png`: built as 2.18, 0.0-new5. ~21:25 "Yes, on
+   Deadbolt" + "WITH SOUND", ~21:28 "run again, full song full audio": runs 212711 / 212901, 0.0-new6.) **Open:**
+   retune `FILL_GLOW_GAIN` 0.27 -> ~0.18 so the sung bar sits +0.2 over its outline (now +0.45), 0.0-new6?
 3. (Answered ~20:24: "Yes, run 30 s": run 202444, K verified, 0.0-new3.)
 4. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
@@ -611,10 +641,10 @@ Still open:
 ### 0.4 Next steps, in order, once allowed
 
 1. (Done: 4.19 fixed in 2.16c and seen; 2.16d seen in run 202444 t056, flat venue outside the rails. 2.17 seen in
-   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) **2.18 is not seen** (0.0-new5): one
-   30 s run if allowed (measure outline / hole / walls / bar with `tools\mock_note_height_v1.py`'s `measure` and
-   `wall_stats`; targets 13.72 / 5.8 / ~4.0 / ~13.9). **The final v1 tests run on Deadbolt** (`--song deadbolt`,
-   venue on); check early that AutoLaunch loads its notes (a MODS song, 0.0-new5).
+   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3. 2.18 seen in run 212901: walls on
+   target, 0.0-new6.) **Open:** the sung bar +0.45 over its outline vs WoR's +0.2: `FILL_GLOW_GAIN` ~0.18 if the
+   user OKs it (0.3 item 2), then one run. **The final v1 tests run on Deadbolt** (`--song deadbolt`, venue on;
+   AutoLaunch loads it, run 212901); add `--sound` if the user wants to hear it.
 2. The precise comparison with the user's recording (0.3 item 4), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
@@ -677,8 +707,9 @@ python tests\run_offline.py        # 25 tests, ~5-8 min
   (defaults: the song `ontheroadagain`, a frame every 15 s from +90 s).
   - **30 s check runs:** `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --play 30 --every 5` (6 frames;
     without `--every 5` only 2, run 110407).
-  - **Final v1 tests (user 2026-12-02 ~21:15): the song Deadbolt by Thrice**, `--song deadbolt` (a MODS song; whether
-    AutoLaunch loads its notes is untested, 0.0-new5), with the venue on.
+  - **Final v1 tests (user 2026-12-02 ~21:15): the song Deadbolt by Thrice**, `--song deadbolt` (a MODS song;
+    AutoLaunch loads its notes, run 212901), with the venue on. The whole song: `--play 420 --until 480 --every 5`
+    (the game quits by itself ~T+204). **Sound:** `--sound` (user 2026-12-02 "WITH SOUND THIS TIME"; default muted).
   - Dense star power frames: add `--sp-states --until 300 --every 2`. Vocals only: `--lineup 1v`. Karaoke:
     `--karaoke`. Video: `--video`. First frame later: `--from N`. All flags: `add_argument` lines in
     `tests\capture_band.py`.
@@ -913,6 +944,8 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-131848 | 2.16c | 3g1v | `--play 30 --every 5`, 6 frames t034..t059, foreground 10/10, save restored (verified), INI unchanged: **4.19 fixed** (no halo outside the rails, no 16:9 edge; sheet `docs\mocks\run_2.16c_rail_halo.png`) |
 | band-20261202-200742 | 2.17 | 3g1v | `--play 30 --every 5` (user "Yes, run 30 s"), 6 frames t030..t055, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: **G works** (t055; sheet `docs\mocks\run_2.17_glows.png`), **S 16.45 -> 15.4**, **K never ran** (gated on any_star_bar(), null in band mode) -> 2.17a | rim (`docs\mocks\run_2.15a_star_socket.png`) |
 | band-20261202-202444 | 2.17a | 3g1v | `--play 30 --every 5` (user "Yes, run 30 s"), 6 frames t031..t056, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: **K works** (log "pos x 640.0 -> 585.6"; t037 kick spikes 1055..1504, mid 1279.5; sheet `docs\mocks\run_2.17a_kick.png`), flames on their gems on all 3 highways, 2.16d OK in star power (t056) |
+| band-20261202-212711 | 2.18 | 3g1v | `--song deadbolt --sound --play 30 --every 5` (user "Yes, on Deadbolt" + "WITH SOUND"): game window minimised by T+43 and closed normally at T+49 (exit 0, no crash), 3 frames, none usable; save restored (3 files, verified), INI 0945ccda3467 |
+| band-20261202-212901 | 2.18 | 3g1v | `--song deadbolt --sound --play 420 --until 480 --every 5` (user "run again, full song full audio"): the whole song, quit by itself T+204, 34 frames t035..t200, foreground 35/39, save restored (3 files, verified), INI 0945ccda3467: **Deadbolt loads via AutoLaunch**; outline 13.75, hole 5.92, walls 3.93 (WoR 13.72 / 5.80 / 3.96), **sung bar 14.20, +0.45 over the outline** (WoR +0.2); sheet `docs\mocks\run_2.18_deadbolt_strip.png` |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

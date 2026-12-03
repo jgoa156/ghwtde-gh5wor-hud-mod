@@ -33,6 +33,7 @@ MODES = {'faceoff': 'p2_faceoff', 'profaceoff': 'p2_pro_faceoff', 'battle': 'p2_
 
 
 PLAY_DELAY = 10   # s from the plugin's gameplay marker (title card) to the first notes (2026-10-28 run)
+PLAY_FALLBACK = 75   # --play: s from the launch after which frames start even without the marker (runs: marker ~T+20-30)
 VENUE = 'z_norway'      # Fjord of Swords: every test runs there (user 2026-10-29)
 SHOT_FROM, SHOT_EVERY, SHOT_WINDOW = 90, 15, 180   # seconds after the launch: shots start at T+90 and run for 3 minutes
 SHOT_UNTIL = SHOT_FROM + SHOT_WINDOW                 # (user 2026-10-22; ontheroadagain plays ~T+100..250 s); the game
@@ -168,8 +169,11 @@ def run(name, parts, a, out):
         if getattr(a, 'karaoke', False):   # 2.13 karaoke vocal view (build.py WoR_HUD_test_karaoke, tools/wor_karaoke.py)
             sets.append(('WoR_HUD', 'TestKaraoke', '1'))
         # muted runs (user 2026-11-07: "just mute the game"): the DE's stream mute (the ini is restored afterwards)
-        # and the game's own Windows audio session muted while it runs (mute_game), nothing else on the PC
-        sets.append(('Audio', 'MuteStreams', '1'))
+        # and the game's own Windows audio session muted while it runs (mute_game), nothing else on the PC.
+        # --sound (user 2026-12-02: "WITH SOUND THIS TIME"): neither; the user's own [Audio] settings stay
+        sound = getattr(a, 'sound', False)
+        if not sound:
+            sets.append(('Audio', 'MuteStreams', '1'))
         for sec, k, v in sets:
             t = H.set_ini(t, sec, k, v)
         open(H.INI, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(t)
@@ -208,12 +212,19 @@ def run(name, parts, a, out):
         video = None
         while time.time() < deadline and proc.poll() is None:
             time.sleep(1)
-            mute_game(proc.pid, True)
+            mute_game(proc.pid, not sound)   # --sound: kept unmuted (Windows remembers an app's mute between launches)
             if play and play_from is None and os.path.exists(flag):
                 play_from = time.time() + PLAY_DELAY   # the marker comes with the song's title card
                 next_shot = play_from + 1
                 deadline = min(deadline, play_from + play)
                 print(f'[{name}] gameplay at T+{int(play_from - t0)} s: frames for {play} s', flush=True)
+            elif play and play_from is None and time.time() - t0 >= PLAY_FALLBACK:
+                # 2026-12-02 (a MODS song, Deadbolt: the song may never start): no marker yet, so frames anyway, to see
+                # what is on screen (before, a missing marker meant no frames at all until the deadline)
+                play_from = time.time()
+                next_shot = play_from
+                deadline = min(deadline, play_from + play)
+                print(f'[{name}] NO gameplay marker by T+{PLAY_FALLBACK} s: frames anyway for {play} s', flush=True)
             start = (play_from and play_from - PLAY_DELAY) if play else t0 + shot_from
             if getattr(a, 'video', False) and video is None and start and time.time() >= start:
                 # the primary monitor only, as the frames (2026-11-08: the whole desktop of 3 monitors is 6400x2165, an odd
@@ -332,6 +343,7 @@ def main():
     ap.add_argument('--bulb-cycle', action='store_true')   # band line-ups: every bulb in turn with its popup
     ap.add_argument('--from', dest='shot_from', type=int, default=0)   # seconds after the launch for the first frame (0 = SHOT_FROM)
     ap.add_argument('--video', action='store_true')      # 30 fps screen video from the gameplay marker (or SHOT_FROM)
+    ap.add_argument('--sound', action='store_true')      # the game's sound on (default: muted, user 2026-11-07)
     a = ap.parse_args()
     done = os.path.join(H.OUT, 'capture_band.done')
     if os.path.exists(done):

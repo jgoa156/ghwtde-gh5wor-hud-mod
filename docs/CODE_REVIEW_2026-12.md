@@ -33,7 +33,7 @@ committed, not yet run in game). C, D and E are open: mechanical work, left for 
 | B2 mock imports | done (`font_render` owns `text()`) |
 | 4.3 dead Python | done (23 functions, 9 imports); `wor_menu_music.py` -> `wor_audio.py` |
 | 2.4 version-tag comments | partly (the removed code's comments only) |
-| B8 tools reorg | open |
+| B8 tools reorg | done 2026-12-03: 35 mocks -> `tools\mocks\`, 8 one-offs -> `tools\oneoff\`, 3 generators -> `tools\calib\` (each moved script finds `tools\` through `_TOOLS`); `tools\checks\` stays; offline 25 / 25; a fresh `python build.py --dev` gives the QB and all 6 paks byte-identical to the installed 2.22 files (sha1 compared; `baseline_dev_prefold.json` is older than 2.20a / 2.21, so it differs there by design) |
 | B9 `verify\` | moot: not tracked in git |
 | C, D, E | open |
 

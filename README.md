@@ -53,8 +53,10 @@ sources in `addon\deps`, see `addon/README.md`).
 - `build.py`: builds, installs and packages the mods.
 - `tools/wor_1g.py`: the HUD itself (every position, size, tint and shadow setting is at the top of its section).
 - `tools/`: desc generator, texture / font converters, pak helpers, `paths.py`.
-- `tools/mock.py`: side-by-side mocks of settings on a calibrated in-game base (`tools/mock_base.py`), used to
-  approve every layout change before a build; `tools/preview_hud.py` is the renderer.
+- `tools/mocks/`: side-by-side mocks of settings on a calibrated in-game base (`tools/mocks/mock.py`,
+  `mock_base.py`), used to approve every layout change before a build; `tools/preview_hud.py` is the renderer.
+- `tools/oneoff/`: measurement and diagnostic scripts; `tools/calib/`: generators of `tools/data/*.npz`. Neither is
+  run by the build.
 - `tools/build_hashes.py`: fingerprints the build output (refactors must keep it identical).
 - `tests/`: offline suite, in-game smoke test, passive screenshot collector.
 - `addon/`: the background-only shaders ReShade add-on and the GH5 grade shader.

@@ -1,0 +1,61 @@
+Short description: Guitar Hero 5 / Warriors of Rock's gameplay HUD in World Tour: Definitive Edition, rebuilt from the games' own art: rock meter and star power tubes on the highway border, WoR's score box, multiplier, star power, vocals, menus, pause, loading and YOU ROCK. Single player, band, face-off and battle. Ultrawide Fix included.
+
+Full description:
+
+Description
+This mod brings the Guitar Hero 5 / Warriors of Rock gameplay HUD to Guitar Hero World Tour: Definitive Edition. Everything is built from the games' own art and laid out against GH5 / WoR gameplay footage: the rock meter and star power tubes sit on WoR's highway border, the score box, star meter, multiplier and fonts are WoR's, star power looks and animates like WoR's, and the vocal highway is WoR's, down to the lyric band and the green lightning now line. It adds "Guitar Hero: Warriors of Rock" to the DE's HUD Theme options; nothing in the game is overwritten, and the other themes stay as they are. It covers single player (guitar, bass, drums, vocals), band (up to three instrument highways plus vocals), face-off, pro face-off and battle, plus WoR's menus, popups, pause screen, loading screen and YOU ROCK sequence.
+Installation instructions
+
+1. Open the folder that has GHWT_Definitive.exe.
+2. Extract the zip there (DATA\MODS\WoR_HUD, the DATA\PAK files, wor_hud_fixes.asi, ghwtde_ultrawide.asi and .ini, dinput8.dll). If you already have an ASI loader (dinput8.dll), keep yours.
+3. Start the game, then Options > HUD Theme > "Guitar Hero: Warriors of Rock". Gem Theme = Warriors of Rock gives the full WoR look; the WoR highway border also shows with the other stock gem themes.
+4. Optional, the WoR shader look: copy the contents of "Optional - ReShade (WoR shaders)" next to GHWT_Definitive.exe. Already have ReShade? Keep your d3d9.dll and ReShade.ini, copy only GHWoRHudModPreset.ini, ghwt_bgfx.addon32 and the shaders, and pick the preset in the ReShade overlay (Home key).
+5. Updating from a beta: extract over it. If ghwtde_ultrawide.addon32 is still in the game folder, delete it.
+
+To uninstall, delete DATA\MODS\WoR_HUD, DATA\PAK\hud_ghwor.pak.xen, wor_hud_ui.pak.xen and the four gems_*_hud.pak.xen files, wor_hud_fixes.asi, ghwtde_ultrawide.asi and .ini, plus dinput8.dll if you only added it for this mod. If something breaks, wor_hud_fixes.log next to the game exe shows what the plugin did.
+Main features
+
+* WoR's rock meter (LED needle) and star power tube on the highway border, at each highway's angle in every layout.
+* WoR's score box: score with thousands separators, note streak, gold star meter with WoR's star burst, multiplier badge and streak lights.
+* Star power like WoR's: smooth animated fill, charged glow, Tesla arc on the gems, the teal highway, the burst and lightning.
+* Vocals in the WoR style: WoR's meter panel, phrase box and grade flip (SLOPPY! to EXCELLENT!), WoR-style notes that fill as you sing, the green lightning now line (cyan in star power), WoR's lyric band, font and colours, and the star power star and fireball only while you sing.
+* Band, face-off, pro face-off and battle laid out like WoR: each player's tubes on their own highway, versus score boxes in WoR's colours, battle power-up slots on the rail.
+* WoR's highway border with every stock gem theme, darker highway metal, no in-play messages (like GH5).
+* WoR's menus: helper pills, popups, pause screen, failed / song ended box, loading screen with the spinning load ball, and the whole YOU ROCK sequence with its sound.
+* Ultrawide screens: GHWT:DE Ultrawide Fix 1.3 is included; the HUD, vocal highway and menus are drawn right on 21:9 (the vocal strip runs the full width). Nothing changes at 16:9.
+* Optional ReShade preset for the WoR look, with an add-on that keeps the effects off the HUD and highway.
+
+Requirements
+
+* Guitar Hero World Tour: Definitive Edition.
+* An ASI loader (dinput8.dll). A copy is included in the download.
+* Optional: ReShade 6.x (32-bit, Direct3D 9) for the shader look. A copy is included in the optional folder; the HUD works without it.
+
+Shout outs
+The HUD art, fonts and sounds come from Guitar Hero 5 and Guitar Hero: Warriors of Rock and belong to their owners; this is a fan mod. Ultimate ASI Loader by ThirteenAG (MIT). ReShade by crosire (BSD-3). The ReShade preset is based on Behon's GH5WORStyle v2, built on Ricochet27's GH5 / WoR ReShade (shader licenses in THIRD_PARTY_LICENSES.txt). Also recommended: my All Main Menu Music (ten Guitar Hero games' menu music in one mod) and the standalone GHWT:DE Ultrawide Fix. Source and build scripts: [github.com/jgoa156/ghwtde-gh5wor-hud-mod](https://github.com/jgoa156/ghwtde-gh5wor-hud-mod).
+
+---------------------------------------------------------------------------
+Changelog (Nexus changelog field)
+
+1.0
+- First Nexus release.
+- Vocals in the WoR style: meter panel, phrase box with WoR's grade flip, notes that fill as you sing, green lightning now line, WoR's lyric band, font and colours; the star power star and fireball only while singing.
+- WoR's star burst on the star meter and WoR's YOU ROCK sound.
+- Band with three instrument highways: the highway borders follow the narrowed highways, so the notes stay inside them.
+- Star power glows and rails matched to WoR on ultrawide.
+- Practice mode and HUD theme switch crash fixes.
+- Bundles GHWT:DE Ultrawide Fix 1.3 (the vocal highway drawn across the full width).
+0.51 (beta)
+- First vocals layout; star power tube redone against WoR footage; score box separators and WoR tip balls in every mode; bundles Ultrawide Fix 1.2.
+0.50 (beta)
+- Every multiplayer layout (band, face-off, pro face-off, battle) in the WoR style; bundles Ultrawide Fix 1.1.
+0.48 (beta)
+- WoR's menus: helper pills, loading screen, popups, failed box, pause screen, YOU ROCK, star power Tesla arc.
+0.40 (beta)
+- First drop-in zip: the WoR HUD theme, the HUD fixes plugin and the optional ReShade preset.
+
+---------------------------------------------------------------------------
+Screenshots (2560x1080, from the final test runs)
+
+E:\Dev\ghwt\nexus-screenshots\full-band_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band in star power)
+E:\Dev\ghwt\nexus-screenshots\vocals_bohemian-rhapsody_infernal-hall_2560x1080.png  (Bohemian Rhapsody, Infernal Hall, vocals in star power)

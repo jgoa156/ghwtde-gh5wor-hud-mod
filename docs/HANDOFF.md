@@ -273,6 +273,14 @@ notes. A release install needs `python build.py --install` and `plugin\build.bat
      Venue, Song, Difficulty1-4, Part / Bot per player, GameMode), and the harness boots without the user's save, so
      it can't pick Judy as it stands; no DE script reading AutoLaunch keys was found in `ghwt-extract`. Either the
      user plays it by hand, or find the DE's AutoLaunch character setting first.
+   - User: "I already switched to Judy, commit, push, then to the vocal bohemian run again". Committed `afcf3e1`,
+     pushed. The INI's `[Band]` (written by the game at 02:50, kept by the harness): PreferredGuitarist 0x5F6C8650
+     (was the drummer; not named from the game files), PreferredDrummer `ghwor_austin`, PreferredSinger `ghwor_izzy`
+     (unchanged), bassist 0xF32F8048.
+   - Run 3 = `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-025300` (same command as run 2): Judy in the
+     Infernal Hall intro cutscene (t036..t051), WoR's song intro "Bohemian Rhapsody / BY Queen, 1975" (t051), Izzy
+     sings; star power at t111 / t116. The game shut down cleanly at T+121 ("Thanks for playing!", no crash), ~87 s
+     into the song; t121 is the desktop. Not rerun: asked the user.
 
 ### S.6 Next steps
 

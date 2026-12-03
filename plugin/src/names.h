@@ -219,6 +219,7 @@ static const float kVSwellFw0 = 14.000f, kVSwellFwQ = 0.500f;
 static const float kVSwellFwAt[2] = { 28.000f, 14.000f }, kVSwellD[2] = { 55.000f, 100.000f };
 static const float kVSwellStep = 2.500f, kVSwellPad = 20.000f;
 static const int kVSwellPool = 64;
+static const bool kVSwellOn = false;   // 2026-12-02: off (blur mock A)
 static const uint32_t kVRingTex[3] = { 0x39dabf23, 0x3eb77b3a, 0xc4b84659 };   // bars, left, right
 static const float kVRingW = 2.000f;
 static const uint32_t kVPMarkTex = 0x40038431;   // WoR_HUD_v_pmark: 2.16 (4.6) the phrase-end bars

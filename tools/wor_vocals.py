@@ -1975,6 +1975,10 @@ PMARK_TEX = 'WoR_HUD_v_pmark'
 # the piece's FWHM (SWELL_FWS, SWELL_FW_Q apart): the glow minus the fill's own light, so fill + swell = max(fill, glow)
 SWELL_FW, SWELL_D = (28.0, 14.0), (55.0, 100.0)
 SWELL_STEP, SWELL_FW_Q, SWELL_POOL, SWELL_PAD = 2.5, 0.5, 64, 20.0
+# 2026-12-02 (user: "too much blur on hitting notes"; docs/mocks/mock_vocal_blur_v1.png A, "Build all four"): WoR's sung
+# bar stays crisp with a thin glow (wor720s s115): the swell is off (the plugin keeps its pool sprites at alpha 0), the
+# fill keeps only its own glow (FILL_GLOW / FILL_GLOW_GAIN)
+SWELL_ON = False
 SWELL_SOLID = 200.0 / 253.0              # the mock's solid fill (R > 200 of PAINT_RGB's 253): the glow starts there
 SWELL_FWS = [SWELL_FW[1] + SWELL_FW_Q * i for i in range(round((SWELL_FW[0] - SWELL_FW[1]) / SWELL_FW_Q) + 1)]
 SWELL_TEX = [f'WoR_HUD_vswell_{i}' for i in range(len(SWELL_FWS))]

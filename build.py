@@ -409,10 +409,13 @@ def main():
     for name, out in zip(wor_battle.BOLT_NAMES, bolt_cells):
         ui_pngs.append(out)
         sources[name] = {'src': arc_src, 'bolt_cell': name, 'core': list(wor_battle.BOLT_CORE), 'glow': list(wor_battle.BOLT_RGB)}
-    # WoR's star-earned burst (tools/wor_star_burst.py): frames lifted from WoR footage, cached in WOR_EXTRACT; the UI pak
-    for name, src in zip(wor_star_burst.NAMES, wor_star_burst.frames()):
-        ui_pngs.append(src)
-        sources[name] = {'src': paths.WOR_VIDEO, 'star_burst': name}
+    # WoR's star-earned burst (tools/wor_star_burst.py, 2026-12-02: rebuilt natively; the lifted footage frames are
+    # gone): WoR's SB_Tubeglow02 and LNZFlare under our names, in the UI pak
+    for name, src in wor_star_burst.textures():
+        out = os.path.join(work, name + '.png')
+        shutil.copy(src, out)
+        ui_pngs.append(out)
+        sources[name] = {'src': src, 'box': None, 'flip': False}
     # WoR's straight star-progress bar and song progress line: soft-edged strips from hud_progression_bar_lead's
     # vertical profile (the DE tints the star bar), the same dot at both tips, WoR's dark progress track
     lead = os.path.join(WOR_PNG, 'hud_progression_bar_lead.png')

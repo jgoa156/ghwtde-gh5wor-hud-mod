@@ -344,6 +344,10 @@ SP_SLANT_DEG = 8.3              # screen angle of a partial segment's top edge (
 SP_MARKER_Y = 528.0             # GH5's half divider (canvas y); x = tube centre
 SP_MARKER_ROT = 37.0            # SB_TubeNeedle01 turned into GH5's level-ish arch
 SP_MARKER_K = 1.25              # GH5's divider spans the whole tube
+# 2026-12-02 (user: "the needle in the star power tube shouldnt be as visible when star power is loaded";
+# docs/mocks/mock_sp_needle_v1.png, "Build all four"): WoR's uidesc_hud_sidebar_starpowermeter draws its marker
+# (SB_TubeNeedle01) at rgba (128,128,128,125), z 0.4 over the fills (0.2): in front of the charge, grey, half opacity
+SP_MARKER_RGBA, SP_MARKER_A = (128, 128, 128, 255), 125 / 255.0
 
 # GH5 star power lifecycle (docs/GH5_STAR_POWER_REFERENCE.md), driven by the HUD fixes plugin every frame:
 # charging (< 50%): flat darker teal + WoR's soft tube glow at the bottom end (WoR Fill_Fudge_hider);
@@ -864,7 +868,7 @@ def band_meter():
         *sp_effect_sprites(),
         E('sp_marker', 'SpriteElement', pos=sp_marker_pos(), dims=(64, 64),     # GH5's half divider
           scale=(RAIL_SX * 1.1 * SP_MARKER_K, RAIL_SX * 1.1 * SP_MARKER_K), rot=SP_MARKER_ROT, z=3.9,
-          texture='WoR_HUD_needle'),
+          rgba=SP_MARKER_RGBA, alpha=SP_MARKER_A, texture='WoR_HUD_needle'),
         graveyard('grave', [
             dummy('Needle'), dummy('glow'),
             dummy('HUD_meter_green_bg'), dummy('HUD_meter_yellow_bg'), dummy('HUD_meter_red_bg'),

@@ -1,4 +1,65 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~22:15 local, branch fix/vocal-fill-inside-note, **"final stretch" (0.0-new7): YOU ROCK sound fixed in code (not built); mocks waiting for the user's OK: star power needle, vocal blur, native star burst, vocal 370 ms timing plan. No runs until those are built; then 3g1v + 1v, 30 s, muted, Deadbolt**. HUD 2.18 seen in run 212901 (whole Deadbolt, with sound))
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~22:46 local, branch fix/vocal-fill-inside-note, **2.19 built + installed (0.0-new8): needle at WoR's grey, swell off, native star burst, YOU ROCK = WoR's sound only, vocal highway clock moved to the scoring's. NOT seen in game: the user skipped the offline tests and the runs ("skip offline tests and run, go straight to handoff after build"). Next: runs 3g1v + 1v, 30 s, muted, Deadbolt, then read the 2.19 log lines (0.0-new8 "Verify")**. HUD 2.18 seen in run 212901 (whole Deadbolt, with sound))
+
+## 0.0-new8 (2026-12-02 ~22:46): 2.19 built + installed ("Build all four"), not tested
+
+- **User ~22:20: "Build all four"** (the four 0.0-new7 mocks/plans: needle, blur A, native burst, vocal timing),
+  YOU ROCK in the same build. **~22:42: "skip offline tests and run, go straight to handoff after build"**: no offline
+  tests, no runs on 2.19 yet.
+- **Needle** (`tools\wor_1g.py`): `SP_MARKER_RGBA, SP_MARKER_A = (128, 128, 128, 255), 125 / 255.0` on sp_marker
+  (texture `WoR_HUD_needle`), WoR's uidesc_hud_sidebar_starpowermeter values. `wor_mp.py` deep-copies the `sp_*`
+  children for the band layouts, so the band tubes take it too.
+- **Blur A** (`tools\wor_vocals.py` `SWELL_ON = False` -> `names.h` `kVSwellOn = false`): `vocal_swell()` sets the
+  swell sprites' alpha to 0 and returns; only the fill's own glow is left. `FILL_GLOW_GAIN` (0.27) not retuned:
+  re-measure on the next run's frames.
+- **Native star burst** (`tools\wor_star_burst.py` rewritten; `build.py` copies its two textures into the UI pak):
+  WoR's son_of_HUD_animate_star_meter_flames timeline in our star_flame container: wait 0.3 s; two Add glows on WoR's
+  SB_Tubeglow02 (`WoR_HUD_sb_glow01/02`, 228 / 128 x K, rgba 255,200,64, alpha 0 -> 1 over 0.1 -> 0 over 0.3); WoR's
+  two Spark01 `create2dparticlesystem` calls with the DE's `sys_Particle_Spark01_sys_Particle_Spark01` (sizes, radii,
+  speeds, friction x K = 1.2); the lens-flare burst as 6 frames x 8 sprites on WoR's LNZFlare (seeded paths, 0.1 s
+  each, scale 0.25 -> 1, 255,255,128 -> 255,128,0, alpha 1 -> 0). The plugin's 1.87 swap of Star_Meter_Sparks01 is
+  unchanged (it now lands on this script). `particle_fix` leaves the new sparks alone (it only resizes Spark01 at
+  exactly 1.5; ours start at 0.6 / 1.8, and the star isn't in a gem container).
+- **YOU ROCK**: as 0.0-new7 (3): the stock `You_Rock_End_SFX_container` redefined with WoR's sound + the 120-frame
+  guard. Every You Rock theme now plays WoR's sound. Needs a run that reaches the song's end.
+- **Vocal timing: done in the plugin by moving the highway's clock, not the layout** (the 0.0-new7 desc plan dropped:
+  no note_scale / lyrics move, no 16:9 span patch, no karaoke change). Found in GHWT_Definitive.exe:
+  - The highway owner (vtable 0xa11c8c, a different object from the scoring player, vtable 0xa11d14) sets its clock
+    every frame at 0x4709c0: `[+0x1550c] = song ms + [+0x155b8]`. 0x53a890 = song seconds (double 0xd97b88) x 1000 +
+    its float argument. `[+0x155b8]` is `Options.VocalsVisualLag` (AspyrConfig.xml via AWL's GetConfigNumber, default
+    -275, read at 0x47184b). The DE's launcher writes it: -315 here (its `g_NewDefaultVocalVisualLag` + `VocalAdjustment`
+    from the INI's Audio section, 0 here; `Logs\debug_launcher.txt`). File:
+    `C:\Users\rockb\AppData\Local\Aspyr\Guitar Hero World Tour\AspyrConfig.xml`.
+  - Every note's and word's x comes from that clock (update 0x46e2b0: now = `[owner+0x1550c]`; x = nowx + (W - nowx)
+    (t - now) / T), and so do the note / lyric take-in (0x46f7ab, 0x47054b) and the engine's at-the-line note index
+    (0x46dbfa).
+  - The scoring player keeps its own: `[+0xc7f4] = song ms + [+0xc86c]` (0x4743f0; `Options.VocalsPitchDetectionLag`,
+    default -275, read at 0x473e0d). 40 ms apart by config, but 1.97 measured ~375 ms between the engine's note start
+    and our line, so the rest comes from somewhere not found (note data or the DE's QB lag script).
+  - **2.19** (`plugin\src\wor_hud_fixes.cpp`, after `kVEngineLead`): `vhw_time_hook` on 0x4709c0 (7-byte prologue
+    `80 3D B4 EB D4 00 00` checked locally, NOT in kSites, so a mismatch only drops this feature) writes
+    `[hw+0x155b8] = the engine's own value + g_vlag_cur` before the original reads it. Start +375 ms (`kVLagStartMs`).
+    The engine's value is re-read whenever it isn't what we last wrote (a new highway, a restart).
+    `vocal_clock_measure` (called from `vocal_tick_hook`) runs at each engine note start (`[+c7f8]` changes, now
+    `[+c7f4]` at most 40 ms past it). It finds that note's element (width (s1 - s0) x speed within 12 % + 2, the one
+    nearest where it should be, unambiguous by 15 units, within 150) and measures left end - (line - elapsed x speed).
+    If that is more than 4 units off, the target moves 0.6 of it (at most 60 ms a note, clamped -500..+1500). The lag
+    follows at 150 ms/s (`kVLagRate`), so a correction is a brief speed-up, not a jump. With the clock live, the fill's
+    `lead` is 0 (reads the live on-pitch state); without it, the 2.18 behaviour (118 units back).
+  - Consequence: the DE's `VocalAdjustment` no longer shifts the vocal notes against the scoring (the measurement pulls
+    them back to it). The notes, words and fill all follow the scoring's clock.
+- **Built / installed** ~22:40-22:44 (game not running; table in 0.1): plugin 580bcf72 (204,800 B), QB 10688920
+  (995,572 B), UI pak 503553e2; theme pak 4,145,152 B (unchanged, 393595fc) and the gem paks unchanged. The needle
+  checked in `build\WoR_HUD\WoR_HUD.txt`: both sp_marker sprites (1g meter, band tube) alpha 0.49 with WoR's rgba.
+  Plugin log line "wor_hud_fixes 2.19" (not seen yet: no launch).
+- **Verify on the next run** (3g1v + 1v, `--song deadbolt --play 30 --every 5`, muted, the usual pre-checks):
+  - `wor_hud_fixes.log`, first line "wor_hud_fixes 2.19"; "vocals: highway clock hooked ...".
+  - "vocals: highway clock <p>: VocalsVisualLag -315 ms -> 60 (+375), scoring lag ... clocks: highway ..., scoring
+    ...": the two clocks are now within a few ms.
+  - "vocals: engine note s0..s1 starts ...: ... +x units = +y ms": |x| <= 4 once settled. If it reads ~+118 the hook
+    isn't acting; if it swings, pairing is wrong.
+  - Frames: fills start at the line as each note reaches it; the words still sit under their notes; no swell blur;
+    needle grey at half opacity over a full tube; a star earned shows the new burst (Deadbolt 30 s may not earn one).
+  - Not covered by 30 s runs: YOU ROCK (song end).
 
 ## 0.0-new7 (2026-12-02 ~22:15): the "final stretch" list: findings, YOU ROCK fix (code), four mocks for approval
 
@@ -60,8 +121,9 @@
   simulated in Python (particle units guessed and tuned to the footage: velocity per frame at 60 fps, flare size =
   its 128 px, sparks 32): the look and timing, not the engine's exact particles. Plugin 1.87's swap of
   Star_Meter_Sparks01 stays, its target script changes.
-- **Next:** the user approves / adjusts the mocks -> build (needle, blur, burst, timing, YOU ROCK) -> offline tests
-  -> runs 3g1v + 1v (`--song deadbolt --play 30 --every 5`, muted, pre-checks) -> verify save / INI -> HANDOFF + commit.
+- **Next (as of ~22:15; since then built as 2.19, 0.0-new8):** the user approves / adjusts the mocks -> build (needle,
+  blur, burst, timing, YOU ROCK) -> offline tests -> runs 3g1v + 1v (`--song deadbolt --play 30 --every 5`, muted,
+  pre-checks) -> verify save / INI -> HANDOFF + commit.
 
 ## 0.0-new6 (2026-12-02 ~21:35): runs 212711 + 212901 (2.18 on Deadbolt, with sound): notes OK, bar +0.25 too tall
 
@@ -559,6 +621,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   NOT seen in game; 0.0-new5): the note outline's walls x0.77 about their centres (`tools\note_outline_218.py`,
   `tools\data\note_outline_218.npz`), the end walls' span with them; `FILL_SIDE_TH` 0.5, `FILL_GLOW_GAIN` 0.27; the
   plugin only for the new `kVNoteOut`. Log line "wor_hud_fixes 2.18".
+  **2.19** (plugin + QB + UI pak; user "Build all four", built + installed 2026-12-02 ~22:40-22:44, NOT seen in game,
+  no offline tests (user: skip them); 0.0-new8): sp_marker at WoR's rgba (128,128,128) alpha 0.49 (1g meter + the
+  band tube `wor_sp_mp_ghwor`, both checked in `build\WoR_HUD\WoR_HUD.txt`); the vocal swell off (`kVSwellOn`); the
+  native star burst (two WoR textures in the UI pak, the lifted footage frames gone); YOU ROCK = WoR's sound only;
+  `vhw_time_hook` + `vocal_clock_measure` (the vocal highway's clock moved to the scoring's). Log line
+  "wor_hud_fixes 2.19".
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -580,7 +648,9 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~21:15, with the game not running). 2.18 changed the plugin, the
+- **Installed = built** (sha1 checked 2026-12-02 ~22:44, with the game not running). 2.19 changed the plugin, the
+  mod QB (the band meter descs with the needle, the burst and YOU ROCK scripts, the sound container) and the UI pak
+  (the burst textures); the theme pak and the 4 gem paks came out byte-identical to 2.18. 2.18 changed the plugin, the
   theme pak and the UI pak (the note, fill, swell and ring textures), nothing else. 2.17 changed the plugin and
   the two paks that hold the sung fill textures (`WoR_HUD_vfill_0` in the theme pak, the rest in the UI pak), nothing
   else. Before 2.17 (~14:00): 2.16a changed only
@@ -593,12 +663,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
-  | `wor_hud_fixes.asi` (2.18, 203,264 B) | 2341e7f1 | 21:14 / ~21:15 (= `plugin\build\wor_hud_fixes.asi`; 2.17a: b083674e, 2.17: f86da127) |
+  | `wor_hud_fixes.asi` (2.19, 204,800 B) | 580bcf72 | 22:44 (= `plugin\build\wor_hud_fixes.asi`; 2.18: 2341e7f1, 2.17a: b083674e) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.18, 4,145,152 B: 49 KB under the 4 MiB cap) | 393595fc | 21:11 (2.17: 9b1edc97) |
-  | `DATA\PAK\wor_hud_ui.pak.xen` (2.18) | 235d86ae | 21:11 (2.17: 137836ff) |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.18) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 21:11, unchanged |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d = 2.18; + `Mod.ini` 3780e375) | 0806c238 | 13:58; re-installed 21:11, unchanged |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.18 = 2.19, 4,145,152 B: 49 KB under the 4 MiB cap) | 393595fc | 21:11; re-installed 22:44, unchanged (2.17: 9b1edc97) |
+  | `DATA\PAK\wor_hud_ui.pak.xen` (2.19, 20,692,992 B) | 503553e2 | 22:44 (2.18: 235d86ae) |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.19) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 22:44, unchanged |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.19, 995,572 B; + `Mod.ini` 3780e375) | 10688920 | 22:44 (2.16d-2.18: 0806c238) |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -610,7 +680,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.18 pass **25 / 25** (2026-12-02 ~21:20; 2.17 ~19:44, 2.16d ~14:03, 2.16a-c too;
+- **Tests:** NOT run on 2.19 (user 2026-12-02 ~22:42: "skip offline tests and run"). The offline tests on 2.18 pass
+  **25 / 25** (2026-12-02 ~21:20; 2.17 ~19:44, 2.16d ~14:03, 2.16a-c too;
   the vspk textures padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 

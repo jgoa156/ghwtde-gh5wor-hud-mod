@@ -1642,6 +1642,81 @@ namespace
 	// (note 15024340: 112.5 -> -44.1 in 0.547 s) = 18.5 ms, not one frame: the fill uses the note's position that long ago
 	constexpr float kVNoteLag = 0.020f;
 	constexpr float kVEngineLead = 118.0f;   // 1.97: root units the engine's scoring "now" runs right of our line (see the fill)
+
+	// 2.19 (user 2026-12-02: "vocal notes are indeed having a delay when filling the notes"; "Build all four"): the
+	// highway runs on its own clock, not the scoring's (GHWT_Definitive.exe): the highway owner (vtable 0xa11c8c) sets
+	// [+0x1550c] = song ms + [+0x155b8] every frame at 0x4709c0, the float being Options.VocalsVisualLag (AspyrConfig.xml,
+	// default -275, read at 0x47184b; -315 on this machine), and every note's and word's x comes from that clock
+	// (0x46e2d9); the scoring player (vtable 0xa11d14, another object) keeps [+0xc7f4] = song ms + [+0xc86c]
+	// (Options.VocalsPitchDetectionLag, 0x473e0d). 1.97 measured the scoring ~375 ms ahead of our line (fills began
+	// 368..381 ms after the engine's note start), and 1.97-2.18 held the fill back that long (kVEngineLead): the fill
+	// came late. Now the highway's lag is raised instead (hooked before 0x4709c0 reads it): the notes and words reach our
+	// line when the engine scores them and the fill reads the live state. Spawn, kill and widths are the engine's own
+	// (the whole clock moves, nothing is placed). The start is this machine's 375 ms; each note the engine starts measures
+	// what is left (the note's left end vs where it should be) and the lag follows it slowly, so another calibration
+	// converges in a few notes.
+	constexpr uintptr_t kVHwTime = 0x4709c0;   // void __thiscall (highway owner): its clock, per frame
+	constexpr size_t kVHwNow = 0x1550c, kVHwLag = 0x155b8;
+	constexpr float kVLagStartMs = 375.0f;
+	constexpr float kVLagRate = 150.0f;        // ms of lag per second while following a measurement (notes ~15% faster)
+	using VHwTimeFn = void(__fastcall *)(void *hw, void *edx);
+	VHwTimeFn g_vhw_time = nullptr;
+	float g_vlag_target = kVLagStartMs, g_vlag_cur = kVLagStartMs;
+	void *g_vhw = nullptr;
+	double g_vhw_t = 0.0, g_vlag_step_t = 0.0;
+	struct VHwSlot { void *hw; float base, written; };
+	VHwSlot g_vhw_slots[4] = {};
+	int g_vhw_next = 0, g_vhw_logs = 0;
+
+	bool vocal_clock_live()
+	{
+		return g_vhw_time && g_vhw && now() - g_vhw_t < 0.5;
+	}
+
+	void __fastcall vhw_time_hook(void *hw, void *edx)
+	{
+		float *lag = reinterpret_cast<float *>(field(hw, kVHwLag));
+		VHwSlot *s = nullptr;
+		for (VHwSlot &x : g_vhw_slots)
+			if (x.hw == hw)
+				s = &x;
+		const bool fresh = !s;
+		if (!s)
+		{
+			s = &g_vhw_slots[g_vhw_next++ % 4];
+			s->hw = hw;
+			s->written = 1e30f;
+		}
+		// the engine wrote it (a new highway, or the song restarted): that is the player's own calibration
+		if (*lag != s->written)
+		{
+			s->base = *lag;
+			g_vlag_cur = g_vlag_target;   // no slide at a song's start
+			if (g_vhw_logs < 8)
+			{
+				++g_vhw_logs;
+				const int32_t bits = vocal_i32(0xc86c);   // the scoring player's float (0 when none yet)
+				float score_lag;
+				memcpy(&score_lag, &bits, sizeof(score_lag));
+				log("vocals: highway clock %p%s: VocalsVisualLag %.0f ms -> %.0f (+%.0f), scoring lag %.0f ms, clocks: highway %d, "
+				    "scoring %d ms", hw, fresh ? "" : " (lag reset by the engine)", s->base, s->base + g_vlag_cur, g_vlag_cur, score_lag,
+				    *reinterpret_cast<int32_t *>(field(hw, kVHwNow)), vocal_i32(0xc7f4));
+			}
+		}
+		if (fabsf(s->base) < 5000.0f)
+		{
+			const double t = now();
+			const double dt = t - g_vlag_step_t < 0.1 ? t - g_vlag_step_t : 0.0;
+			g_vlag_step_t = t;
+			const float step = static_cast<float>(kVLagRate * dt), d = g_vlag_target - g_vlag_cur;
+			g_vlag_cur += d > step ? step : d < -step ? -step : d;
+			*lag = s->base + g_vlag_cur;
+			s->written = *lag;
+			g_vhw = hw, g_vhw_t = t;
+		}
+		g_vhw_time(hw, edx);
+	}
+
 	float g_vspeed = 0.0f;        // the notes' scroll, root units per second (negative: they move left)
 	double g_vspeed_t = 0.0;
 	int g_vspeed_logs = 0;
@@ -2175,7 +2250,9 @@ namespace
 			static int hist_next = 0;
 			hist[hist_next++ % 256] = { t, !(t - hit_t > 0.06 || miss_t > hit_t) };
 			const float speed = fabsf(g_vspeed);
-			const double lead = speed > 100.0f && speed < 2000.0f ? kVEngineLead / speed : 0.37;
+			// 2.19: with the highway's clock moved to the scoring's (vhw_time_hook) the state is read live; without it
+			// (hook not installed), one 1.97 lead back as before
+			const double lead = vocal_clock_live() ? 0.0 : speed > 100.0f && speed < 2000.0f ? kVEngineLead / speed : 0.37;
 			bool sung = false, found = false;
 			for (int k = 1; k <= 256 && !found; ++k)
 			{
@@ -2601,6 +2678,11 @@ namespace
 
 	void vocal_swell(void *e)
 	{
+		if (!kVSwellOn)   // 2026-12-02 (user: "too much blur on hitting notes", mock_vocal_blur_v1 A): the fill's own glow only
+		{
+			set_alpha(e, 0.0f);
+			return;
+		}
 		int slot = -1;
 		for (int i = 0; i < kVSwellPool && slot < 0; ++i)
 			if (g_swell_sprite[i] == e)
@@ -3020,6 +3102,59 @@ namespace
 		g_cond_float(obs, edx, value, a2);
 	}
 
+	// 2.19: each note the engine starts ([+c7f8] changes, now [+c7f4] at most 40 ms past it): where its element's left end
+	// is against where it should be (our line, less the time since its start), on the element about that wide nearest
+	// there; what is left moves the highway's lag (vhw_time_hook) a share at a time. Logged for every note (first 60).
+	void vocal_clock_measure()
+	{
+		static int32_t last_s0 = -1;
+		static int logs = 0;
+		const int32_t now_s = vocal_i32(0xc7f4), s0 = vocal_i32(0xc7f8), s1 = vocal_i32(0xc7fc);
+		if (s0 == last_s0)
+			return;
+		last_s0 = s0;
+		const float v = fabsf(g_vspeed) / 1000.0f;   // units a ms
+		if (s1 <= s0 || now_s < s0 || now_s - s0 > 40 || !g_vscale || !(v > 0.1f && v < 2.0f))
+			return;
+		const float want_w = static_cast<float>(s1 - s0) * v;
+		const float want_l = g_now_x - static_cast<float>(now_s - s0) * v;
+		const double t = now();
+		float best = 1e9f, second = 1e9f, best_l = 0.0f, best_w = 0.0f;
+		for (const VNoteRec &r : g_vnotes)
+		{
+			if (!r.e || r.parent != g_vscale || t - r.t > 0.1 || is_slide(r.e))
+				continue;
+			float l, w, c;
+			if (!note_drawn(r.e, l, w, c) || fabsf(w - want_w) > 2.0f + 0.12f * want_w)
+				continue;
+			const float d = fabsf(l - want_l);
+			if (d < best)
+				second = best, best = d, best_l = l, best_w = w;
+			else if (d < second)
+				second = d;
+		}
+		const bool ok = best < 150.0f && second - best > 15.0f;
+		const float resid = best_l - want_l, ms = resid / v;
+		const float was = g_vlag_target;
+		if (ok && vocal_clock_live() && fabsf(resid) > 4.0f)
+		{
+			float step = 0.6f * ms;
+			step = step > 60.0f ? 60.0f : step < -60.0f ? -60.0f : step;
+			const float target = g_vlag_cur + step;
+			g_vlag_target = target > 1500.0f ? 1500.0f : target < -500.0f ? -500.0f : target;
+		}
+		if (logs < 60)
+		{
+			++logs;
+			if (best < 1e8f)
+				log("vocals: engine note %d..%d starts (now %d): left %.1f (w %.1f of %.1f), should be %.1f (line %.1f): %+.1f units "
+				    "= %+.0f ms%s; highway lag +%.0f -> +%.0f%s", s0, s1, now_s, best_l, best_w, want_w, want_l, g_now_x, resid, ms,
+				    ok ? "" : " (ambiguous, not used)", was, g_vlag_target, vocal_clock_live() ? "" : " (highway clock not live)");
+			else
+				log("vocals: engine note %d..%d starts (now %d): no element %.1f wide near %.1f", s0, s1, now_s, want_w, want_l);
+		}
+	}
+
 	void __fastcall vocal_tick_hook(void *vocal, void *edx)
 	{
 		if (vocal != g_vocal_obj && g_vocal_logs < 8)
@@ -3030,6 +3165,7 @@ namespace
 		g_vocal_obj = vocal;
 		g_vocal_obj_t = now();
 		g_vocal_tick(vocal, edx);
+		vocal_clock_measure();
 	}
 
 	// 1.93 (user 2026-11-07: "the precision bar needs to be the sum of all notes in the phrase, currently you're doing
@@ -4254,7 +4390,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.18 (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.19 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())
@@ -4276,6 +4412,19 @@ namespace
 		// not the 0x4727d0 first hooked, so the hook sits on their common caller)
 		g_vocal_tick = reinterpret_cast<VocalTickFn>(install_jmp(kVocalTick, 6, reinterpret_cast<void *>(&vocal_tick_hook)));
 		log(g_vocal_tick ? "vocals: phrase tracker hooked (live phrase box)" : "vocals: phrase tracker hook failed");
+		// 2.19: cmp byte ptr [0xd4ebb4], 0 = 7 bytes, one whole instruction (absolute operand: moves as is). Checked here,
+		// not in kSites: a mismatch only leaves the fill one 1.97 lead behind, as in 2.18
+		{
+			static const uint8_t pro[] = { 0x80, 0x3D, 0xB4, 0xEB, 0xD4, 0x00, 0x00 };
+			if (memcmp(reinterpret_cast<const void *>(kVHwTime), pro, sizeof(pro)) == 0)
+				g_vhw_time = reinterpret_cast<VHwTimeFn>(install_jmp(kVHwTime, sizeof(pro), reinterpret_cast<void *>(&vhw_time_hook)));
+			if (g_vhw_time)
+				log("vocals: highway clock hooked (notes and words reach the line when the engine scores them; lag +%.0f ms to start)",
+				    kVLagStartMs);
+			else
+				log("vocals: highway clock NOT hooked (unexpected bytes at %08x): the fill waits %.0f units as before",
+				    static_cast<unsigned>(kVHwTime), kVEngineLead);
+		}
 		// sub esp, 2c; push edi; mov edi, ecx = 6 bytes of whole instructions
 		g_cond_float = reinterpret_cast<CondFloatFn>(install_jmp(kCondFloatUpdate, 6, reinterpret_cast<void *>(&cond_float_hook)));
 		log(g_cond_float ? "streak widget: observer update hooked (diagnostics)" : "streak widget: observer hook failed");

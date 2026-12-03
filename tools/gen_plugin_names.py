@@ -175,6 +175,7 @@ def main():
             f'kVSwellD[2] = {{ {wor_vocals.SWELL_D[0]:.3f}f, {wor_vocals.SWELL_D[1]:.3f}f }};',
             f'static const float kVSwellStep = {wor_vocals.SWELL_STEP:.3f}f, kVSwellPad = {wor_vocals.SWELL_PAD:.3f}f;',
             f'static const int kVSwellPool = {wor_vocals.SWELL_POOL};',
+            f'static const bool kVSwellOn = {"true" if wor_vocals.SWELL_ON else "false"};   // 2026-12-02: off (blur mock A)',
             f'static const uint32_t kVRingTex[3] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.RING_TEX) + ' };   // bars, left, right',
             f'static const float kVRingW = {wor_vocals.RING_W:.3f}f;',
             f'static const uint32_t kVPMarkTex = 0x{qbkey(wor_vocals.PMARK_TEX):08x};   // {wor_vocals.PMARK_TEX}: 2.16 (4.6) the phrase-end bars',

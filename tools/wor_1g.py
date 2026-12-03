@@ -13,6 +13,8 @@ All coordinates are on the 1280x720 HUD canvas: every descinterface instance is 
 canvas coordinates. Elements the DE drives but WoR doesn't show are kept as hidden dummies so every prop resolves.
 The tuning values below were set against GH5 footage and the user's in-game tests; the history is in docs/MODLOG.md.
 """
+import numpy as np
+from PIL import Image, ImageChops, ImageFilter
 import copy
 import math
 
@@ -462,8 +464,6 @@ def glass_end_row(x):
 def glass_mask(tube_png):
     """SP_Base's glass interior (64x256 alpha, 0..255): between the rims (SP_GLASS_X), from the fill's top row down to
     just above the glass end's arch (SP_GLASS_END), inside the tube's own alpha; softened like the fill."""
-    import numpy as np
-    from PIL import Image, ImageFilter
     tube = np.asarray(Image.open(tube_png).convert('RGBA')).astype(float)
     h, w = tube.shape[:2]
     S = 4                                           # the arch drawn at 4x for a smooth edge
@@ -478,7 +478,6 @@ def glass_mask(tube_png):
 
 def clip_to(im, mask):
     """im (RGBA) with its alpha limited to mask (L, same size)."""
-    from PIL import ImageChops
     im = im.copy()
     im.putalpha(ImageChops.darker(im.getchannel('A'), mask))
     return im
@@ -609,8 +608,6 @@ def sp_edge_table(fill_png, n=SP_LEVEL_STEPS, below=2.0):
     the edge's opaque band). 2026-11-08 (user: a tab stuck out of the glass's top right just under the divider): the
     glass tapers (the fill is ~21.8 units wide at the bottom, ~17 at the divider, ~12.5 at the top) while the edge
     sprite stayed SP_EDGE_GEOM['width'] wide on the walls' centre line, so it hung ~5 units out at 45-50%."""
-    import numpy as np
-    from PIL import Image
     a = np.asarray(Image.open(fill_png).convert('RGBA'))[:, :, 3] / 255.0
     o = np.array(RIGHT.tex((0.0, 0.0)))
     m = np.linalg.inv(np.array([np.array(RIGHT.tex((1.0, 0.0))) - o, np.array(RIGHT.tex((0.0, 1.0))) - o]).T)
@@ -921,7 +918,6 @@ MULT_STICK = 'WoR_HUD_mult_stick'
 def badge_masks(size):
     """(ring + arm, stick) masks of a badge image (`size` px, the art at the top left), hard-edged so the two halves
     add up to the whole image"""
-    import numpy as np
     ya, xa = np.mgrid[0:size[1], 0:size[0]]
     x0, y0, x1, y1 = BADGE_ARM
     ring = (np.hypot(xa - BADGE_RING[0], ya - BADGE_RING[1]) <= BADGE_RING[2]) |         ((xa >= x0) & (xa <= x1) & (ya >= y0) & (ya <= y1))
@@ -930,8 +926,6 @@ def badge_masks(size):
 
 def split_badge(path, stick_out=None):
     """keep only the ring + arm in the badge png at `path`; the stick part saved as `stick_out` when given"""
-    import numpy as np
-    from PIL import Image
     im = np.asarray(Image.open(path).convert('RGBA')).copy()
     ring, stick = badge_masks((im.shape[1], im.shape[0]))
     if stick_out:
@@ -1067,8 +1061,6 @@ SCORE_GLASS_DARK = 70.0         # glass texels darker than this (mean rgb) lose 
 
 
 def _score_box_edit(p):
-    import numpy as np
-    from PIL import Image
     im = Image.open(p).convert('RGBA')
     a = np.asarray(im).astype(np.float32)
     lum = a[..., :3].mean(axis=2)
@@ -1079,8 +1071,6 @@ def _score_box_edit(p):
 
 
 def _score_front_edit(p):
-    import numpy as np
-    from PIL import Image, ImageFilter
     im = Image.open(p).convert('RGBA')
     a = np.asarray(im).astype(np.float32)
     rim = a[..., 3] > 200
@@ -1107,7 +1097,6 @@ def _glass_shift(a, win, d, gain=1.0):
     each texel lets the digits through as the glass d rows lower did before the move, x gain (the digits' light =
     255 (1 - alpha)), and keeps the light it adds over the empty window (rgb x alpha). Rim texels (alpha >= 0.6, here
     or d rows lower) stay as they are."""
-    import numpy as np
     y0, y1, x0, x1 = win
     al = a[..., 3] / 255.0
     ys = np.arange(y0, y1)
@@ -1125,8 +1114,6 @@ def _glass_shift(a, win, d, gain=1.0):
 
 def _streak_front_edit(p):
     """2.16 (polish 4.18): the streak glass over its digit window lets the moved digits through as before the move"""
-    import numpy as np
-    from PIL import Image
     a = np.asarray(Image.open(p).convert('RGBA')).astype(np.float32)
     _glass_shift(a, STREAK_GLASS_WIN, -STREAK_DY / (K0 * 0.9))
     Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA').save(p)
@@ -1179,8 +1166,6 @@ def bake_screen_needle(fill, needle_rgba, rot_deg=None, scale=None, iters=3, shi
     mirrored x scale and the rail rotation). Each fill texel is mapped to the canvas, then through the inverse of the
     needle sprite's transform into the needle texture; the needle is slid along the tube axis until its lowest point
     lies on the fill's last row. Returns the composited fill (PIL RGBA)."""
-    import numpy as np
-    from PIL import Image
     k = RAIL_SX * 1.1 * SP_MARKER_K
     sxn, syn = scale if scale else (k * SP_NEON_X_K, k)
     rn = math.radians(SP_MARKER_ROT if rot_deg is None else rot_deg)
@@ -1234,8 +1219,6 @@ def edge_texture(out_png):
     In the fill's on-screen colour: transparent above WoR's sloped edge line, fading in over fade_in, opaque for solid
     (the plugin's hard cut lies in there, so it vanishes), fading out over fade_out into the fill; clipped to the glass
     interior between the tube's slanted walls (width across, horizontally)."""
-    import numpy as np
-    from PIL import Image
     g = SP_EDGE_GEOM
     k = RAIL_SX * 1.1 * SP_MARKER_K
     sx, sy = k * SP_NEON_X_K, k

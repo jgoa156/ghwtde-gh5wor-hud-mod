@@ -33,6 +33,9 @@ Coordinates: the hud_2d root container is scaled by the layout's Scale (0.75), s
 the cards are plain 1280x720 screen positions. rock_pos stays stock (280, 100) / (1180, 100): the gamertag plates are
 placed relative to the rock container and must not move.
 """
+import copy
+import cv2
+from PIL import Image, ImageDraw
 import math
 import os
 
@@ -513,8 +516,6 @@ NEEDLE_BOX = 34.0                       # screen size of the needle texture box 
 
 def _render_1p(textures_dir, keep=None, vals=None, health=1.0):
     """The 1-player HUD (game calibration) at SS px per canvas unit, only the `keep` elements (local ids) if given."""
-    import copy
-    from PIL import Image
     import preview_hud
     old = preview_hud.PREVIEW
     preview_hud.PREVIEW = textures_dir
@@ -540,8 +541,6 @@ def _render_1p(textures_dir, keep=None, vals=None, health=1.0):
 
 def _warp_crop(layer, m, box, cut=None):
     """The SS layer mapped by m (canvas affine), cut to `cut` (canvas polygon, before mapping), cropped to box."""
-    import cv2
-    from PIL import Image, ImageDraw
     if cut is not None:
         mask = Image.new('L', layer.size, 0)
         ImageDraw.Draw(mask).polygon([(x * SS, y * SS) for x, y in cut], fill=255)
@@ -565,7 +564,6 @@ def _warp_crop(layer, m, box, cut=None):
 def _additive(im):
     """An 'Add'-blended sprite as a plain alpha one (hud_2d sprites blend normally): its brightness becomes alpha, so
     black is see-through like on the 1-player HUD."""
-    from PIL import Image
     a = np.array(im).astype(np.float32)
     peak = a[..., :3].max(axis=2, keepdims=True)
     rgb = np.where(peak > 0, a[..., :3] * 255.0 / np.maximum(peak, 1e-6), 0)
@@ -574,7 +572,6 @@ def _additive(im):
 
 def textures(textures_dir=None):
     """{our texture name: PIL image} for the pak. textures_dir: the built 1-player textures (preview_hud names)."""
-    from PIL import Image
     textures_dir = textures_dir or os.path.join(paths.REPO, 'build', 'preview')
     out = {}
     # the visor at scale 1, baked in its battle orientation (hud_2d elements don't rotate): each output texel's centre

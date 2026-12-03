@@ -4,6 +4,9 @@ screenshot (or a blank 16:9 frame) with simulated DE values, using the GUI rules
 
 usage: python preview_hud.py <screenshot or -> <out.png> [health 0..2] [sp 0..1] [mult]
 """
+import glob
+import math
+from PIL import ImageChops
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -23,7 +26,6 @@ _FONT = {}
 
 def wor_text(text):
     """Text rendered with the shipped WoR numeral font (white glyphs on transparent), or None if not built."""
-    import glob
     import font_render
     if 'path' not in _FONT:
         hits = glob.glob(os.path.join(PREVIEW, '..', 'pak_src', '*', wor_1g.SCORE_FONT + '.fnt.xen'))
@@ -95,7 +97,6 @@ def draw(img, root, origin, k, vals, additive=True):
     items = []
     tips = {}     # the HUD fixes plugin's job: dots at the star bar's and the progress line's tips
 
-    import math
 
     def rotv(v, deg):
         a = math.radians(deg)
@@ -162,7 +163,6 @@ def draw(img, root, origin, k, vals, additive=True):
                 if x >= img.width or y >= img.height or x + im.width <= 0 or y + im.height <= 0:
                     continue
                 if additive and e.extra.get('blend') == 'Add':
-                    from PIL import ImageChops
                     base = img.crop((x, y, x + im.width, y + im.height))
                     prem = Image.new('RGBA', im.size, (0, 0, 0, 0))
                     prem.paste(im, (0, 0), im)
@@ -182,7 +182,6 @@ def draw(img, root, origin, k, vals, additive=True):
             canvas = canvas.rotate(-st.get('_rot', e.rot), resample=Image.BICUBIC, center=(pad, pad))
             if additive and e.extra.get('blend') == 'Add':
                 base = img.crop((int(cx - pad), int(cy - pad), int(cx - pad) + pad * 2, int(cy - pad) + pad * 2))
-                from PIL import ImageChops
                 prem = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
                 prem.paste(canvas, (0, 0), canvas)
                 added = ImageChops.add(base.convert('RGB'), Image.composite(prem, Image.new('RGBA', canvas.size), canvas).convert('RGB'))

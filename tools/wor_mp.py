@@ -132,7 +132,6 @@ MP_NEEDLE_OUT = 2.5         # desc units, 2026-10-26 (user: the multiplayer need
 
 def needle_out():
     """The outward shift (perpendicular to the 1-player rock tube's centre line) of the multiplayer needle."""
-    import math
     import wor_1g
     a = math.radians(wor_1g.LEFT.angle)
     return (-math.cos(a) * MP_NEEDLE_OUT, -math.sin(a) * MP_NEEDLE_OUT)

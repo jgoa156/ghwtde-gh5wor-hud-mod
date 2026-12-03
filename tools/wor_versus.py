@@ -21,6 +21,9 @@ Highways: the same spacing as battle (WoR_HUD_get_highway_pos_and_scale moves ev
 The meter starts at alpha 0 in every layout of ours (the user's HUDBossFOMeter=1 keeps it alive, unattached, in band /
 co-op, where it showed "01234567"); WoR_HUD_HUD_attach_widget_band_faceoff_meter shows it when the DE attaches it.
 """
+import re
+import tempfile
+from PIL import Image
 import math
 import os
 
@@ -175,7 +178,6 @@ _NUM_A2 = {}
 
 def _num_a2_font():
     if 'p' not in _NUM_A2:
-        import tempfile
         import wor_font
         out = os.path.join(tempfile.gettempdir(), 'worhud_fontgrid_numeral_A2.fnt.xen')
         wor_font.convert(WOR_NUM_A2, out)
@@ -185,7 +187,6 @@ def _num_a2_font():
 
 def mult_text(label):
     """'x' + the multiplier value, white, bottoms aligned (WoR's mult_X + multiplier_number)."""
-    from PIL import Image
     import font_render as fonts
     x = fonts.text(fonts.TEXT, 'x', VSMULT_X_H, (255, 255, 255))
     n = fonts.text(_num_a2_font(), label, VSMULT_NUM_H, (255, 255, 255))
@@ -199,7 +200,6 @@ def mult_text(label):
 
 
 def textures(textures_dir=None):
-    from PIL import Image
     textures_dir = textures_dir or os.path.join(paths.REPO, 'build', 'preview')
     out = {k: Image.open(v).convert('RGBA') for k, v in TEX.items()}
     for k in FLIPPED:
@@ -224,7 +224,6 @@ def textures(textures_dir=None):
 
 def _dial_colours(im):
     """The inactive red half (right, P2's, after the flip) nearer WoR's dark red (user 2026-10-22: ours read brown)."""
-    from PIL import Image
     a = np.array(im).astype(np.float32)
     half = a[:, 128:, :3]
     half *= np.array(DIAL_RED_GAIN, np.float32)
@@ -253,7 +252,6 @@ def _sprite(lid, tex, pos, size, z, **kw):
 
 
 def tree():
-    from PIL import Image
     kids = []
     # dial (WoR uidesc_HUD_band_battle meter_container, scale 0.7 x (1.2, 1.1) there)
     dk = DIAL_K
@@ -351,7 +349,6 @@ def versus_desc():
 # ---- edits of the copied WT+ layouts (build.py)
 def _element_bounds(d, local_id):
     """(start, end) of the element block (StructHeader { StructStruct props {...} [children] }) of local_id."""
-    import re
     import desc_edit
     hits = [m.start() for m in re.finditer(rf'StructQBKey local_id = {re.escape(local_id)}\s*\n', d)]
     if len(hits) != 1:
@@ -363,7 +360,6 @@ def _element_bounds(d, local_id):
 
 
 def _set_alpha(d, local_id, alpha):
-    import re
     a, b = _element_bounds(d, local_id)
     blk, n = re.subn(r'StructFloat alpha = [-\d.]+', f'StructFloat alpha = {alpha:.2f}', d[a:b], count=1)
     assert n == 1, local_id
@@ -371,7 +367,6 @@ def _set_alpha(d, local_id, alpha):
 
 
 def _shift_pos(d, local_id, dx):
-    import re
     a, b = _element_bounds(d, local_id)
     blk = d[a:b]
     m = re.search(r'StructFloatX2 Pos\s*\{\s*Floats \[([-\d.]+), ([-\d.]+)\]', blk)
@@ -384,7 +379,6 @@ def edit_layout(config, d):
     """The WT+ layout copy `config` (hud_2g, hud_1g1v, ...): the versus meter starts hidden in every layout (only the
     face-off attach shows it); hud_2g gets ours, its player containers follow the highways moved apart and carry our
     per-player star power tube, rock tube and multiplier (tools/wor_mp.py)."""
-    import re
     import wor_mp
     ids = re.findall(r'StructQBKey local_id = (\S+)\s*\n(?:(?!local_id).)*?StructString desc = "HUD_band_battle"', d, re.S)
     if not ids:

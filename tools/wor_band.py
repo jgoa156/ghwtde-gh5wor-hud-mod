@@ -10,6 +10,13 @@ on the 1-player one; every WT+ band meter prop we don't show (needle, lanes, ins
 on a hidden stand-in. Our wrapper of that script adds a semultipliernixie widget on band1_multiplier (values 1-4, x2
 in star power: 2 / 4 / 6 / 8) writing the bulb texture (blank only until the widget's first write).
 """
+import cv2
+import numpy as np
+import re
+import shutil
+import struct
+import tempfile
+from PIL import Image
 import copy
 import os
 
@@ -92,7 +99,6 @@ WTPLUS_PROPS = ['multiplier_text', 'band_mult_text'] + [
 
 
 def _bulb(n):
-    from PIL import Image
     out = Image.open(BULB_SRC).convert('RGBA')
     for src, c, s in ((DIGIT_SRC[n], DIGIT_C, 64 * DIGIT_S), (X_SRC, X_C, 32 * X_S)):
         im = Image.open(src).convert('RGBA').resize((round(s), round(s)), Image.LANCZOS)
@@ -102,7 +108,6 @@ def _bulb(n):
 
 
 def _glow():
-    from PIL import Image
     im = Image.open(GLOW_SRC).convert('RGBA')
     r, g, b, a = im.split()
     lum = Image.merge('RGB', (r, g, b)).convert('L')
@@ -111,10 +116,6 @@ def _glow():
 
 def _edited_art(part):
     """The shipped box texture (WoR's png + wor_1g.ART_EDITS) as straight RGBA float."""
-    import shutil
-    import tempfile
-    import numpy as np
-    from PIL import Image
     import wor_1g
     d = tempfile.mkdtemp()
     try:
@@ -130,8 +131,6 @@ def _socket_fit(a, elem, centre, k, d, splits):
     """a: the box texture (straight RGBA float), elem: its sprite (centred, pos / scale / dims); the socket (columns >=
     the row's split) k x about centre then + d (canvas units), the box running on from its split to the warped one,
     composited over (premultiplied)."""
-    import cv2
-    import numpy as np
     h, w = a.shape[:2]
     kx, ky = elem.scale[0] * elem.dims[0] / w, elem.scale[1] * elem.dims[1] / h
     split = np.full(h, SOCKET_OUT)
@@ -158,8 +157,6 @@ def _socket_fit(a, elem, centre, k, d, splits):
 
 def socket_textures():
     """{name: PIL image}: the box and front with the socket fitted to the band star, per band score desc."""
-    import numpy as np
-    from PIL import Image
     import desc_gen, wor_1g
     wor_1g.all_descs()
     meter = desc_gen.ROOTS['wor_band_meter_1g_ghwor']
@@ -291,7 +288,6 @@ def descs():
 def edit_layout(config, d):
     """Our band layouts: the band meter instance shows our score group, moved to the band spot (lower where a
     vocalist plays: every layout but hud_2g)."""
-    import re
     import wor_versus as V
     ids = re.findall(r'StructQBKey local_id = (\S+)\s*\n(?:(?!local_id).)*?StructString desc = "band_meter_ghwor"', d, re.S)
     if not ids:
@@ -312,7 +308,6 @@ def edit_layout(config, d):
 
 def int_bits_float(n):
     """The float whose bit pattern is the int n (a denormal for small n)."""
-    import struct
     return struct.unpack('<f', struct.pack('<I', n))[0]
 
 

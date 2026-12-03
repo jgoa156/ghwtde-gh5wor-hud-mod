@@ -12,7 +12,10 @@ Output (build/):
 --dev: + the test harness scripts (TEST_SCRIPTS: tests/capture_band.py needs them; --package refuses them)
 usage: python build.py [--dev] [--install] [--package]
 """
-import atexit, json, os, re, shutil, subprocess, sys, tempfile
+import numpy as np
+import struct
+import zlib
+import atexit, json, os, re, shutil, subprocess, sys, tempfile, types
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
@@ -93,7 +96,6 @@ ROCK_METER_EDITS = {
 
 def blank_png(w, h):
     """A fully transparent RGBA PNG (the 'hidden' texture)."""
-    import struct, zlib
     def chunk(t, data):
         return struct.pack('>I', len(data)) + t + data + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
     raw = b''.join(b'\0' + b'\0' * 4 * w for _ in range(h))
@@ -103,7 +105,6 @@ def blank_png(w, h):
 
 def supersample(path, k):
     """Resample a PNG to k x its size in place (Lanczos on premultiplied colour: no dark fringes at the alpha edge)."""
-    import numpy as np
     im = Image.open(path).convert('RGBA')
     a = np.asarray(im).astype(np.float32) / 255.0
     pm = Image.fromarray((np.dstack([a[..., :3] * a[..., 3:4], a[..., 3:4]]) * 255.0).round().astype(np.uint8))
@@ -156,16 +157,9 @@ def extract_decompile(pak, work, only=None):
     return ex, texts
 
 
-def main():
-    dev = '--dev' in sys.argv
-    if dev and '--package' in sys.argv:
-        sys.exit('--package refuses a --dev build (the test harness scripts must not ship)')
-    work = tempfile.mkdtemp(prefix='worhud_build_')
-    atexit.register(shutil.rmtree, work, True)   # extracted paks: ~100 MB a build (476 left over filled C: once)
-    if os.path.exists(OUT):
-        shutil.rmtree(OUT)
-    os.makedirs(OUT)
-
+def stage_sources(b):
+    """the DE files the build edits, extracted from the game's paks and decompiled"""
+    work = b.work
     # ---- DE sources
     _, tb = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'tb.pak.xen'), work,
                               only={'0x29ebe78e.qb.xen', '0xbb76de6b.qb.xen', 'vocals_highway_fx.qb.xen', 'vocals.qb.xen'})
@@ -179,7 +173,12 @@ def main():
     _, vh = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'hud_vh.pak.xen'), work, only={'0x2fdc39e1.qb.xen'})
     _, hsa = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'hud_shared_assets.pak.xen'), work)
     vocal_hw = next(t for t in hsa.values() if 'SectionStruct 0x196b50e4' in t)   # the DE's vocals_highway_wtde
+    b.choices, b.themes, b.ui_wtde, b.vh, b.vocal_hw, b.vocals_fx, b.vocals_qb, b.wtp, b.wtp_dir = choices, themes, ui_wtde, vh, vocal_hw, vocals_fx, vocals_qb, wtp, wtp_dir
 
+
+def stage_descs(b):
+    """the HUD descs: the WT+ descs retargeted to our textures, plus every desc of our own"""
+    wtp, vocal_hw, vh = b.wtp, b.vocal_hw, b.vh
     # ---- descs: copy WT+ descs, rename to *_ghwor, retarget textures
     desc_by_key = {}
     for text in wtp.values():
@@ -215,7 +214,12 @@ def main():
     descs += wor_vocals.descs()                   # vocalist: WoR's meter panel (health, multiplier, star power)
     descs.append(wor_vocals.vocal_highway_desc(vocal_hw))   # vocal highway at WoR's height                       # 2-highway layouts: per-player SP tube, rock tube, multiplier
     descs.append(wor_battle.gamertag_desc(next(v for k, v in vh.items() if k.endswith('0x2fdc39e1.qb.xen'))))
+    b.descs = descs
 
+
+def stage_theme_row(b):
+    """the layouts, the "Guitar Hero: Warriors of Rock" theme row and its menu choice"""
+    themes, choices = b.themes, b.choices
     # ---- layouts and theme row
     layouts = [f'SectionStruct WoR_HUD_layout_{c[4:]}\n{{\n\tStructHeader\n\t{{\n\t\tStructQBKey hud_version = nxgui\n'
                f'\t\tStructString desc_interface = "{c}_ghwor"\n\t}}\n}}' for c in CONFIGS]
@@ -276,7 +280,12 @@ def main():
              '\t\t\tStructQBKey value = ghwor\n\t\t\tStructString value_string = "ghwor"\n\t\t}\n\t')
     k = choices.rindex(']')
     choices2 = (choices[:k] + entry + choices[k:]).replace('SectionArray 0x1f644846', 'SectionArray WoR_HUD_choices', 1)
+    b.choices2, b.layouts, b.themes2 = choices2, layouts, themes2
 
+
+def stage_theme_pak(b):
+    """every texture into the theme pak (hud_ghwor.pak.xen) and build/preview"""
+    work, wtp_dir = b.work, b.wtp_dir
     # ---- textures -> the theme pak (entry id = checksum of the texture name, like the stock theme paks)
     pak_src = os.path.join(ROOT, 'build', 'pak_src', PAK_NAME)
     if os.path.exists(pak_src):
@@ -521,10 +530,22 @@ def main():
         run(['node', os.path.join(TOOLS, 'png2img.js'), pak_src, *pngs], TOOLS)
     sdk('createpak', pak_src, '-out', os.path.join(OUT, f'{PAK_NAME}.pak.xen'), cwd=os.path.dirname(SDK))
     assert os.path.exists(os.path.join(OUT, f'{PAK_NAME}.pak.xen')), 'createpak failed'
+    b.ui_pngs = ui_pngs
+
+
+def stage_other_paks(b):
+    """the gem paks with the WoR border, the UI pak, the darker highway metal sections"""
+    work, ui_pngs = b.work, b.ui_pngs
     build_border_gempak(work)
     build_ui_pak(ui_pngs)
     dark_load, dark_secs = dark_metal_sections(work)
+    b.dark_load, b.dark_secs = dark_load, dark_secs
 
+
+def stage_qb(b):
+    """the mod's QB: the load script, every script and section, compiled and round-tripped"""
+    dev, work, descs, themes2, choices2, layouts = b.dev, b.work, b.descs, b.themes2, b.choices2, b.layouts
+    dark_load, dark_secs, ui_wtde, vocals_fx, vocals_qb = b.dark_load, b.dark_secs, b.ui_wtde, b.vocals_fx, b.vocals_qb
     # Register the pak with the HUD pak-links table through the DE's own AddToGlobalStruct helper (0x325bc724),
     # exactly how the DE registers highway-mod paks (script 0x7c73dda7).
     load = ('Script WoR_HUD_Load [\n'
@@ -568,6 +589,9 @@ def main():
         raise RuntimeError(f'round trip lost sections: {got}/{want} decompiled; missing printf: {lost}')
     print('built', OUT, '| descs:', len(descs), '| textures:', len(TEXTURES), '| pak:', os.path.getsize(os.path.join(OUT, f'{PAK_NAME}.pak.xen')), 'bytes')
 
+
+def stage_install(b):
+    """with --install: the mod, the theme pak, the gem paks and the UI pak into the game"""
     if '--install' in sys.argv:
         dst = os.path.join(GAME, 'DATA', 'MODS', MOD_NAME)
         if os.path.exists(dst):
@@ -582,6 +606,25 @@ def main():
         print('installed DATA\\PAK\\' + wor_ui.UI_PAK + '.pak.xen')
         print('installed to', dst, '+ DATA\\PAK\\' + PAK_NAME + '.pak.xen')
         # (menu music is no longer installed from here: the All Menu Songs Installer builds the collection, levelled)
+
+
+def main():
+    dev = '--dev' in sys.argv
+    if dev and '--package' in sys.argv:
+        sys.exit('--package refuses a --dev build (the test harness scripts must not ship)')
+    work = tempfile.mkdtemp(prefix='worhud_build_')
+    atexit.register(shutil.rmtree, work, True)   # extracted paks: ~100 MB a build (476 left over filled C: once)
+    if os.path.exists(OUT):
+        shutil.rmtree(OUT)
+    os.makedirs(OUT)
+    b = types.SimpleNamespace(dev=dev, work=work)
+    stage_sources(b)
+    stage_descs(b)
+    stage_theme_row(b)
+    stage_theme_pak(b)
+    stage_other_paks(b)
+    stage_qb(b)
+    stage_install(b)
 
     if '--package' in sys.argv:
         package()
@@ -919,7 +962,6 @@ def build_border_gempak_one(work, src_name, dst_name, with_bolt):
     DE's WoR gem pak. The game reads the HUD theme's border texture (key 18f90ff6) BEFORE the theme pak loads but
     AFTER the gem theme's pak, so the texture rides in the gem pak, which the mod repoints (pak links af130dc4) to
     this copy. Every original record and DDS stays byte-identical (tools/texdict.py round-trips the original)."""
-    import struct
     d = open(os.path.join(GAME, 'DATA', 'PAK', src_name + '.pak.xen'), 'rb').read()
     typ, off, size = struct.unpack('>III', d[0:12])
     assert typ == 0x8bfa5e8e and off == 0x1000, f'unexpected {src_name} layout'

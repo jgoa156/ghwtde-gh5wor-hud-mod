@@ -14,6 +14,8 @@ Hands of God desc. Plugin 1.26 wraps Create_HandsOfGod; with "ghwor" the wrapper
   - an empty HandsOfGod container, so the DE's own cleanup still finds what it expects.
 The choice is added to the You Rock option's inline value list (f26e4c1f -> 1265cc79) at mod load.
 """
+import zlib
+from PIL import Image
 import os, re, shutil, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -171,7 +173,6 @@ YR_EXPLODE, YR_GRAVITY = 13500000, 3500.0     # burst force (WoR 9000000), g_GRA
 
 
 def _cells(key):
-    from PIL import Image
     prefix, nx, ny = SHEETS[key]
     sheet = Image.open(os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', f'{key:08x}.png')).convert('RGBA')
     w, h = sheet.size[0] // nx, sheet.size[1] // ny
@@ -190,13 +191,11 @@ def ui_images(out_dir):
 
 
 def _qbkey(s):
-    import zlib
     return ~zlib.crc32(s.lower().encode()) & 0xffffffff
 
 
 def texture_pngs():
     """[(texture key, png path)] for the gem paks (material textures): WoR's spark textures + the glow's tinted cells."""
-    from PIL import Image
     os.makedirs(_OUT, exist_ok=True)
     out = [(k, os.path.join(paths.WOR_EXTRACT, 'basic_gems_png', f'{k:08x}.png')) for k in TEXTURES]
     cells = _cells(0x249c3fc1)

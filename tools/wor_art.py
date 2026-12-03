@@ -1,4 +1,7 @@
 """Helpers that prepare extracted WoR / GH3:WoR textures for the theme pak (cropping only: no generated art)."""
+import cv2
+import numpy as np
+from PIL import ImageChops, ImageFilter
 from PIL import Image
 
 
@@ -19,7 +22,6 @@ def flip_h(src_png, out_png):
 
 def tint_luma(src_png, out_png, rgb):
     """The image's luminance (normalised to its brightest pixel) times rgb, alpha kept: recolours a lit light."""
-    import numpy as np
     a = np.asarray(Image.open(src_png).convert('RGBA')).astype(float)
     lum = a[..., :3] @ np.array([0.299, 0.587, 0.114])
     a[..., :3] = (lum / (lum.max() or 1.0))[..., None] * np.array(rgb, float)
@@ -31,7 +33,6 @@ def tube_fill(tube_png, fill_png, band_rows, fill_cols, rows, rim, tint, out_png
     """A fill in the tube texture's own frame (64x256): every row of the glass interior (the tube's alpha span minus
     `rim`) between `rows` gets the fill band's colour profile across its width, times `tint`. bolts: (frame, x offset)
     crackle wires from bolt_png (16 horizontal frames, white on black) added along the tube centre line."""
-    import numpy as np
     tube = np.asarray(Image.open(tube_png).convert('RGBA')).astype(float)
     fill = np.asarray(Image.open(fill_png).convert('RGBA')).astype(float)
     prof = fill[band_rows[0]:band_rows[1], fill_cols[0]:fill_cols[1] + 1].mean(0)
@@ -69,14 +70,12 @@ def tube_fill(tube_png, fill_png, band_rows, fill_cols, rows, rim, tint, out_png
                         out[y, x, :3] = np.minimum(255.0, out[y, x, :3] + wire[k, j] * bolt_k * 255.0)
     img = Image.fromarray(np.clip(out + 0.5, 0, 255).astype('uint8'), 'RGBA')
     if soften:   # blur the alpha so the rim and the cut corners are smooth, not pixel-hard
-        from PIL import ImageFilter
         img.putalpha(img.split()[3].filter(ImageFilter.GaussianBlur(soften)))
     img.save(out_png)
 
 
 def tint_rgb(png, rgb):
     """Multiply the image's colour by rgb (alpha kept)."""
-    import numpy as np
     a = np.asarray(Image.open(png).convert('RGBA')).astype(float)
     a[..., :3] *= np.array(rgb[:3], float) / 255.0
     Image.fromarray(np.clip(a + 0.5, 0, 255).astype('uint8'), 'RGBA').save(png)
@@ -112,7 +111,6 @@ def plasma_frames(fill_png, glow_png, noise_png, n, base, hot, dark, contrast=1.
     glow_png: SP_Fill_Glow02 (its brightness across the width is the hot core); noise_png: WoR's noise slice. Two
     copies of the noise scroll by whole tiles over the loop (loop_tiles, tiles per loop for each copy) so the pattern
     churns in place and the last frame meets the first. base/hot/dark: RGB of the fill, its hot core and the blotches."""
-    import numpy as np
     fill = np.asarray(Image.open(fill_png).convert('RGBA')).astype(float)
     h, w = fill.shape[:2]
     inside = fill[..., 3] / 255.0
@@ -164,7 +162,6 @@ def plasma_frames(fill_png, glow_png, noise_png, n, base, hot, dark, contrast=1.
         out[..., 3] = fill[..., 3]
         img = Image.fromarray(np.clip(out + 0.5, 0, 255).astype('uint8'), 'RGBA')
         if smooth:   # soften the noise so DXT5's 4x4 blocks stay invisible (the alpha keeps the fill's shape)
-            from PIL import ImageFilter
             a_ch = img.split()[3]
             img = img.filter(ImageFilter.GaussianBlur(smooth))
             img.putalpha(a_ch)
@@ -179,8 +176,6 @@ def add_arc(img, k, png, rows, center, frames=16, every=3, width=0.8, strength=1
     """WoR's ready tube lightning (Tesla needle, Mat_Lightning_Arc_Anim02: Lightining_arc_anim01, 16 frames at 20 fps)
     drawn into plasma frame k: arc frame (k // every) % frames, turned to run along the tube's centre line
     (texture x = center[0] + center[1] * y over rows), `width` of the fill's width, added in white inside the fill."""
-    import numpy as np
-    from PIL import ImageFilter
     a = np.asarray(img).astype(float)
     h, w = a.shape[:2]
     sheet = Image.open(png).convert('L')
@@ -238,7 +233,6 @@ def soft_strip(src_png, out_png, size=(64, 16), rgb=(255, 255, 255), core=0.0):
     """A horizontal bar texture with soft (anti-aliased) top and bottom edges: the vertical brightness profile of an
     extracted glow sprite's centre column (WoR's hud_progression_bar_lead), stretched along the bar, in `rgb`;
     core > 0 mixes white into the brightest rows."""
-    import numpy as np
     src = Image.open(src_png).convert('RGBA')
     col = np.asarray(src.resize((1, size[1]), Image.BICUBIC)).astype(float)[:, 0]
     prof = np.maximum(col[:, 3], col[:, :3].max(axis=1)) / 255.0
@@ -254,7 +248,6 @@ def fire_frames(glow_png, noise_png, n, strength=2.0, flick=0.4, scale=0.18, siz
     """WoR's star glow (FC_GLOW / progression_head: Fire_2D over band_HUD_gold_star_glow with a scrolling noise
     volume) as a seamless n-frame loop: the glow's pixels are displaced and its alpha modulated by WoR's noise
     scrolling a whole tile per loop, so the outline's fiery halo licks and flickers in place."""
-    import numpy as np
     g = np.asarray(Image.open(glow_png).convert('RGBA').resize((size, size), Image.LANCZOS)).astype(float)   # a glow: 64 px is plenty
     h, w = g.shape[:2]
     noise = np.asarray(Image.open(noise_png).convert('L')).astype(float) / 255.0
@@ -292,7 +285,6 @@ def comet(lead_png, out_png, tail_rgb, size=(64, 16), head=0.8, tail_len=0.32, t
     """The progress-bar dot with a tail (WoR's HUD_star_lead / hud_progression_bar_lead on both bars): the extracted lead
     sprite's blob, white and glowing, at `head` of the width, plus a soft tail of `tail_rgb` trailing to its left (it
     fades over `tail_len` of the width), the vertical profile taken from the same sprite so the edges stay soft."""
-    import numpy as np
     src = Image.open(lead_png).convert('RGBA')
     col = np.asarray(src.resize((1, size[1]), Image.BICUBIC)).astype(float)[:, 0]
     prof = np.maximum(col[:, 3], col[:, :3].max(axis=1)) / 255.0
@@ -322,7 +314,6 @@ def bolt_sheet(arc_png, out_png, cells=8, cell=(128, 512), core=(200, 255, 255),
     Mat_Lightning_Arc_Anim01 white-cyan, Anim02 cyan at half alpha, one frame later), turned 90 degrees clockwise so the
     arc's tip points down, and enlarged 2x to the cell. core / glow: the two layers' colours (2026-10-29: red for the
     battle strike); cell_pngs: also save each cell on its own (out_png may then be None)."""
-    import numpy as np
     sheet = Image.open(arc_png).convert('RGBA')
     n = sheet.size[1] // 64
     fw, fh = sheet.size[0], 64
@@ -354,7 +345,6 @@ def neon_sprite(needle_png, out_core, out_halo, rgb, halo_blur=1.4, halo_gain=1.
     """The tube needle in its own 64x64 frame (same placement as SB_TubeNeedle01, so the half divider's rotation and
     scale apply) as a white core and an `rgb` blurred halo: the neon cap at the fill top. Only the needle's bright
     edge line glows (alpha x brightness): its darker lower band, taken as a silhouette, read as a second arc."""
-    from PIL import ImageChops, ImageFilter
     nd = Image.open(needle_png).convert('RGBA')
     lum = nd.convert('L').point(lambda v: max(0, min(255, int((v - 100) * 255 / 60))))    # the bright line only
     a = ImageChops.multiply(nd.split()[3], lum)
@@ -362,8 +352,6 @@ def neon_sprite(needle_png, out_core, out_halo, rgb, halo_blur=1.4, halo_gain=1.
     a = a.point(lambda v: 0 if v < 48 else min(255, int(v * 255 / peak)))
     core = Image.new('RGBA', nd.size, (255, 255, 255, 255))
     def soft(r, g):   # blurred in float, then back to full strength at its peak (a wide blur of a thin line fades it)
-        import cv2
-        import numpy as np
         f = cv2.GaussianBlur(np.asarray(a).astype(np.float32), (0, 0), r)
         f = np.clip(f / max(1e-3, f.max()) * 255.0 * g, 0, 255)
         return Image.fromarray((f + 0.5).astype('uint8'), 'L')
@@ -382,8 +370,6 @@ def neon_edge(img, rgb, core_px=1.6, halo_blur=1.6, halo_gain=2.2, inset=0.6, co
     end_row(x): the glass end's row at column x; a column whose last opaque row is further than end_tol from it is
     skipped (2026-11-08, user: a bright pixel on the tube's left wall mid-tube: SP_Base's wall steps in one texel at
     row 178, so the wall column's last opaque row was there and got a neon dot)."""
-    import numpy as np
-    from PIL import ImageFilter
     a = np.asarray(img.split()[3]).astype(float) / 255.0
     h, w = a.shape
     line = np.zeros((h, w))
@@ -412,7 +398,6 @@ def fill_arc(halo_png, needle_png, rgb, alpha=190, grow=5):
     """A thick copy of the cap needle's arc in the fill's colour under the halo (user 2026-10-27: "rendering another
     arc in the color of the fill"): it covers the fill's straight top corners on both sides, so the fill's top edge
     follows the arc. The needle's bright line (as in neon_sprite), grown by `grow` texels."""
-    from PIL import ImageChops, ImageFilter
     nd = Image.open(needle_png).convert('RGBA')
     lum = nd.convert('L').point(lambda v: max(0, min(255, int((v - 100) * 255 / 60))))
     a = ImageChops.multiply(nd.split()[3], lum).point(lambda v: 255 if v >= 48 else 0)
@@ -431,8 +416,6 @@ def recolour(png, rgb):
 def glow_ellipse(out_png, size, rgb, blur, frame=64, gain=1.0):
     """A soft filled ellipse of `size` (w, h texels) in `rgb`, centred in a `frame` px square, blurred by `blur` and
     back to full strength at its peak (2026-10-28: the star power tube's charged top glow, WoR's compact band)."""
-    import cv2
-    import numpy as np
     m = np.zeros((frame, frame), np.float32)
     cv2.ellipse(m, (frame // 2, frame // 2), (max(1, int(size[0] / 2)), max(1, int(size[1] / 2))), 0, 0, 360, 1.0, -1,
                 cv2.LINE_AA)

@@ -1,6 +1,14 @@
 # GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~04:30 local, branch fix/vocal-fill-inside-note, HUD 1.0 = plugin 2.22 + Ultrawide Fix 1.3; read "RELEASED" then "NEWEST")
 
-## RELEASED (2026-12-03 ~04:30): HUD 1.0 + Ultrawide Fix 1.3
+## RELEASED (2026-12-03 ~05:15): HUD 1.0 (plugin 2.23) + Ultrawide Fix 1.3
+
+- **Plugin 2.23, practice guard 3** (user test of the release: pause > Practice from a quickplay song only
+  restarted it): the DE's GHWT-style pause menu sent Practice straight to the speed select (still p1_quickplay);
+  WoR_HUD_add_menu_item (qb/practice_guard.q, swap of add_menu_item) sends it to UIState_practice_warning like
+  the failed menu. Swap confirmed in the run logs; the pause > Practice path itself is for the user to check.
+  The 1.0 zip was rebuilt with it (releases\GH5-WoR_HUD_1.0.zip) and installed (release build, hash-verified).
+- Nexus screenshots added: pro face-off, battle, guitar + drums, guitar + vocals (E:\Dev\ghwt\nexus-screenshots,
+  desktop copies "WoR HUD - ...png"); bot runs band-20261203-050508 / 050627 / 050819 / 050924.
 
 - `releases\GH5-WoR_HUD_1.0.zip` (build.py VERSION 1.0, plugin 2.22, release builds) and the Ultrawide repo's
   `releases\GHWTDE-Ultrawide-Fix_1.3.zip`. Both checked: every file listed, the .asi files in the zips equal the

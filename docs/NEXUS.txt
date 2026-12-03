@@ -63,7 +63,7 @@ Changelog (Nexus changelog field)
 - WoR's star burst on the star meter and WoR's YOU ROCK sound.
 - Band with three instrument highways: the highway borders follow the narrowed highways, so the notes stay inside them.
 - Star power glows and rails matched to WoR on ultrawide.
-- Practice mode and HUD theme switch crash fixes.
+- Practice mode and HUD theme switch crash fixes; Practice from the pause menu of a quickplay song now opens practice instead of restarting the song.
 - Bundles GHWT:DE Ultrawide Fix 1.3 (the vocal highway drawn across the full width).
 0.51 (beta)
 - First vocals layout; star power tube redone against WoR footage; score box separators and WoR tip balls in every mode; bundles Ultrawide Fix 1.2.
@@ -80,3 +80,7 @@ Screenshots (2560x1080, from the final test runs)
 E:\Dev\ghwt\nexus-screenshots\full-band_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band in star power)
 E:\Dev\ghwt\nexus-screenshots\full-band-no-sp_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band without star power)
 E:\Dev\ghwt\nexus-screenshots\vocals_bohemian-rhapsody_infernal-hall_2560x1080.png  (Bohemian Rhapsody, Infernal Hall, vocals in star power)
+E:\Dev\ghwt\nexus-screenshots\pro-face-off_deadbolt_2560x1080.png  (Deadbolt, pro face-off)
+E:\Dev\ghwt\nexus-screenshots\battle_deadbolt_2560x1080.png  (Deadbolt, battle)
+E:\Dev\ghwt\nexus-screenshots\guitar-drums_deadbolt_2560x1080.png  (Deadbolt, guitar and drums)
+E:\Dev\ghwt\nexus-screenshots\guitar-vocals_deadbolt_2560x1080.png  (Deadbolt, guitar and vocals)

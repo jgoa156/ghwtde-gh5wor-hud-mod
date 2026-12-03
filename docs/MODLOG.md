@@ -1501,3 +1501,17 @@ docs/mocks/mock_modes_v2_faceoff_band.jpg (tools/mock_mp.py, frames of the user'
 - Correction (user test of 1.51): positions were already right; the streak meter issue is layering only. Reverted the
   multiplier source to g1 + (1, 3). Multiplier instance z back to 2.0 (wor_mp.Z_MULT_INSTANCE, solo's player_meter
   z): 1.49's chain-total z (3 on 2 highways) put the badge's arm over the border's bevel.
+
+## 2026-12-03, plugin 2.23 (release 1.0): pause > Practice
+- User: pause > Practice from a quickplay song "solely resets" the song; from the failed menu or the main menu
+  practice works. Log (debug.txt): the pause path went uistate_practice_select_speed -> uistate_play_song ->
+  quickplay_start_song in p1_quickplay (a plain restart); the failed path goes UIState_practice_warning ->
+  kill_gem_scroller -> uistate_select_song_section (practice). Cause: the DE's ui_create_pausemenu else branch
+  (script 0x5561ed84, used by the default ghwt and the WoR pause themes) gives the quickplay Practice item
+  choose_state = uistate_practice_select_speed; its ghshits branch already uses UIState_practice_warning.
+- Fix: qb/practice_guard.q WoR_HUD_add_menu_item (plugin swaps add_menu_item 0x91f51450, _orig 0xe334ddcb):
+  choose_state uistate_practice_select_speed outside game_mode training becomes UIState_practice_warning; every
+  other item passes through (item_container_id returned). In-game: the swap logs "practice guard 3"; the pause
+  > Practice path itself needs the user's check (bot runs can't open the pause menu).
+- Same day: Nexus screenshots from bot runs (pro face-off, battle, guitar + drums, guitar + vocals; Deadbolt, 30 s
+  each, save restored), then the release build reinstalled in the game.

@@ -54,3 +54,32 @@ Script WoR_HUD_Load_Venue_orig [
 	:i $printf$%s("WoR_HUD: Load_Venue placeholder ran, plugin swap missing")
 	:i endfunction
 ]
+
+// Practice 3 (user 2026-12-03: pause -> Practice from a quickplay song "solely resets" the song; from the failed
+// menu or the main menu practice works): the DE's GHWT-style pause menu (the else branch of ui_create_pausemenu,
+// used by the default and the WoR pause themes) gives quickplay's Practice item choose_state =
+// uistate_practice_select_speed, so the speed select's play_song restarts the song still in p1_quickplay. The failed
+// menu and the DE's ghshits pause theme send it to UIState_practice_warning instead, which kills the song and opens
+// the section select in practice. This does the same for every pause theme (plugin 2.23 swaps add_menu_item); in
+// practice itself (game_mode training) the speed select is the right target and stays.
+Script WoR_HUD_add_menu_item [
+	:i if $GotParam$$choose_state$
+		:i if (%GLOBAL%$choose_state$ = $uistate_practice_select_speed$)
+			:i if NOT (~$game_mode$ = $training$)
+				:i $printf$%s("WoR_HUD: pause menu Practice item sent to the practice warning, practice guard 3")
+				:i $choose_state$ = $UIState_practice_warning$
+			:i endif
+		:i endif
+	:i endif
+	:i $WoR_HUD_add_menu_item_orig$ isNull
+	:i if $GotParam$$item_container_id$
+		:i return$item_container_id$ = %GLOBAL%$item_container_id$
+	:i endif
+	:i endfunction
+]
+
+// the swap saves the DE's add_menu_item here (it must exist as a script)
+Script WoR_HUD_add_menu_item_orig [
+	:i $printf$%s("WoR_HUD: add_menu_item placeholder ran, plugin swap missing")
+	:i endfunction
+]

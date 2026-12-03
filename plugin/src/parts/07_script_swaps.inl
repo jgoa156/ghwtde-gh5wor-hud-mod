@@ -135,6 +135,10 @@
 		// 1.99: pause -> Practice crashed (gem paks unloaded under the paused song's live HUD): build.py WoR_HUD_Load_Venue
 		{ 0x9da7a3e3 /* Load_Venue */, 0xde8d6fe7 /* wor_hud_load_venue */, 0xe67dbbbc /* _orig */,
 		  "practice crash guard 2: Load_Venue kills the gem scroller first when the HUD is still up (pause -> practice)" },
+		// 2.23: pause -> Practice in quickplay only restarted the song (the DE's GHWT pause menu skips the practice
+		// warning): qb/practice_guard.q WoR_HUD_add_menu_item points that one item at UIState_practice_warning
+		{ 0x91f51450 /* add_menu_item */, 0x2a08ed5b /* wor_hud_add_menu_item */, 0xe334ddcb /* _orig */,
+		  "practice guard 3: the pause menu's Practice goes through the practice warning (quickplay / career)" },
 		// 2.13 (user 2026-11-30): WoR's karaoke vocal view (tools/wor_karaoke.py): the static view's phrase lyrics as two
 		// big lines with the strip hidden; Karaoke in band mode's vocal view menu and the pause menu's view toggle.
 		// (vocals_create_phrase_lyrics is not wrapped: dead QB, the engine builds those lyrics natively; a QB watcher

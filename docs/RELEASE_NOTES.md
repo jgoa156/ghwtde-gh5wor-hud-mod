@@ -2,7 +2,7 @@
 
 ## 1.0
 
-`GH5-WoR_HUD_1.0.zip` (plugin `wor_hud_fixes.asi` 2.22, GHWT:DE Ultrawide Fix 1.3), the first Nexus release, on
+`GH5-WoR_HUD_1.0.zip` (plugin `wor_hud_fixes.asi` 2.23, GHWT:DE Ultrawide Fix 1.3), the first Nexus release, on
 top of 0.51:
 - **Vocals in the WoR style:** meter panel, phrase box with WoR's grade flip (SLOPPY! to EXCELLENT!), notes that
   fill as you sing, the green lightning now line, WoR's lyric band, font and colours; the star power star and
@@ -11,9 +11,11 @@ top of 0.51:
 - Band with three instrument highways: the highway borders follow the narrowed highways.
 - Star power glows and rails matched to WoR on ultrawide.
 - Crash fixes: switching HUD theme; pause > Practice from quickplay.
+- Pause > Practice from a quickplay or career song opens practice (the practice warning, then the section select)
+  instead of only restarting the song: the DE's GHWT-style pause menu skipped the practice setup (plugin 2.23).
 - Bundles GHWT:DE Ultrawide Fix 1.3 (the vocal highway drawn across the full width).
 - Code reorganised for release (no change in behaviour; builds byte-identical); test code only in dev builds.
-- Plugin 1.90 to 2.22 changes: docs/MODLOG.md.
+- Plugin 1.90 to 2.23 changes: docs/HANDOFF.md and docs/MODLOG.md.
 
 ### Plugin changes 1.86 to 1.89
 

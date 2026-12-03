@@ -9,7 +9,7 @@ the score / star / note-streak panel, the multiplier badge and soft HUD shadows.
 
 ## Download
 
-Latest: **[releases/GH5-WoR_HUD_0.51.zip](releases/GH5-WoR_HUD_0.51.zip)** (beta, also on the
+Latest: **[releases/GH5-WoR_HUD_1.0.zip](releases/GH5-WoR_HUD_1.0.zip)** (also on the
 [Releases page](https://github.com/jgoa156/ghwtde-gh5wor-hud-mod/releases); notes in
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)). Extract into the game folder. Recommended alongside it (separate):
 [All Main Menu Music](https://github.com/jgoa156/ghwtde-all-main-menu-music).

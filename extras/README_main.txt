@@ -1,9 +1,11 @@
-GH5 / Warriors of Rock HUD for Guitar Hero World Tour: Definitive Edition  (BETA)
+GH5 / Warriors of Rock HUD for Guitar Hero World Tour: Definitive Edition  (v1.0)
 =========================================================================
 By WitchDoctoR
 
 A Guitar Hero 5 / Warriors of Rock style HUD: rock meter and star power tubes along the highway, the WoR
-multiplier, score box, star meter and fonts, laid out from GH5 gameplay. Single player (guitar, bass, drums), band, face-off, pro face-off and battle.
+multiplier, score box, star meter and fonts, star power, the vocal highway, menus, pause, loading screen and YOU
+ROCK, laid out from GH5 / WoR gameplay. Single player (guitar, bass, drums, vocals), band, face-off, pro face-off
+and battle.
 
 REQUIREMENTS
   - Guitar Hero World Tour: Definitive Edition.
@@ -18,12 +20,23 @@ Install: extract this archive into the game folder (the one with GHWT_Definitive
                                 the WoR highway border for the other stock gem themes
   wor_hud_fixes.asi             native fixes (smooth animated star power, WoR star power highway, note-streak lights)
   ghwtde_ultrawide.asi, ghwtde_ultrawide.ini
-                                GHWT:DE Ultrawide Fix 1.2 (see ULTRAWIDE SCREENS below); does nothing at 16:9
+                                GHWT:DE Ultrawide Fix 1.3 (see ULTRAWIDE SCREENS below); does nothing at 16:9
   dinput8.dll                   Ultimate ASI Loader (MIT), loads the .asi files
 Then in game: Options > HUD Theme > "Guitar Hero: Warriors of Rock". Gem Theme = Warriors of Rock gives the full
 WoR look; the WoR highway border also shows with the other stock gem themes (custom gem-theme mods keep their own).
 If you already use an ASI loader (dinput8.dll), keep yours and only add the .asi files.
 Uninstall: delete those items.
+
+MENU OPTIONS
+  These get a "Guitar Hero: Warriors of Rock" choice; pick it in each one you want:
+    HUD Theme              the gameplay HUD (also WoR's star power highway, the 6th star and the career needle)
+    Helper Pill theme      the button prompts at the bottom of the menus
+    Loading Screen theme   WoR's loading art, plate and spinning load ball
+    Menu Popup theme       WoR's popup frame, title banner and selection bar
+    Pause Menu theme       WoR's pause screen
+    You Rock theme         WoR's YOU ROCK sequence and sound
+  There are no switches for single features. Star Power Activation SFX on "HUD Theme Dependent" plays Band Hero's
+  star power sounds (the same as WoR's) with the WoR HUD.
 
 OPTIONAL: "Optional - ReShade (WoR shaders)" folder
   Copy its CONTENTS next to GHWT_Definitive.exe:
@@ -41,14 +54,15 @@ RECOMMENDED (separate downloads, by WitchDoctoR)
   - GHWT:DE All Main Menu Music: the main menu music of ten Guitar Hero games (Warriors of Rock included) in one
     menu music mod; switch games off in its menumusic.ini. https://github.com/jgoa156/ghwtde-all-main-menu-music
 
-KNOWN ISSUES (beta)
-  - Practice mode can crash after playing a song. Please send Logs\debug.txt (Documents\My Games\Guitar Hero
-    World Tour Definitive Edition\Logs) after it happens, before starting the game again (each launch overwrites it).
-  If something else breaks, please send wor_hud_fixes.log (game folder) and a screenshot.
+NOT INCLUDED
+  - Badges.
+  - WoR's animated drum fill line (the game's fill streaks are coloured WoR's purple instead).
+  - The vocal star power star and fireball were tested with the game's bot singing on pitch, not on a real mic.
+If something breaks, please send wor_hud_fixes.log (game folder) and a screenshot.
 
 ULTRAWIDE SCREENS
   On screens wider than 16:9 the game stretches the HUD and menus sideways and zooms the 3D view in (the highway
-  runs off the bottom). ghwtde_ultrawide.asi (GHWT:DE Ultrawide Fix 1.2, no ReShade needed) keeps 16:9's vertical
+  runs off the bottom). ghwtde_ultrawide.asi (GHWT:DE Ultrawide Fix 1.3, no ReShade needed) keeps 16:9's vertical
   field of view for the 3D view and draws the HUD and menus as a centred 16:9 picture, with full-screen backgrounds
   filling the screen and side panels pinned to the screen edges. Settings in ghwtde_ultrawide.ini. Updating from
   an older HUD zip: delete ghwtde_ultrawide.addon32 from the game folder. Source and standalone release:

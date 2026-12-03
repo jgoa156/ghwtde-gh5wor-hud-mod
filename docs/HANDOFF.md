@@ -1,4 +1,17 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~04:20 local, branch fix/vocal-fill-inside-note, HUD plugin 2.22 + Ultrawide Fix 1.3; read "NEWEST" then "START HERE (2026-12-03)")
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~04:30 local, branch fix/vocal-fill-inside-note, HUD 1.0 = plugin 2.22 + Ultrawide Fix 1.3; read "RELEASED" then "NEWEST")
+
+## RELEASED (2026-12-03 ~04:30): HUD 1.0 + Ultrawide Fix 1.3
+
+- `releases\GH5-WoR_HUD_1.0.zip` (build.py VERSION 1.0, plugin 2.22, release builds) and the Ultrawide repo's
+  `releases\GHWTDE-Ultrawide-Fix_1.3.zip`. Both checked: every file listed, the .asi files in the zips equal the
+  fresh release builds, no dev strings (TestAutoLaunch, Catalog, DumpFrames), the release QB has no test scripts
+  and keeps WoR_HUD_setup_hud; the release data matches `baseline_release_222.json` except Mod.ini (Version=1.0)
+  and texture_sources.json.
+- Shipped readme: BETA dropped, MENU OPTIONS and NOT INCLUDED sections, Ultrawide 1.3; the practice crash is no
+  longer a known issue (fixed by practice crash guard 2, see item 12 below).
+- Left for the user: merging this branch to `main`, the GitHub Releases entries, posting the Nexus pages
+  (`docs\NEXUS.txt` in both repos; the Ultrawide page's `NEXUS_LINK_TO_THE_HUD_PAGE` needs the HUD page's link).
+- The installed game still has the 2.22 dev build (no install was run).
 
 ## NEWEST (2026-12-03 ~04:20): review done, release prep next
 

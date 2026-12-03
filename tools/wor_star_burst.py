@@ -18,7 +18,6 @@ goes through it too):
     acceleration: the reading tuned against the footage in the mock); their directions and spins are fixed (seeded).
 z: WoR's + Z_OFFSET (the lifted burst's 13.5 for WoR's 12: over our star number)."""
 import math
-import os
 import random
 
 import paths

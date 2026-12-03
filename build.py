@@ -9,13 +9,14 @@ Output (build/):
   WoR_HUD/  Mod.ini, WoR_HUD.qb.xen (theme without in-play messages + darker highway metal), hud_ghwor.pak.xen
             (theme pak), gems_ghwor_hud.pak.xen (border)
 --package: ONE drop-in zip (mod, paks, HUD fixes plugin + ASI loader, ReShade + GHWoR preset + background-only add-on)
-usage: python build.py [--install] [--package]
+--dev: + the test harness scripts (TEST_SCRIPTS: tests/capture_band.py needs them; --package refuses them)
+usage: python build.py [--dev] [--install] [--package]
 """
-import atexit, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import atexit, json, os, re, shutil, subprocess, sys, tempfile
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
-import desc_edit, paths, texdict, wor_1g, wor_art, wor_font, wor_menu_music, wor_menus, wor_band, wor_battle, wor_karaoke, wor_modes, wor_mp, wor_star_burst, wor_ui, wor_versus, wor_vocals, wor_yourock  # noqa: E402
+import desc_edit, paths, texdict, wor_1g, wor_art, wor_font, wor_menus, wor_band, wor_battle, wor_karaoke, wor_modes, wor_mp, wor_star_burst, wor_ui, wor_versus, wor_vocals, wor_yourock  # noqa: E402
 
 ROOT = paths.REPO
 TOOLS, SDK, GAME, WOR_PNG, WOR_UI_PNG = paths.GH_TOOLS, paths.SDK, paths.GAME, paths.WOR_PNG, paths.WOR_UI_PNG
@@ -24,7 +25,7 @@ PAK_NAME = 'hud_ghwor'
 VERSION = '0.51'
 BGFX_ADDON = os.path.join(ROOT, 'addon', 'build', 'ghwt_bgfx.addon32')   # option 2 (ReShade add-on, addon/build.bat)
 GH5_GRADE = os.path.join(ROOT, 'addon', 'shaders', 'GH5_Grade.fx')
-ULTRAWIDE_DIR = os.path.join(ROOT, '..', 'ghwtde-ultrawide-fix')   # GHWT:DE Ultrawide Fix 1.2 (its build.bat)
+ULTRAWIDE_DIR = os.path.join(ROOT, '..', 'ghwtde-ultrawide-fix')   # GHWT:DE Ultrawide Fix (its build.bat)
 RESHADE_DIR = os.path.join(ROOT, 'extras', 'reshade')                    # vendored shaders, preset, ReShade.ini
 OUT = os.path.join(ROOT, 'build', MOD_NAME)
 
@@ -145,6 +146,9 @@ def extract_decompile(pak, work, only=None):
 
 
 def main():
+    dev = '--dev' in sys.argv
+    if dev and '--package' in sys.argv:
+        sys.exit('--package refuses a --dev build (the test harness scripts must not ship)')
     work = tempfile.mkdtemp(prefix='worhud_build_')
     atexit.register(shutil.rmtree, work, True)   # extracted paks: ~100 MB a build (476 left over filled C: once)
     if os.path.exists(OUT):
@@ -532,7 +536,7 @@ def main():
             '\t:i endfunction\n]\n')
 
     # Scripts first: the compiler was seen to silently drop a Script placed after the large desc sections.
-    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, TEST_AUTOLAUNCH_SCRIPT, SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), wor_karaoke.scripts(), themes2, choices2, *layouts,
+    src = '\n\n'.join(['Unknown [GHWT_HEADER]', load, CAREER_METER_SCRIPT, SIXTH_STAR_SCRIPT, STAR_SPARKS_SCRIPT, wor_star_burst.script(), PRACTICE_GUARD_SCRIPT, *([TEST_SCRIPTS] if dev else []), SP_HIGHWAY_SCRIPTS, wor_ui.SCRIPTS, wor_menus.SCRIPTS, wor_yourock.scripts(), wor_battle.scripts(dev), wor_modes.SCRIPTS, wor_versus.SCRIPTS, wor_mp.SCRIPTS, wor_band.SCRIPTS, wor_vocals.SCRIPTS, wor_vocals.grade_scripts(), wor_vocals.paint_scripts(), wor_karaoke.scripts(), themes2, choices2, *layouts,
                        *descs, *dark_secs, sp_highway_colours(), wor_ui.pill_theme_struct(), wor_ui.loading_desc(), wor_battle.layout_struct(),
                        *wor_menus.sections(ui_wtde), wor_vocals.global_sections(vocals_fx), wor_vocals.phrase_qualities(vocals_qb), 'SectionInteger WoR_HUD_sp_sfx_set 0']) + '\n'
     open(os.path.join(OUT, f'{MOD_NAME}.txt'), 'w', encoding='utf-8').write(src)
@@ -741,214 +745,216 @@ CAREER_METER_SCRIPT = ('Script WoR_HUD_career_side_meter [\n'
 # title screen instead runs the DE's own AutoLaunch setup script 0x581325cc with [AutoLaunch] Venue: players, parts,
 # bots, difficulty and song from [AutoLaunch], straight into the song. Without the key the title screen is stock.
 # The developer check itself is left alone (it also gates the devs' tools).
+# TEST_SCRIPTS are only in --dev builds (and the plugin only swaps ui_create_boot_iis when built with plugin\build.bat
+# dev): a release build has no test harness at all.
 # the test star power scripts end with the song: the gameplay HUD (hud_root) is gone once it has ended
 TEST_SP_STOP = ('\t\t:i if NOT $ScreenElementExists$$id$ = $hud_root$\n'
                 '\t\t\t:i $printf$%s("WoR_HUD: test star power stopped, song over")\n'
                 '\t\t\t:i return\n'
                 '\t\t:i endif\n')
-TEST_AUTOLAUNCH_SCRIPT = ('Script WoR_HUD_ui_create_boot_iis [\n'
-                          # 2026-10-29 (user: "background still black"): the venue loaded, but the boot screen's intro
-                          # camera (ui_boot_iis_camera, started before the jump into the song) stayed on. With the test
-                          # key the boot screen is skipped entirely, like the DE's own developer AutoLaunch from startup
-                          '\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestAutoLaunch")$default$ = %i(0)\n'
-                          '\t:i if (%GLOBAL%$value$ = %i(1))\n'
-                          '\t\t:i $SpawnScriptLater$$WoR_HUD_test_autolaunch$\n'
-                          '\t\t:i return\n'
-                          '\t:i endif\n'
-                          '\t:i $WoR_HUD_ui_create_boot_iis_orig$ isNull\n'
-                          '\t:i endfunction\n]\n\n'
-                          'Script WoR_HUD_ui_create_boot_iis_orig [\n'
-                          '\t:i $printf$%s("WoR_HUD: boot screen placeholder ran, plugin swap missing")\n'
-                          '\t:i endfunction\n]\n\n'
-                          'Script WoR_HUD_test_autolaunch [\n'
-                          '\t:i $wait$%f(1.0)$seconds$\n'
-                          '\t:i $[40f2dacd]$$section$ = %s("AutoLaunch")$key$ = %s("Venue")$default$ = %s("z_norway")\n'
-                          '\t:i $printf$%s("WoR_HUD: test autolaunch into %g")$g$ = %GLOBAL%$[3684fc56]$\n'
-                          '\t:i $change$$primary_controller_assigned$ = %i(1)\n'
-                          # the title screen's intro camera (menu_transitions task_menu_default_anim_in: PlayIGCCam
-                          # menu_view_cam) kept running into the song: black venue behind the HUD (2026-10-29)
-                          '\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'
-                          '\t:i $[581325cc]$$venue_string$ = %GLOBAL%$[3684fc56]$\n'
-                          '\t:i endfunction\n]\n\n'
-                          # Bot star power (user 2026-10-26: "fix tests to actually use star power, at the same time
-                          # when in bands"): the DE's bots never deploy it (player_status bot_star_power stays 0). With
-                          # TestAutoLaunch=1, every song's setup_hud (our wrapper) starts one watcher that deploys star
-                          # power for every player at once through the DE's own star_power_activate_and_drain (what the
-                          # band tutorial and vocals_activate_starpower spawn): when all are ready (band scoring: the
-                          # band pool holds a deployment for each), or after 20 s for the ones that are. Not in battle
-                          # (its star power is the attacks).
-                          'Script WoR_HUD_test_sp_start [\n'
-                          '\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestAutoLaunch")$default$ = %i(0)\n'
-                          '\t:i if (%GLOBAL%$value$ = %i(1))\n'
-                          '\t\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'   # the title screen's camera, again in the song
-                          # 2026-12-02 (v1 release gate, user: "its CRUCIAL that we test with background on"): the boot
-                          # screen's destroy script (ui_destroy_boot_iis) puts the DE's screenfader up (fadetoblack on,
-                          # alpha 1, z -100: over the venue, under the HUD); the menus take it down on the normal path,
-                          # nothing did on ours, so every bot run drew the venue black. Test runs only
-                          '\t\t:i if $ScreenElementExists$$id$ = $screenfader$\n'
-                          '\t\t\t:i $printf$%s("WoR_HUD: test: the boot screen fader was still up at the song start, taken down")\n'
-                          '\t\t:i else\n'
-                          '\t\t\t:i $printf$%s("WoR_HUD: test: no screen fader at the song start")\n'
-                          '\t\t:i endif\n'
-                          '\t\t:i $fadetoblack$$Off$$time$ = %f(0.0)$no_wait$\n'
-                          '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_test_sp$\n'
-                          '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestKaraoke")$default$ = %i(0)\n'
-                          '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
-                          '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_karaoke$\n'
-                          '\t\t:i endif\n'
-                          '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestSPStates")$default$ = %i(0)\n'
-                          '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
-                          '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_sp_states$$id$ = $WoR_HUD_test_sp$\n'
-                          '\t\t:i else\n'
-                          '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_sp$$id$ = $WoR_HUD_test_sp$\n'
-                          '\t\t:i endif\n'
-                          '\t:i endif\n'
-                          '\t:i endfunction\n]\n\n'
-                          # 2026-10-28 (comparison against WoR footage): [WoR_HUD] TestSPStates=1 replaces the bot watcher
-                          # with fixed star power states, so every capture shows the same ones: 25, 45 (charging), 70,
-                          # 100 (ready) for 4 s each, then deploy and drain (the DE's star_power_activate_and_drain, like
-                          # the band tutorial), repeated. The amounts go to every player and the band pool.
-                          'Script WoR_HUD_test_sp_set [\n'
-                          '\t:i $GameMode_GetNumPlayersShown$\n'
-                          '\t:i $p$ = %i(1)\n'
-                          '\t:i while \n'
-                          '\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
-                          '\t\t:i $change$$structurename$ = %GLOBAL%$checksum$$star_power_amount$ = %GLOBAL%$level$\n'
-                          '\t\t:i $change$$structurename$ = %GLOBAL%$checksum$$star_power_display_amount$ = %GLOBAL%$level$\n'
-                          '\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
-                          '\t:i loop_to %GLOBAL%$num_players_shown$\n'
-                          '\t:i $change$$structurename$ = $band1_status$$star_power_amount$ = %GLOBAL%$level$\n'
-                          '\t:i $change$$structurename$ = $band1_status$$star_power_display_amount$ = %GLOBAL%$level$\n'
-                          '\t:i $printf$%s("WoR_HUD: test star power level %l")$l$ = %GLOBAL%$level$\n'
-                          '\t:i endfunction\n]\n\n'
-                          # 2.13 (user 2026-11-30: karaoke mode, tools/wor_karaoke.py): with [WoR_HUD] TestKaraoke=1
-                          # (set and reverted by tests/capture_band.py --karaoke) the karaoke flag is on (the test's
-                          # flag wins over the save) and the first song start sets every player's view to static and
-                          # restarts the song, as the pause menu's view toggle does (options_change_vocals_highway_view:
-                          # set the view, stop sounds, career_restart_song); the restarted song finds the view static
-                          # and goes on. The save is restored by the harness.
-                          'Script WoR_HUD_test_karaoke [\n'
-                          '\t:i $change$$WoR_HUD_karaoke_test$ = %i(1)\n'
-                          '\t:i $change$$WoR_HUD_karaoke$ = %i(1)\n'
-                          '\t:i $wait$%f(1.0)$seconds$\n'
-                          '\t:i $GameMode_GetNumPlayersShown$\n'
-                          '\t:i $restart$ = %i(0)\n'
-                          '\t:i $p$ = %i(1)\n'
-                          '\t:i while \n'
-                          '\t\t:i if NOT $playerinfoequals$%GLOBAL%$p$$vocals_highway_view$ = $static$\n'
-                          '\t\t\t:i $SetPlayerInfo$%GLOBAL%$p$$vocals_highway_view$ = $static$\n'
-                          '\t\t\t:i %GLOBAL%$restart$ = %i(1)\n'
-                          '\t\t:i endif\n'
-                          '\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
-                          '\t:i loop_to %GLOBAL%$num_players_shown$\n'
-                          '\t:i if (%GLOBAL%$restart$ = %i(1))\n'
-                          '\t\t:i $printf$%s("WoR_HUD: test karaoke: view set, restarting the song")\n'
-                          '\t\t:i $GH3_SFX_fail_song_stop_sounds$\n'
-                          '\t\t:i $spawnscriptnow$$career_restart_song$\n'
-                          '\t:i else\n'
-                          '\t\t:i $printf$%s("WoR_HUD: test karaoke: view is static")\n'
-                          '\t:i endif\n'
-                          '\t:i endfunction\n]\n\n'
-                          'Script WoR_HUD_test_sp_states [\n'
-                          '\t:i if (~$game_mode$ = $p2_battle$)\n'
-                          '\t\t:i return\n'
-                          '\t:i endif\n'
-                          '\t:i $wait$%f(12.0)$seconds$\n'   # past the song's title card (2026-10-28 run)
-                          '\t:i while \n'
-                          # 2026-10-29: the loop outlived the song (a 1v run deployed star power while the HUD was
-                          # unloading, then crashed in the game's code): stop with the gameplay HUD
-                          + TEST_SP_STOP +
-                          '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(25.0)\n'
-                          '\t\t:i $wait$%f(4.0)$seconds$\n'
-                          '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(45.0)\n'
-                          '\t\t:i $wait$%f(4.0)$seconds$\n'
-                          '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(70.0)\n'
-                          '\t\t:i $wait$%f(4.0)$seconds$\n'
-                          '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(85.0)\n'
-                          '\t\t:i $wait$%f(4.0)$seconds$\n'
-                          + TEST_SP_STOP +
-                          '\t\t:i $GameMode_GetNumPlayersShown$\n'
-                          '\t\t:i $p$ = %i(1)\n'
-                          '\t\t:i while \n'
-                          '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
-                          '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$player$\n'
-                          '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$text$\n'
-                          '\t\t\t:i $spawnscriptnow$$star_power_activate_and_drain$$params$ = :s{$player_status$ = %GLOBAL%$checksum$$player$ = %GLOBAL%$player$$player_text$ = %GLOBAL%$text$:s}\n'
-                          '\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
-                          '\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
-                          '\t\t:i $printf$%s("WoR_HUD: test star power deployed")\n'
-                          '\t\t:i $wait$%f(12.0)$seconds$\n'
-                          '\t:i loop_to %i(100)\n'
-                          '\t:i endfunction\n]\n\n'
-                          'Script WoR_HUD_test_sp [\n'
-                          '\t:i if (~$game_mode$ = $p2_battle$)\n'
-                          '\t\t:i return\n'
-                          '\t:i endif\n'
-                          '\t:i $printf$%s("WoR_HUD: test star power watcher on")\n'
-                          '\t:i $waited$ = %i(0)\n'
-                          '\t:i $hud_seen$ = %i(0)\n'
-                          '\t:i while \n'
-                          '\t\t:i $wait$%f(0.25)$seconds$\n'
-                          '\t\t:i if $ScreenElementExists$$id$ = $hud_root$\n'
-                          '\t\t\t:i %GLOBAL%$hud_seen$ = %i(1)\n'
-                          '\t\t:i elseif (%GLOBAL%$hud_seen$ = %i(1))\n'
-                          '\t\t\t:i $printf$%s("WoR_HUD: test star power stopped, song over")\n'
-                          '\t\t\t:i return\n'
-                          '\t\t:i endif\n'
-                          '\t\t:i $GameMode_GetNumPlayersShown$\n'
-                          '\t\t:i $ready$ = %i(0)\n'
-                          '\t\t:i $active$ = %i(0)\n'
-                          '\t\t:i $p$ = %i(1)\n'
-                          '\t\t:i while \n'
-                          '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
-                          '\t\t\t:i if (~%GLOBAL%$checksum$->$star_power_used$ = %i(1))\n'
-                          '\t\t\t\t:i %GLOBAL%$active$ = (%GLOBAL%$active$ + %i(1))\n'
-                          '\t\t\t:i elseif (~%GLOBAL%$checksum$->$star_power_amount$ >= %i(50))\n'
-                          '\t\t\t\t:i %GLOBAL%$ready$ = (%GLOBAL%$ready$ + %i(1))\n'
-                          '\t\t\t:i endif\n'
-                          '\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
-                          '\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
-                          '\t\t:i $go$ = %i(0)\n'
-                          '\t\t:i if (%GLOBAL%$active$ = %i(0))\n'
-                          '\t\t\t:i if (%GLOBAL%$ready$ = %GLOBAL%$num_players_shown$)\n'
-                          '\t\t\t\t:i $go$ = %i(1)\n'
-                          '\t\t\t:i endif\n'
-                          '\t\t\t:i if ($GameMode_IsBandScoring$)\n'
-                          '\t\t\t\t:i if (~$band1_status$->$star_power_amount$ >= (%GLOBAL%$num_players_shown$ * (%f(100.0) / %f(6.0))))\n'
-                          '\t\t\t\t\t:i $go$ = %i(1)\n'
-                          '\t\t\t\t:i endif\n'
-                          '\t\t\t:i endif\n'
-                          '\t\t\t:i if (%GLOBAL%$ready$ > %i(0))\n'
-                          '\t\t\t\t:i %GLOBAL%$waited$ = (%GLOBAL%$waited$ + %i(1))\n'
-                          '\t\t\t\t:i if (%GLOBAL%$waited$ >= %i(80))\n'
-                          '\t\t\t\t\t:i $go$ = %i(1)\n'
-                          '\t\t\t\t:i endif\n'
-                          '\t\t\t:i endif\n'
-                          '\t\t:i endif\n'
-                          '\t\t:i if (%GLOBAL%$go$ = %i(1))\n'
-                          '\t\t\t:i $printf$%s("WoR_HUD: test star power, %r of %n players ready")$r$ = %GLOBAL%$ready$$n$ = %GLOBAL%$num_players_shown$\n'
-                          '\t\t\t:i $p$ = %i(1)\n'
-                          '\t\t\t:i while \n'
-                          '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
-                          '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$player$\n'
-                          '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$text$\n'
-                          '\t\t\t\t:i $fire$ = %i(0)\n'
-                          '\t\t\t\t:i if (~%GLOBAL%$checksum$->$star_power_amount$ >= %i(50))\n'
-                          '\t\t\t\t\t:i $fire$ = %i(1)\n'
-                          '\t\t\t\t:i endif\n'
-                          '\t\t\t\t:i if ($GameMode_IsBandScoring$)\n'
-                          '\t\t\t\t\t:i $fire$ = %i(1)\n'
-                          '\t\t\t\t:i endif\n'
-                          '\t\t\t\t:i if (%GLOBAL%$fire$ = %i(1))\n'
-                          '\t\t\t\t\t:i $spawnscriptnow$$star_power_activate_and_drain$$params$ = :s{$player_status$ = %GLOBAL%$checksum$$player$ = %GLOBAL%$player$$player_text$ = %GLOBAL%$text$:s}\n'
-                          '\t\t\t\t:i endif\n'
-                          '\t\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
-                          '\t\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
-                          '\t\t\t:i $waited$ = %i(0)\n'
-                          '\t\t\t:i $wait$%f(2.0)$seconds$\n'
-                          '\t\t:i endif\n'
-                          '\t:i loop_to \n'
-                          '\t:i endfunction\n]\n')
+TEST_SCRIPTS = ('Script WoR_HUD_ui_create_boot_iis [\n'
+                # 2026-10-29 (user: "background still black"): the venue loaded, but the boot screen's intro
+                # camera (ui_boot_iis_camera, started before the jump into the song) stayed on. With the test
+                # key the boot screen is skipped entirely, like the DE's own developer AutoLaunch from startup
+                '\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestAutoLaunch")$default$ = %i(0)\n'
+                '\t:i if (%GLOBAL%$value$ = %i(1))\n'
+                '\t\t:i $SpawnScriptLater$$WoR_HUD_test_autolaunch$\n'
+                '\t\t:i return\n'
+                '\t:i endif\n'
+                '\t:i $WoR_HUD_ui_create_boot_iis_orig$ isNull\n'
+                '\t:i endfunction\n]\n\n'
+                'Script WoR_HUD_ui_create_boot_iis_orig [\n'
+                '\t:i $printf$%s("WoR_HUD: boot screen placeholder ran, plugin swap missing")\n'
+                '\t:i endfunction\n]\n\n'
+                'Script WoR_HUD_test_autolaunch [\n'
+                '\t:i $wait$%f(1.0)$seconds$\n'
+                '\t:i $[40f2dacd]$$section$ = %s("AutoLaunch")$key$ = %s("Venue")$default$ = %s("z_norway")\n'
+                '\t:i $printf$%s("WoR_HUD: test autolaunch into %g")$g$ = %GLOBAL%$[3684fc56]$\n'
+                '\t:i $change$$primary_controller_assigned$ = %i(1)\n'
+                # the title screen's intro camera (menu_transitions task_menu_default_anim_in: PlayIGCCam
+                # menu_view_cam) kept running into the song: black venue behind the HUD (2026-10-29)
+                '\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'
+                '\t:i $[581325cc]$$venue_string$ = %GLOBAL%$[3684fc56]$\n'
+                '\t:i endfunction\n]\n\n'
+                # Bot star power (user 2026-10-26: "fix tests to actually use star power, at the same time
+                # when in bands"): the DE's bots never deploy it (player_status bot_star_power stays 0). With
+                # TestAutoLaunch=1, every song's setup_hud (our wrapper) starts one watcher that deploys star
+                # power for every player at once through the DE's own star_power_activate_and_drain (what the
+                # band tutorial and vocals_activate_starpower spawn): when all are ready (band scoring: the
+                # band pool holds a deployment for each), or after 20 s for the ones that are. Not in battle
+                # (its star power is the attacks).
+                'Script WoR_HUD_test_sp_start [\n'
+                '\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestAutoLaunch")$default$ = %i(0)\n'
+                '\t:i if (%GLOBAL%$value$ = %i(1))\n'
+                '\t\t:i $KillCamAnim$$name$ = $menu_view_cam$\n'   # the title screen's camera, again in the song
+                # 2026-12-02 (v1 release gate, user: "its CRUCIAL that we test with background on"): the boot
+                # screen's destroy script (ui_destroy_boot_iis) puts the DE's screenfader up (fadetoblack on,
+                # alpha 1, z -100: over the venue, under the HUD); the menus take it down on the normal path,
+                # nothing did on ours, so every bot run drew the venue black. Test runs only
+                '\t\t:i if $ScreenElementExists$$id$ = $screenfader$\n'
+                '\t\t\t:i $printf$%s("WoR_HUD: test: the boot screen fader was still up at the song start, taken down")\n'
+                '\t\t:i else\n'
+                '\t\t\t:i $printf$%s("WoR_HUD: test: no screen fader at the song start")\n'
+                '\t\t:i endif\n'
+                '\t\t:i $fadetoblack$$Off$$time$ = %f(0.0)$no_wait$\n'
+                '\t\t:i $KillSpawnedScript$$id$ = $WoR_HUD_test_sp$\n'
+                '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestKaraoke")$default$ = %i(0)\n'
+                '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
+                '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_karaoke$\n'
+                '\t\t:i endif\n'
+                '\t\t:i $[e5eb89ff]$$section$ = %s("WoR_HUD")$key$ = %s("TestSPStates")$default$ = %i(0)\n'
+                '\t\t:i if (%GLOBAL%$value$ = %i(1))\n'
+                '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_sp_states$$id$ = $WoR_HUD_test_sp$\n'
+                '\t\t:i else\n'
+                '\t\t\t:i $spawnscriptnow$$WoR_HUD_test_sp$$id$ = $WoR_HUD_test_sp$\n'
+                '\t\t:i endif\n'
+                '\t:i endif\n'
+                '\t:i endfunction\n]\n\n'
+                # 2026-10-28 (comparison against WoR footage): [WoR_HUD] TestSPStates=1 replaces the bot watcher
+                # with fixed star power states, so every capture shows the same ones: 25, 45 (charging), 70,
+                # 100 (ready) for 4 s each, then deploy and drain (the DE's star_power_activate_and_drain, like
+                # the band tutorial), repeated. The amounts go to every player and the band pool.
+                'Script WoR_HUD_test_sp_set [\n'
+                '\t:i $GameMode_GetNumPlayersShown$\n'
+                '\t:i $p$ = %i(1)\n'
+                '\t:i while \n'
+                '\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
+                '\t\t:i $change$$structurename$ = %GLOBAL%$checksum$$star_power_amount$ = %GLOBAL%$level$\n'
+                '\t\t:i $change$$structurename$ = %GLOBAL%$checksum$$star_power_display_amount$ = %GLOBAL%$level$\n'
+                '\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
+                '\t:i loop_to %GLOBAL%$num_players_shown$\n'
+                '\t:i $change$$structurename$ = $band1_status$$star_power_amount$ = %GLOBAL%$level$\n'
+                '\t:i $change$$structurename$ = $band1_status$$star_power_display_amount$ = %GLOBAL%$level$\n'
+                '\t:i $printf$%s("WoR_HUD: test star power level %l")$l$ = %GLOBAL%$level$\n'
+                '\t:i endfunction\n]\n\n'
+                # 2.13 (user 2026-11-30: karaoke mode, tools/wor_karaoke.py): with [WoR_HUD] TestKaraoke=1
+                # (set and reverted by tests/capture_band.py --karaoke) the karaoke flag is on (the test's
+                # flag wins over the save) and the first song start sets every player's view to static and
+                # restarts the song, as the pause menu's view toggle does (options_change_vocals_highway_view:
+                # set the view, stop sounds, career_restart_song); the restarted song finds the view static
+                # and goes on. The save is restored by the harness.
+                'Script WoR_HUD_test_karaoke [\n'
+                '\t:i $change$$WoR_HUD_karaoke_test$ = %i(1)\n'
+                '\t:i $change$$WoR_HUD_karaoke$ = %i(1)\n'
+                '\t:i $wait$%f(1.0)$seconds$\n'
+                '\t:i $GameMode_GetNumPlayersShown$\n'
+                '\t:i $restart$ = %i(0)\n'
+                '\t:i $p$ = %i(1)\n'
+                '\t:i while \n'
+                '\t\t:i if NOT $playerinfoequals$%GLOBAL%$p$$vocals_highway_view$ = $static$\n'
+                '\t\t\t:i $SetPlayerInfo$%GLOBAL%$p$$vocals_highway_view$ = $static$\n'
+                '\t\t\t:i %GLOBAL%$restart$ = %i(1)\n'
+                '\t\t:i endif\n'
+                '\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
+                '\t:i loop_to %GLOBAL%$num_players_shown$\n'
+                '\t:i if (%GLOBAL%$restart$ = %i(1))\n'
+                '\t\t:i $printf$%s("WoR_HUD: test karaoke: view set, restarting the song")\n'
+                '\t\t:i $GH3_SFX_fail_song_stop_sounds$\n'
+                '\t\t:i $spawnscriptnow$$career_restart_song$\n'
+                '\t:i else\n'
+                '\t\t:i $printf$%s("WoR_HUD: test karaoke: view is static")\n'
+                '\t:i endif\n'
+                '\t:i endfunction\n]\n\n'
+                'Script WoR_HUD_test_sp_states [\n'
+                '\t:i if (~$game_mode$ = $p2_battle$)\n'
+                '\t\t:i return\n'
+                '\t:i endif\n'
+                '\t:i $wait$%f(12.0)$seconds$\n'   # past the song's title card (2026-10-28 run)
+                '\t:i while \n'
+                # 2026-10-29: the loop outlived the song (a 1v run deployed star power while the HUD was
+                # unloading, then crashed in the game's code): stop with the gameplay HUD
+                + TEST_SP_STOP +
+                '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(25.0)\n'
+                '\t\t:i $wait$%f(4.0)$seconds$\n'
+                '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(45.0)\n'
+                '\t\t:i $wait$%f(4.0)$seconds$\n'
+                '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(70.0)\n'
+                '\t\t:i $wait$%f(4.0)$seconds$\n'
+                '\t\t:i $WoR_HUD_test_sp_set$$level$ = %f(85.0)\n'
+                '\t\t:i $wait$%f(4.0)$seconds$\n'
+                + TEST_SP_STOP +
+                '\t\t:i $GameMode_GetNumPlayersShown$\n'
+                '\t\t:i $p$ = %i(1)\n'
+                '\t\t:i while \n'
+                '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
+                '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$player$\n'
+                '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$text$\n'
+                '\t\t\t:i $spawnscriptnow$$star_power_activate_and_drain$$params$ = :s{$player_status$ = %GLOBAL%$checksum$$player$ = %GLOBAL%$player$$player_text$ = %GLOBAL%$text$:s}\n'
+                '\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
+                '\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
+                '\t\t:i $printf$%s("WoR_HUD: test star power deployed")\n'
+                '\t\t:i $wait$%f(12.0)$seconds$\n'
+                '\t:i loop_to %i(100)\n'
+                '\t:i endfunction\n]\n\n'
+                'Script WoR_HUD_test_sp [\n'
+                '\t:i if (~$game_mode$ = $p2_battle$)\n'
+                '\t\t:i return\n'
+                '\t:i endif\n'
+                '\t:i $printf$%s("WoR_HUD: test star power watcher on")\n'
+                '\t:i $waited$ = %i(0)\n'
+                '\t:i $hud_seen$ = %i(0)\n'
+                '\t:i while \n'
+                '\t\t:i $wait$%f(0.25)$seconds$\n'
+                '\t\t:i if $ScreenElementExists$$id$ = $hud_root$\n'
+                '\t\t\t:i %GLOBAL%$hud_seen$ = %i(1)\n'
+                '\t\t:i elseif (%GLOBAL%$hud_seen$ = %i(1))\n'
+                '\t\t\t:i $printf$%s("WoR_HUD: test star power stopped, song over")\n'
+                '\t\t\t:i return\n'
+                '\t\t:i endif\n'
+                '\t\t:i $GameMode_GetNumPlayersShown$\n'
+                '\t\t:i $ready$ = %i(0)\n'
+                '\t\t:i $active$ = %i(0)\n'
+                '\t\t:i $p$ = %i(1)\n'
+                '\t\t:i while \n'
+                '\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
+                '\t\t\t:i if (~%GLOBAL%$checksum$->$star_power_used$ = %i(1))\n'
+                '\t\t\t\t:i %GLOBAL%$active$ = (%GLOBAL%$active$ + %i(1))\n'
+                '\t\t\t:i elseif (~%GLOBAL%$checksum$->$star_power_amount$ >= %i(50))\n'
+                '\t\t\t\t:i %GLOBAL%$ready$ = (%GLOBAL%$ready$ + %i(1))\n'
+                '\t\t\t:i endif\n'
+                '\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
+                '\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
+                '\t\t:i $go$ = %i(0)\n'
+                '\t\t:i if (%GLOBAL%$active$ = %i(0))\n'
+                '\t\t\t:i if (%GLOBAL%$ready$ = %GLOBAL%$num_players_shown$)\n'
+                '\t\t\t\t:i $go$ = %i(1)\n'
+                '\t\t\t:i endif\n'
+                '\t\t\t:i if ($GameMode_IsBandScoring$)\n'
+                '\t\t\t\t:i if (~$band1_status$->$star_power_amount$ >= (%GLOBAL%$num_players_shown$ * (%f(100.0) / %f(6.0))))\n'
+                '\t\t\t\t\t:i $go$ = %i(1)\n'
+                '\t\t\t\t:i endif\n'
+                '\t\t\t:i endif\n'
+                '\t\t\t:i if (%GLOBAL%$ready$ > %i(0))\n'
+                '\t\t\t\t:i %GLOBAL%$waited$ = (%GLOBAL%$waited$ + %i(1))\n'
+                '\t\t\t\t:i if (%GLOBAL%$waited$ >= %i(80))\n'
+                '\t\t\t\t\t:i $go$ = %i(1)\n'
+                '\t\t\t\t:i endif\n'
+                '\t\t\t:i endif\n'
+                '\t\t:i endif\n'
+                '\t\t:i if (%GLOBAL%$go$ = %i(1))\n'
+                '\t\t\t:i $printf$%s("WoR_HUD: test star power, %r of %n players ready")$r$ = %GLOBAL%$ready$$n$ = %GLOBAL%$num_players_shown$\n'
+                '\t\t\t:i $p$ = %i(1)\n'
+                '\t\t\t:i while \n'
+                '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$checksum$\n'
+                '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$player$\n'
+                '\t\t\t\t:i $getplayerinfo$%GLOBAL%$p$$text$\n'
+                '\t\t\t\t:i $fire$ = %i(0)\n'
+                '\t\t\t\t:i if (~%GLOBAL%$checksum$->$star_power_amount$ >= %i(50))\n'
+                '\t\t\t\t\t:i $fire$ = %i(1)\n'
+                '\t\t\t\t:i endif\n'
+                '\t\t\t\t:i if ($GameMode_IsBandScoring$)\n'
+                '\t\t\t\t\t:i $fire$ = %i(1)\n'
+                '\t\t\t\t:i endif\n'
+                '\t\t\t\t:i if (%GLOBAL%$fire$ = %i(1))\n'
+                '\t\t\t\t\t:i $spawnscriptnow$$star_power_activate_and_drain$$params$ = :s{$player_status$ = %GLOBAL%$checksum$$player$ = %GLOBAL%$player$$player_text$ = %GLOBAL%$text$:s}\n'
+                '\t\t\t\t:i endif\n'
+                '\t\t\t\t:i %GLOBAL%$p$ = (%GLOBAL%$p$ + %i(1))\n'
+                '\t\t\t:i loop_to %GLOBAL%$num_players_shown$\n'
+                '\t\t\t:i $waited$ = %i(0)\n'
+                '\t\t\t:i $wait$%f(2.0)$seconds$\n'
+                '\t\t:i endif\n'
+                '\t:i loop_to \n'
+                '\t:i endfunction\n]\n')
 
 
 # Practice from a band song (user 2026-10-27, debug.txt): ui_init_play_song's guitar_force_unload_anim_paks flushes the
@@ -1094,25 +1100,6 @@ SIXTH_STAR_SCRIPT = ('Script WoR_HUD_star_rating [\n'
                      'SectionInteger WoR_HUD_6th_seen 0\n\n'
                      'SectionInteger WoR_HUD_6th_dbg 0\n')
 
-def needle_script(work):
-    """The DE's rock needle script (0x3205f550, tb.pak) as WoR_HUD_side_meter_needle: with the WoR HUD theme (its own
-    flag WoR_HUD_career_meter) one non-vocal player gets wor_1g.needle_knots(); otherwise the DE's path. The plugin
-    points 0x3205f550's symbol at it."""
-    _, qb = extract_decompile(os.path.join(GAME, 'DATA', 'PAK', 'tb.pak.xen'), work, only={'0x29ebe78e.qb.xen'})
-    text = next(v for k, v in qb.items() if k.endswith('0x29ebe78e.qb.xen')).replace('\r\n', '\n')
-    i = text.index('Script 0x3205f550 ')
-    j = text.index('\n]\n', i) + 2
-    sc = text[i:j]
-    sc = sc[:sc.index('[')].replace('Script 0x3205f550 babeface ', 'Script WoR_HUD_side_meter_needle ') + sc[sc.index('['):]
-    a = ':i $pos_range$ = :a{%vec2(0.0,0.0)%vec2(11.0,-24.0)%vec2(28.0,-57.0)%vec2(41.0,-80.0):a}\n'
-    assert sc.count(a) == 1, 'needle script: 1-player path changed'
-    pts = ''.join(f'%vec2({x:.3f},{y:.3f})' for x, y in wor_1g.needle_knots())
-    k = sc.index(a) + len(a)
-    ind = sc[sc.rindex('\n', 0, sc.index(a)) + 1:sc.index(a)]
-    sc = (sc[:k] + f'{ind}:i if $[4c1beb8d]$$value$ = $WoR_HUD_career_meter$\n{ind}\t:i $pos_range$ = :a{{{pts}:a}}\n'
-          f'{ind}:i endif\n' + sc[k:])
-    return sc
-
 
 DARK_K = 0.58         # colour multiplier for the highway's metal (user-approved mock verify/mock_metal_v021.png)
 # Highway metal materials (scripts/guitar/guitar_material.qb): border, fret bars, strikeline neck and silver cups.
@@ -1217,22 +1204,6 @@ def mod_ini(name, description, version):
         bad = sorted(set(text) - MOD_INI_CHARS)
         assert not bad, f'mod ini text has characters the DE fonts lack: {bad} in {text!r}'
     return f'[ModInfo]\nName={name}\nDescription={description}\nAuthor=WitchDoctoR\nVersion={version}\n'
-
-
-def menu_music():
-    """The menu music mods (tools/wor_menu_music.py): the collection (installed here) and the WoR-only one (released,
-    shipped in the package), built once into build/menu_music (~200 MB of audio, ~1 minute): rebuilt only when the
-    tool changes. Returns (collection folder, WoR-only folder)."""
-    root = os.path.join(ROOT, 'build', 'menu_music')
-    mods = tuple(os.path.join(root, spec[0]) for spec in (wor_menu_music.COLLECTION, wor_menu_music.WOR_MOD))
-    stamp = os.path.join(root, 'tool.sha1')
-    tool = hashlib.sha1(open(wor_menu_music.__file__, 'rb').read()).hexdigest()
-    if not (os.path.exists(stamp) and open(stamp).read() == tool and all(os.path.isdir(m) for m in mods)):
-        shutil.rmtree(root, ignore_errors=True)
-        os.makedirs(root)
-        wor_menu_music.build(root)
-        open(stamp, 'w').write(tool)
-    return mods
 
 
 def build_ui_pak(extra=()):
@@ -1344,9 +1315,12 @@ def package():
     shutil.copy(os.path.join(OUT, f'{wor_ui.UI_PAK}.pak.xen'), os.path.join(main, 'DATA', 'PAK'))
     # (menu music is NOT shipped since 0.48: All Main Menu Music has its own release; the README recommends it)
     # HUD fixes plugin (smooth star power, streak lights, ...) + its loader (Ultimate ASI Loader, MIT, as dinput8.dll)
-    shutil.copy(os.path.join(ROOT, 'plugin', 'build', 'wor_hud_fixes.asi'), main)
+    asi = os.path.join(ROOT, 'plugin', 'build', 'wor_hud_fixes.asi')
+    if b'TestAutoLaunch' in open(asi, 'rb').read():
+        sys.exit('package: plugin/build/wor_hud_fixes.asi is a dev build (build.bat dev): rebuild it with plugin\\build.bat')
+    shutil.copy(asi, main)
     shutil.copy(paths.ASI_LOADER, os.path.join(main, 'dinput8.dll'))
-    # GHWT:DE Ultrawide Fix 1.2 ships with the HUD mod (built in its own repo): an ASI plugin next to ours
+    # GHWT:DE Ultrawide Fix ships with the HUD mod (built in its own repo): an ASI plugin next to ours
     shutil.copy(os.path.join(ULTRAWIDE_DIR, 'build', 'ghwtde_ultrawide.asi'), main)
     shutil.copy(os.path.join(ULTRAWIDE_DIR, 'ghwtde_ultrawide.ini'), main)
     shutil.copy(os.path.join(RESHADE_DIR, 'THIRD_PARTY_LICENSES.txt'), main)

@@ -53,7 +53,9 @@ OUTLINE_TEX = 'WoR_HUD_v_outline'
 OUTLINE_W, OUTLINE_DY = 1280.0, 4.0
 SP_FILL = 'WoR_HUD_v_spfill'                 # WoR's star power fill colours (SP_PROFILE), turned for the segments
 SP_RGB = (0, 166, 255)                       # vocals_star_power_meter vocal_starpower_fill rgba
-FRAME_BLUE = (77, 95, 153)                   # vocals_hud_rgba[band 1]: the colour stripe
+# vocals_hud_rgba[band 1], the colour stripe: 2.16 (polish 4.16) WoR's darker blue (the DE's 77, 95, 153 x (64,71,121) /
+# (79,98,157))
+FRAME_BLUE = (62, 69, 118)
 # multiplier colours (vocals_multiplier, secombolights): x1..x4, and star power
 MULT_RGB = {1: (255, 180, 180), 2: (243, 169, 64), 3: (128, 236, 68), 4: (175, 101, 238)}
 MULT_SP_RGB = (225, 240, 150)
@@ -70,34 +72,39 @@ MULT_STYLE = {
     2: ((243, 160, 60), (255, 232, 196), (243, 150, 50), (54, 42, 30)),
     3: ((110, 220, 70), (226, 255, 210), (100, 220, 60), (36, 50, 34)),
     4: ((150, 100, 235), (238, 212, 255), (175, 101, 238), (46, 36, 62)),
-    'sp': ((150, 235, 150), (228, 252, 222), (80, 210, 85), (34, 42, 44)),
+    'sp': ((207, 235, 219), (228, 252, 222), (80, 210, 85), (34, 42, 44)),   # 2.16 (4.16): the x grey-white
 }
 
 # ---- geometry (canvas, the mock's boxes: a texture's opaque bounding box is fitted to each)
-BACKING = (141, 457, 386, 494)
-STRIPE = (141, 457, 386, 474)
+# 2.16 (polish 4.15): the meter box's left rim MB_DX further left (WoR 136.0, ours 141.3); the meter's red lamp drawn
+# longer to meet it, its right end (the meter art's first separator, texel column MB_SEP_U) fixed
+MB_DX, MB_SEP_U = -5.3, 48.5
+BACKING = (141 + MB_DX, 457, 386, 494)
+STRIPE = (141 + MB_DX, 457, 386, 474)
 DIVIDERS = (238.5, 281.5)                    # x centres, 5 wide, y 461..489
 HEALTH = (148, 462, 234, 487)
 GREEN = (205, 463, 233, 486)                 # the green lamp; red / amber at WoR's offsets in the meter art
 LAMP_DX = {'red': -34.9185 - 24.1856, 'amber': -5.58585 - 24.1856, 'green': 0.0}   # vocals_health_meter, meter texels
-NEEDLE = (226, 474, 235, 488)                # at full health
+NEEDLE_DE = (226, 474, 235, 488)             # at full health, the DE's size
 # 2026-11-10 (user, WoR frames: "the streak meter needle on vocals is way bigger"; mock v1 approved "you did not create
 # the bigger needle"): WoR's needle is about twice ours against the lamps: 2x about its bottom centre
 NEEDLE_K = 2.0
-NEEDLE = ((NEEDLE[0] + NEEDLE[2]) / 2 - (NEEDLE[2] - NEEDLE[0]) * NEEDLE_K / 2, NEEDLE[3] - (NEEDLE[3] - NEEDLE[1]) * NEEDLE_K,
-          (NEEDLE[0] + NEEDLE[2]) / 2 + (NEEDLE[2] - NEEDLE[0]) * NEEDLE_K / 2, NEEDLE[3])
+NEEDLE = ((NEEDLE_DE[0] + NEEDLE_DE[2]) / 2 - (NEEDLE_DE[2] - NEEDLE_DE[0]) * NEEDLE_K / 2,
+          NEEDLE_DE[3] - (NEEDLE_DE[3] - NEEDLE_DE[1]) * NEEDLE_K,
+          (NEEDLE_DE[0] + NEEDLE_DE[2]) / 2 + (NEEDLE_DE[2] - NEEDLE_DE[0]) * NEEDLE_K / 2, NEEDLE_DE[3])
 NEEDLE_RANGE = 28.0 - (-55.0)                # meter units for health 0..2 (HUD_attach_widget_vocal_sp_combo_meter)
 SHEEN = (148, 462, 236, 475)
 COMBO = (241, 463, 279, 487)
 MULT_BOX = (241, 465, 281, 485)              # the "xN" image (40 x 20 canvas = 128 x 64 texels)
-PHRASE = (285, 465, 378, 487)
+PHRASE_FULL = (285, 465, 378, 487)
 # 2.05 (user 2026-11-10: "the streak meter (xN) BOX (along with the streak as well) should be slightly scaled down but
 # should still be centered"; mock_minor_v1 A approved): the xN box and the phrase box 0.9x about their own centres
 # (the grade word keeps the full box, PHRASE_FULL)
 BOX_K = 0.9
-PHRASE_FULL = PHRASE
-PHRASE = ((PHRASE[0] + PHRASE[2]) / 2 - (PHRASE[2] - PHRASE[0]) * BOX_K / 2, (PHRASE[1] + PHRASE[3]) / 2 - (PHRASE[3] - PHRASE[1]) * BOX_K / 2,
-          (PHRASE[0] + PHRASE[2]) / 2 + (PHRASE[2] - PHRASE[0]) * BOX_K / 2, (PHRASE[1] + PHRASE[3]) / 2 + (PHRASE[3] - PHRASE[1]) * BOX_K / 2)
+PHRASE = ((PHRASE_FULL[0] + PHRASE_FULL[2]) / 2 - (PHRASE_FULL[2] - PHRASE_FULL[0]) * BOX_K / 2,
+          (PHRASE_FULL[1] + PHRASE_FULL[3]) / 2 - (PHRASE_FULL[3] - PHRASE_FULL[1]) * BOX_K / 2,
+          (PHRASE_FULL[0] + PHRASE_FULL[2]) / 2 + (PHRASE_FULL[2] - PHRASE_FULL[0]) * BOX_K / 2,
+          (PHRASE_FULL[1] + PHRASE_FULL[3]) / 2 + (PHRASE_FULL[3] - PHRASE_FULL[1]) * BOX_K / 2)
 NIXIE_DIMS = ((COMBO[2] - COMBO[0]) * BOX_K, (COMBO[3] - COMBO[1]) * BOX_K)   # the xN sprite (plugin kVNixieW / H)
 # phrase end (2026-11-03): the DE has no live phrase progress, only the phrase's quality 0..1 when it ends (its script
 # ddb4a0e3, plugin swap -> WoR_HUD_vocal_phrase_end). WoR's grade flip (vocal_highway_hud_animate_feedback_spawned):
@@ -111,7 +118,7 @@ GRADE_TEX = [f'WoR_HUD_vgrade_{i}' for i in range(len(GRADES))]
 # WoR footage (WOR_microphone_gameplay, 11-03): the word sits on the phrase box only (canvas 285..378 x 466..486), ~20 tall,
 # tight letters, squeezed to the box's width; the multiplier box folds away beside it
 WORD_BOX = (PHRASE_FULL[0], 464.0, PHRASE_FULL[2], 488.0)
-WORD_H = 20.0                                                            # cap height of the word, canvas units
+WORD_H = 18.0          # cap height of the word, canvas units (2.16, polish 4.16: WoR's EXCELLENT 18 rows; was 20)
 PP_RGB = ((200, 200, 200), (245, 255, 0), (0, 255, 0))
 PP_STEPS = (0.6, 0.8)
 FLIP_STEPS = 6                                                           # 0.1 s folds, a step per frame at 60 fps
@@ -174,7 +181,9 @@ VH_DY = 29.0
 # (0.92) across the whole screen with hard edges, rows 169..200 in the 4-player band (WoR Full Band 90 s); the DE's
 # three soft pieces (canvas 33..1194, 0.9) are replaced by one plain black sprite across the canvas (full width: the
 # Ultrawide Fix stretches it to the screen edges like the lines), 1 unit higher (157 -> 156: rows 169..200)
-LYRIC_BAND_Y, LYRIC_BAND_H, LYRIC_BAND_A = 156.0, 32.0, 0.92
+# 2.16 (polish 4.14): 34 units tall (2.15: 32), its top where it was (156 + 1: rows 169..200 held the 2.15 band), the
+# shading in the texture (LYRIC_BAND_SHADE / _SOFT), the sprite at alpha 1 (2.15: 0.92)
+LYRIC_BAND_Y, LYRIC_BAND_H, LYRIC_BAND_A = 157.0, 34.0, 1.0
 LYRIC_BAND_TEX = 'WoR_HUD_lyric_band'
 LYRICS_Y = 161.0
 NOW_BAR_DX = 12.0
@@ -185,15 +194,14 @@ NOW_BAR_DX = 12.0
 # runs while singing; "miss" stays invisible). They come back small, orange-yellow, without velocity (no trail) and
 # short-lived, so they stay a ball at the now line
 COMET_SCALE = 0.0
-COMET_SPARK = (0.5, 0.3)                     # singing sparks' start / end scale (the DE's 1.6 / 1.5 -> 0.5)
-# 2026-11-10 (user: "THE FIREBALL IS WAY SMALLER ON WOR"; WoR's core ~11 units, ours ~17): 0.6x
-COMET_SPARK = (COMET_SPARK[0] * 0.6, COMET_SPARK[1] * 0.6)
-SP_SPARK = COMET_SPARK                       # the star power sparks keep this size (mock_vocal_fixes_v1 D: "as now")
+# singing sparks' start / end scale (the DE's 1.6 / 1.5 -> 0.5, 0.3); 2026-11-10 (user: "THE FIREBALL IS WAY SMALLER ON
+# WOR"; WoR's core ~11 units, ours ~17): 0.6x. The star power sparks keep this size (mock_vocal_fixes_v1 D: "as now")
+SP_SPARK = (0.5 * 0.6, 0.3 * 0.6)
 # 2.04 (user 2026-11-10 on run 125649: "align the fireball with the green strikeline and make it smaller, as well as
 # adjust its color"; mock_vocal_fixes_v1 C approved): 0.75x again, WoR's yellow (the sung trail's head, 255,255,51 in
 # WOR_microphone m033) instead of the orange fade; on the line: the DE anchors pitch_indicator (the comet and its
 # particles) at pitch_area's right edge (pos_anchor x 1), 10 units right of our now line at pitch_area's centre
-COMET_SPARK = (COMET_SPARK[0] * 0.75, COMET_SPARK[1] * 0.75)
+COMET_SPARK = (SP_SPARK[0] * 0.75, SP_SPARK[1] * 0.75)
 PITCH_INDICATOR_ANCHOR_X = 0.0               # the DE's 1.0
 # D ("the star in place of the fireball should be bigger"): the star particle's start scale (the DE's 0.35) x 1.6
 STAR_SCALE = 0.35 * 1.6
@@ -211,14 +219,13 @@ STAR_RGB = (60, 202, 218)
 # fading it in with the star power flag; the particle star is invisible. Its size: the particle's (64 x STAR_SCALE units,
 # tips 22.4 px from the centre in the video = mock_star_v1's 22.7)
 STAR_SPR_TEX = 'WoR_HUD_vstar_spr'
-STAR_SPR_DIMS = 64 * STAR_SCALE
 # 2.11 (user 2026-11-11: "the star needs to be blurrier"; mock_star_blur_v1 D approved): WoR's star is soft and
 # bright (fit on m073 at our size: ~3.3x our light, a glow around a star that keeps its shape): a soft copy (blur
 # STAR_SOFT units, light x1.3) + a wide glow copy (STAR_GLOW units, x2.0), baked into one texture on a 2x canvas
 # (the glow reaches past the star's own 64 px frame): the sprite twice as wide, the star itself the same size
 STAR_SOFT, STAR_GLOW = (1.5, 1.3), (5.0, 2.0)                   # (blur in units on screen, light x 2.10's)
 STAR_SPR_CANVAS = 2
-STAR_SPR_DIMS = STAR_SPR_DIMS * STAR_SPR_CANVAS
+STAR_SPR_DIMS = 64 * STAR_SCALE * STAR_SPR_CANVAS
 STAR_SPR_Z = 10.6                            # over fireball_bg (10.5, hidden) in pitch_indicator
 # star power (user: "WoR turns the fireball into a spinning blue star"): the DE's scrolling_sp / static_sp tables carry
 # WoR's spinning sys_Particle_Star01 (64,128,128, rot +-500 deg/s), but the DE's lil_star texture is empty and the big
@@ -253,25 +260,29 @@ UI_TEX += SP_BOLT_TEX                                       # set by the plugin 
 # to WoR m073, the one clean SP frame); the bolt zigzags as WoR's (per-row offset of the brightest pixel: green 0.56,
 # SP 0.86 units; 2.08 0.26): NOW_ZIG x 2.08's amplitude
 NOW_ZIG = {'g': 2.55, 'sp': 3.57}
-NOW_GLOW, NOW_CORE = (10, 38, 7), (40, 54, 45)
-NOW_SP_GLOW, NOW_SP_CORE = (0, 64, 45), (30, 74, 52)
+NOW_GLOW_212, NOW_CORE_212 = (10, 38, 7), (40, 54, 45)
+# 2.16 (polish 4.3): the green bolt pure green, 1.18x (NOW_BOLT_K; the halo stays refitted on 2.12's line)
+NOW_BOLT_K = 1.18
+NOW_GLOW, NOW_CORE = (0, round(NOW_GLOW_212[1] * NOW_BOLT_K), 0), (0, round(NOW_CORE_212[1] * NOW_BOLT_K), 0)
 # 2.11 (mock_sp_glow_v1 approved): with WoR_sp_bg under it (2.10) the SP glow was 1.3-1.5x WoR m073's from 2 units out
 # (the model vs that run 0.9): the halo refitted to m073's residual over the bolt, the bolt's core x1.5 (G, B) and its
 # own glow x1.1 so its per-row peak stays WoR's (34,197,172 vs 34,196,174); vs m073 16.1 -> 1.6
 NOW_SP_GLOW, NOW_SP_CORE = (0, 70, 50), (30, 111, 78)
-NOW_HALO_TEX, NOW_HALO_RGB, NOW_HALO_W = 'WoR_HUD_vnow_halo', (30, 205, 205), 64.0
-NOW_HALO_PROF = ((0, 0.62), (2, 0.60), (4, 0.50), (6, 0.44), (8, 0.38), (10, 0.30), (12, 0.21), (16, 0.125), (20, 0.06),
-                 (24, 0.024), (28, 0.01), (32, 0.0))
-NOW_HALO_RGB = (29, 197, 205)                                                  # 2.11 (mock_sp_glow_v1)
+NOW_HALO_TEX, NOW_HALO_RGB, NOW_HALO_W = 'WoR_HUD_vnow_halo', (29, 197, 205), 64.0
 NOW_HALO_PROF = ((0, .545), (2, .45), (4, .359), (6, .316), (8, .264), (10, .207), (12, .172), (14, .141), (16, .102),
                  (20, .054), (24, .03), (28, .012), (32, 0.0))
-NOW_G_HALO_TEX, NOW_G_HALO_RGB, NOW_G_HALO_W = 'WoR_HUD_vnow_ghalo', (30, 255, 5), 48.0
+# 2.12 (5.): the green line's glow one-sided, 56 wide (2.09: 48)
+NOW_G_HALO_TEX, NOW_G_HALO_RGB, NOW_G_HALO_W = 'WoR_HUD_vnow_ghalo', (30, 255, 5), 56.0
 NOW_G_HALO_PROF = ((0, 0.40), (1, 0.40), (2, 0.35), (3, 0.30), (4, 0.265), (6, 0.20), (8, 0.153), (10, 0.114), (12, 0.082),
                    (16, 0.043), (20, 0.012), (24, 0.0))
 # the highway in star power: WoR's turns dark blue (0,0,41 on its plain frames): a blue layer over the background (bG),
 # faded in with the flag (the texture holds the colour and opacity: over black it gives SP_BG_RGB x SP_BG_A)
-SP_BG_TEX, SP_BG_RGB, SP_BG_A = 'WoR_HUD_vsp_bg', (0, 0, 63), 0.65
-NOW_BOX = (10.0, 35.0 - 48.0, 28.0, 137.0 - 35.0)   # (x centre, top, width, height) in pitch_area
+# (2.12, 10.: the blue +9 over a dark venue, WoR +8..14; 2.11 (0, 0, 63) gave +41)
+SP_BG_TEX, SP_BG_RGB, SP_BG_A = 'WoR_HUD_vsp_bg', (0, 0, 14), 0.65
+# 2.12 (mock_vocal_wor_v3, 1.): the lines (fit of the whole rail profile) moved down, the arrowheads with them
+LINE_DY = {'top': 3.1, 'bottom': 2.1}
+# (x centre, top, width, height) in pitch_area, from the top line to the bottom one
+NOW_BOX = (10.0, 35.0 - 48.0 + LINE_DY['top'], 28.0, 137.0 - 35.0 + LINE_DY['bottom'] - LINE_DY['top'])
 # white arrowheads on both lines at the now line (mock v4: 10 x 13, on the lines, over the lightning)
 SPIKE_TEX = {'down': 'WoR_HUD_vspike_down', 'up': 'WoR_HUD_vspike_up'}
 SPIKE_PAD = (4, 6)                           # texels of shadow room: each side, the tip (2026-11-06)
@@ -298,7 +309,9 @@ SP_GLOW_CX = 640.0                           # canvas x
 SP_GLOW_U0 = 0.30
 SP_GLOW_TEX_W = 512
 SP_GLOW_LINE_Y = 34.0                        # root y of the top line's bright row
-SP_GLOW_RGB, SP_GLOW_GAIN = (0, 255, 255), 0.85
+# 2.16 (polish 4.1): WoR's vocalist-only star power glow is saturated cyan (2.12's mint came from frames where the
+# guitarists were in star power too); the same shapes, the glow under the lyrics 1.24x as strong
+SP_GLOW_RGB, SP_GLOW_GAIN = (43, 255, 250), {'top': 1.0, 'low': 1.24}
 # the highway's background (the DE: white 0.3 tinted teal by its bg_rgba prop): WoR's dim dark
 # (2026-11-10, user: "double check the opacity"; WoR frames ~0.65 black; mock approved "yes 0.65")
 HIGHWAY_BG_RGBA, HIGHWAY_BG_ALPHA = (0, 0, 0, 255), 0.65
@@ -331,12 +344,9 @@ NOTE_GLOW_GROW, NOTE_GLOW_GAIN = (0.2, 0.6), 1.0            # the glow outline's
 NOTE_H_CANVAS = 15.0                                        # vocal_sung_note_height
 # lyrics (mock v3): WoR's scale 0.4 (the DE: 0.55 x 0.75); sung words WoR blue, the current one WoR yellow
 LYRIC_SCALE = (0.4, 0.4)
-LYRIC_RGBA = {'upcoming': (236, 236, 236, 255), 'current': (254, 233, 53, 255), 'sung': (120, 112, 245, 255)}
-# 2.16a (polish 4.12 / 4.13, approved as mocked): the lyric colours as WoR's: upcoming warm cream, sung a deeper blue
-# (the mock's factors on our render). Set HERE, not in the 2.16 block below: SCRIPTS (_globals_body) is built at import,
-# so 2.16's later redefinition never reached the game (run band-20261202-110407 drew 236,236,236 and 2.15's blue)
-LYRIC_RGBA_215 = LYRIC_RGBA
-LYRIC_RGBA = dict(LYRIC_RGBA, upcoming=(243, 239, 224, 255), sung=(95, 81, 220, 255))
+# 2.16a (polish 4.12 / 4.13, approved as mocked): the lyric colours as WoR's: upcoming warm cream (2.15: 236,236,236),
+# sung a deeper blue (2.15: 120,112,245). SCRIPTS (_globals_body) is built at import: set them here, nowhere later
+LYRIC_RGBA = {'upcoming': (243, 239, 224, 255), 'current': (254, 233, 53, 255), 'sung': (95, 81, 220, 255)}
 LYRIC_RGBA_DE = {'upcoming': (200, 200, 200, 255), 'current': (240, 60, 240, 255), 'sung': (64, 64, 64, 255)}
 LYRIC_SCALE_DE = (0.55, 0.75)
 LYRIC_FONT = 'WoR_HUD_lyric_a1'
@@ -512,7 +522,7 @@ def _font(name):
 
 
 def _glyphs(font, s, h, rgb, kx=1.0):
-    import mock_fail_popup as fonts
+    import font_render as fonts
     t = fonts.text(font, s, 160, rgb)
     t = t.crop(t.getbbox())
     return t.resize((max(1, round(t.width * h / t.height * kx)), h), Image.LANCZOS)
@@ -557,7 +567,7 @@ def _mult_image(n, style):
 
 def _spaced(font, s, h, rgb, gap=0.10):
     """A word drawn glyph by glyph (the strip renderer runs the letters together), gap x h between glyphs, h tall."""
-    import mock_fail_popup as fonts
+    import font_render as fonts
     parts = []
     for ch in s:
         if ch == ' ':   # (2026-11-06, "Get Ready!") the font has no space glyph: a gap of 0.35 x h
@@ -613,11 +623,6 @@ def _get_ready_image():
     out.alpha_composite(Image.merge('RGBA', [Image.new('L', (W, H), 30)] * 3 + [sh]))
     out.alpha_composite(t, (x, y))
     return out.resize((512, 64), Image.LANCZOS)
-
-
-def pp_rgb(q):
-    """WoR's phrase progress fill colour for a quality 0..1."""
-    return PP_RGB[sum(q >= s for s in PP_STEPS)]
 
 
 def _lightning(core, halo, seed, zig=1.0):
@@ -784,19 +789,33 @@ def _glow_tex(Vrows, Ex, box, rows0, tex_w=256, rgb=None, gain=1.0):
     return Image.fromarray(np.dstack([np.repeat(col[:, None, :], tex_w, 1), al]).round().clip(0, 255).astype(np.uint8), 'RGBA')
 
 
+def _sp_glow_mirrored(Ex):
+    """2.19b (mock_top_glow_mirror_v1, approved): the top glow's envelope over SP_GLOW_BOX (canvas 0..1280, by column),
+    symmetric about the centre. The plugin stretches the box about the centre to the screen's full width on ultrawide
+    (uw_glow_widen); at the mock's screen (SP_GLOW_REF_EXT) its right half is 2.17-2.19a's glow as drawn there (16:9 box
+    SP_GLOW_BOX_212 stretched from the now line to the right edge) and its left half the mirror of it."""
+    import numpy as np
+    x0, x1 = SP_GLOW_BOX_212[0], SP_GLOW_BOX_212[2]
+    k = (1280.0 + 2.0 * SP_GLOW_REF_EXT) / 1280.0                   # 16:9 box -> the reference screen's strip
+    c = np.arange(1280) + 0.5
+    right = 640.0 + np.abs(c - 640.0) * k                           # that column on the reference screen, right half
+    x16 = x0 + (right - x0) * (x1 - x0) / (1280.0 + SP_GLOW_REF_EXT - x0)   # where 2.17's stretch took it from
+    return np.interp(x16, np.arange(len(Ex)) + 0.5, Ex, left=0, right=0)
+
+
 def _sp_glow(polish=True):
     """2.12 (mock_vocal_wor_v3 item 10): WoR's star power glow on the top line, WoR's SP-minus-normal profile (Tv, rows
-    40..100) along its envelope (Ex: 0 left of the panel's edge x 388, fading out by ~1240) over SP_GLOW_BOX. 2.16
-    (polish 4.1): saturated cyan (SP_GLOW_RGB); polish=False: 2.12's mint"""
-    import numpy as np
+    40..100) along its envelope (Ex: 0 left of the panel's edge x 388, fading out by ~1240) over SP_GLOW_BOX_212. 2.16
+    (polish 4.1): saturated cyan (SP_GLOW_RGB); polish=False: 2.12's mint. 2.19b: the envelope mirrored about the screen
+    centre over SP_GLOW_BOX (_sp_glow_mirrored)"""
     c = v3_cal()
     Tv = c['Tv'].copy()
     Tv[:40], Tv[101:] = 0, 0
     Ex = c['Ex'].copy()
     Ex[:388] = 0
     if not polish:
-        return _glow_tex(Tv, Ex, SP_GLOW_BOX, 0)
-    return _glow_tex(Tv, Ex, SP_GLOW_BOX, 0, rgb=SP_GLOW_RGB, gain=SP_GLOW_GAIN['top'])
+        return _glow_tex(Tv, Ex, SP_GLOW_BOX_212, 0)
+    return _glow_tex(Tv, _sp_glow_mirrored(Ex), SP_GLOW_BOX, 0, rgb=SP_GLOW_RGB, gain=SP_GLOW_GAIN['top'])
 
 
 def _sp_low_glow(polish=True):
@@ -807,18 +826,6 @@ def _sp_low_glow(polish=True):
     if not polish:
         return _glow_tex(Lv, c['El'], SP_LOW_BOX, 0)
     return _glow_tex(Lv, c['El'], SP_LOW_BOX, 0, rgb=SP_GLOW_RGB, gain=SP_GLOW_GAIN['low'])
-
-
-def _sp_glow_211():
-    """(2.11) WoR's star power glow on the top line: sidebar01_glow01 (white, its shape in alpha) turned -90 deg (bright end
-    left), from SP_GLOW_U0 to the right end of a SP_GLOW_TEX_W x 64 texture (the whole canvas width), in SP_GLOW_RGB."""
-    a = Image.open(SP_GLOW_SRC).convert('RGBA').rotate(-90, expand=True).getchannel('A')   # bright end left
-    a = a.point(lambda v: min(255, int(v * SP_GLOW_GAIN)))
-    x0 = int(round(SP_GLOW_TEX_W * SP_GLOW_U0))
-    full = Image.new('L', (SP_GLOW_TEX_W, a.height), 0)
-    full.paste(a.resize((SP_GLOW_TEX_W - x0, a.height), Image.LANCZOS), (x0, 0))
-    a = full
-    return Image.merge('RGBA', [Image.new('L', a.size, c) for c in SP_GLOW_RGB] + [a])
 
 
 def _star():
@@ -894,38 +901,6 @@ def _note_k(i):
     return NOTE_W / mid * NOTE_S, 32 / (NOTE_H_CANVAS * 32 / 17) * NOTE_S
 
 
-def _note_outline(i):
-    """Band i's outline in the 4x drawing: (edge_x, edge_y, box), box = the outer rectangle's inclusive pixels.
-    2.05: NOTE_H_K of the DE's tube rows 7..24 about their middle, the end walls NOTE_EDGE_X wide, the top and bottom
-    NOTE_EDGE_Y, the ends NOTE_END_INSET units in from the sprite's ends."""
-    W, S = NOTE_W, NOTE_S
-    kx, ky = _note_k(i)
-    edge_y = max(1, round(NOTE_EDGE_Y * ky))
-    edge_x = max(1, round(NOTE_EDGE_X * kx))
-    inset = round(min(NOTE_END_INSET, NOTE_END_INSET_MAX * NOTE_BANDS[i] * 2 ** 0.25) * kx)
-    cy, half = (7 + 24) * S / 2, (24 - 7) * S / 2 * NOTE_H_K
-    return edge_x, edge_y, (edge_x // 2 + inset, round(cy - half), W * S - 1 - edge_x // 2 - inset, round(cy + half))
-
-
-def note_interior(i):
-    """The inside of band i's rectangle (between the inner edges of its walls), as fractions of the note sprite:
-    (left, right) of its width and (top, bottom) of its height, 0 = the sprite's left / top edge. The sung-note fill
-    is laid over exactly this (plugin kVNoteIn*)."""
-    ex, ey, (x0, y0, x1, y1) = _note_outline(i)
-    w, h = NOTE_W * NOTE_S, 32 * NOTE_S
-    return (x0 + ex + 1) / w, (x1 - ex) / w, (y0 + ey + 1) / h, (y1 - ey) / h
-
-
-def note_fill_span(i):
-    """2.07: the hit fill's reach along band i's sprite (left, right fractions): 2.05's rectangle inside (256 texels,
-    the ends 1.5 units in, end walls 1.8), so the 2.06 / 2.07 outline (ends 5 units in) doesn't shorten the fill."""
-    W, S = 256, NOTE_S
-    kx = W / (NOTE_BANDS[i] * 2 ** 0.25) * S
-    ex, inset = max(1, round(1.8 * kx)), round(1.5 * kx)
-    x0, x1 = ex // 2 + inset, W * S - 1 - ex // 2 - inset
-    return (x0 + ex + 1) / (W * S), (x1 - ex) / (W * S)
-
-
 NOTE_OUTLINE_216 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'note_outline_216.npz')
 # 2.18 (mock_note_height_v1 row A, user "Build A + B"): WoR's walls, ~1 unit thinner about the same centres (outer 14.64
 # -> 13.72, hole 4.72 -> 5.8): tools/note_outline_218.py re-solves 2.16's texels thinned x0.77 about each wall's centre,
@@ -998,43 +973,6 @@ def _note_212(i):
     a = np.clip(val.max(2) / 255, 0, 1)
     rgb = np.where(a[..., None] > 0.004, val / np.maximum(a[..., None], 0.004), 0)
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).round().astype(np.uint8), 'RGBA')
-
-
-def _note_211(i):
-    """(2.11) Note texture for length band i: the DE's 32-row profile (tube rows 7..24) as WoR's yellow outline with a warm
-    blur, sized for a note of the band's middle length.
-    2.05 (user 2026-11-10: "slightly thinner, with the left and right borders being thinner than top and bottom, those
-    borders are slightly blurrier too"; mock_minor_v1 F approved): the blurs in canvas units on both axes (the sprite is
-    stretched along the note, so texels differ per axis): NOTE_GLOW_BLUR glow, NOTE_WALL_BLUR on the walls."""
-    from PIL import ImageDraw, ImageFilter
-    W, H = NOTE_W, 32
-    S = NOTE_S
-    kx, ky = _note_k(i)
-    edge_x, edge_y, box = _note_outline(i)
-    big = (W * S, H * S)
-
-    def outline(ex, ey):
-        m = Image.new('L', big, 0)
-        dr = ImageDraw.Draw(m)
-        x0, y0, x1, y1 = box
-        dr.rectangle((x0, y0, x1, y0 + ey), fill=255)
-        dr.rectangle((x0, y1 - ey, x1, y1), fill=255)
-        dr.rectangle((x0, y0, x0 + ex, y1), fill=255)
-        dr.rectangle((x1 - ex, y0, x1, y1), fill=255)
-        return m
-
-    def blur(m, sigma):
-        sx, sy = sigma if isinstance(sigma, tuple) else (sigma, sigma)
-        return m.filter(ImageFilter.GaussianBlur((sx * kx, sy * ky)))
-
-    def layer(rgb, m):
-        return Image.merge('RGBA', [Image.new('L', big, c) for c in rgb] + [m])
-    glow = blur(outline(round(edge_x + NOTE_GLOW_GROW[0] * kx), round(edge_y + NOTE_GLOW_GROW[1] * ky)), NOTE_GLOW_BLUR)
-    out = layer(NOTE_GLOW, glow.point(lambda v: min(255, int(v * NOTE_GLOW_GAIN))))
-    out.alpha_composite(layer(NOTE_RGB, blur(outline(edge_x, edge_y), NOTE_WALL_BLUR)))
-    core = blur(outline(max(1, round(max(0.3, NOTE_EDGE_X / 3) * kx)), max(1, round(max(0.3, NOTE_EDGE_Y / 3) * ky))), 0.15)
-    out.alpha_composite(layer(NOTE_CORE, core.point(lambda v: v // 2)))
-    return out.resize((W, H), Image.LANCZOS)
 
 
 def _shade(w, h, top, left, gloss, blur):
@@ -1142,13 +1080,6 @@ def _pmark_tex():
     out = np.full((H, 8, 4), 255.0)
     out[..., 3] = (al * 255)[:, None]
     return Image.fromarray(out.round().clip(0, 255).astype(np.uint8), 'RGBA')
-
-
-def swell_fw(d):
-    """4.9: the sung fill's glow FWHM (bar included, units) at d units behind the now line"""
-    import numpy as np
-    t = np.clip((np.asarray(d, float) - SWELL_D[0]) / (SWELL_D[1] - SWELL_D[0]), 0, 1)
-    return SWELL_FW[0] + (SWELL_FW[1] - SWELL_FW[0]) * t
 
 
 def _fill_light(dy):
@@ -1286,7 +1217,7 @@ def textures():
     out.update({RING_TEX[k]: _ring_tex(k) for k in range(len(RING_TEX))})          # 2.16 (4.10)
     out[PMARK_TEX] = _pmark_tex()                                                  # 2.16 (4.6)
     out[NOW_HALO_TEX] = _now_halo(NOW_HALO_RGB, NOW_HALO_W, NOW_HALO_PROF)
-    out[NOW_G_HALO_TEX] = _now_ghalo()                               # 2.12: one-sided
+    out[NOW_G_HALO_TEX] = _now_ghalo()                               # 2.20a: symmetric (2.12..2.20: one-sided)
     out[SP_BG_TEX] = Image.new('RGBA', (8, 8), SP_BG_RGB + (round(255 * SP_BG_A),))
     out[LYRIC_BAND_TEX] = _lyric_band_tex()                         # 2.16 (polish 4.14): WoR's shading (2.15: flat)
     out[STAR_SPR_TEX] = _star_spr()[0]
@@ -1787,14 +1718,13 @@ FILL_PAD = 3.0 * FILL_BLUR
 # FILL_END_TH edge along the note), hard ends, and a soft top / bottom only: FILL_EDGE (sigma, anti-aliasing) plus a
 # glow FILL_GLOW sigma at FILL_GLOW_GAIN (WoR: ~2-3 px of glow above and below the sung bar at 720p). The sprite spans
 # the stretch exactly along x and FILL_PAD more above and below.
-FILL_EDGE, FILL_GLOW, FILL_GLOW_GAIN = 0.4, 1.6, 0.55
+FILL_EDGE, FILL_GLOW = 0.4, 1.6          # (FILL_GLOW_GAIN: 2.18 below; 2.14: 0.55, 2.17: 0.35)
 # 2.17 (mock_sung_bar_v1, approved "17 -> 14"): over 31 WoR band frames (every 2 s) the settled sung bar is as tall
 # as its own unsung outline (FWHM - outline outer height +0.2 units); ours was +1.9 (16.45 vs 14.6, runs 110407 ..
 # 131848): the glow at 0.55 sat above half the bar's brightness, so it widened the bar ~0.7 units each side. Below 0.5
 # it stays a soft halo and the bar's FWHM is the outline's box. (The outline itself: ours 14.6, WoR's ~13.7; not
 # changed here.)
-FILL_GLOW_GAIN = 0.35
-FILL_END_TH, FILL_SIDE_TH = 0.1, 0.4                  # of the walls' peak alpha
+FILL_END_TH = 0.1                                     # of the walls' peak alpha (FILL_SIDE_TH below; 2.17: 0.4)
 # 2.18 (mock_note_height_v1 row B, user "Build A + B"): the settled bar to its outline + 0.2 (WoR's relation; 2.17
 # measured +0.76: 15.4 over 14.64). WoR's bar flank lies on its outline's; ours sat ~0.5 further out each side with a
 # longer glow tail. The fill box at half the walls' peak (note_outer: 0.16 in each side on 2.16's walls) and a weaker
@@ -1821,7 +1751,9 @@ PAINT_H = 11.0
 # and needs to be as tall as the rectangle itself so it touches the walls"): the fill is the outline's own colour (in
 # star power too: the outlines stay yellow), solid, laid over the rectangle's inside (note_interior) and FILL_OVERLAP
 # canvas units into each wall so no dark seam shows between the fill and the walls
-PAINT_RGB, PAINT_SP_RGB = NOTE_RGB, (56, 255, 255)   # 2.08: WoR's SP sung fill 56,255,255 (2.07 (120, 255, 255))
+# 2.12 (7.): WoR's core colour (2.08: NOTE_RGB), its edges falling as WoR's (a grey factor by the texel's alpha, so the
+# star power cyan keeps its hue); 2.08: WoR's SP sung fill 56,255,255 (2.07 (120, 255, 255))
+PAINT_RGB, PAINT_SP_RGB = (253, 231, 9), (56, 255, 255)
 FILL_OVERLAP = 0.75
 # 2.05 (user 2026-11-10: "the notes are kind of blurred when they're played in WOR original"; mock_minor_v1 F): the
 # fill covers the top and bottom walls and FILL_SPILL beyond them, its top and bottom edges soft (FILL_TEX fades over
@@ -1840,15 +1772,19 @@ FILL_OVERLAP_Y = 2.6 + FILL_SPILL                      # 2.07: 2.05's (its NOTE_
 SPK_SRC_TEX = 'WoR_HUD_vspk_src'
 SPK_TEX = ['WoR_HUD_vspk_l', 'WoR_HUD_vspk_m', 'WoR_HUD_vspk_r', 'WoR_HUD_vspk_f']
 SPK_POOL = 12
-SPK_H, SPK_CAP, SPK_TOP_MIN, SPK_GAP = 11.0, 4.5, 32.0, 8.0     # canvas units (WoR f0240: base 41, top 32, 11 high)
-SPK_LINE_TOP = 133.0                         # root y of bottom_outline_middle (OUTLINE_TEX: bright row 2.5 units down)
+# 2.12 (9.): bumps touch (no line between them), caps 6.6, 10.9 high (2.01: 11.0, 4.5, gap 8.0)
+SPK_H, SPK_CAP, SPK_TOP_MIN, SPK_GAP = 10.9, 6.6, 32.0, 0.0     # canvas units (WoR f0240: base 41, top 32, 11 high)
+# root y of bottom_outline_middle (OUTLINE_TEX: bright row 2.5 units down), with the 2.12 line move
+SPK_LINE_TOP = 133.0 + LINE_DY['bottom']
 SPK_PIECE_Y, SPK_PIECE_H = SPK_LINE_TOP - 15.0, 32.0             # the pieces' top (root y) and height
 SPK_MARGIN = 2.0                             # flat base line left of a left cap (right of a right cap) in its piece
-SPK_CAP_W = 8.0                              # cap piece width: margin + cap + 1.5 of flat top
+SPK_CAP_W = SPK_MARGIN + SPK_CAP + 1.5       # cap piece width: margin + cap + 1.5 of flat top
 SPK_PX = 4                                   # texels per canvas unit
-SPK_FILL_H = 16.0                            # fill sprite height (bar 5.5 units + its glow), centred SPK_FILL_DY below the bright row
-SPK_FILL_DY = 0.25
-SPK_FILL_RGB, SPK_FILL_SP_RGB = NOTE_RGB, (40, 220, 255)
+# the fill: the sung bar 6.9 tall (SPK_FILL_BAR) centred 0.5 above the line's bright row, soft (sigma 0.9), from 3
+# units inside the flat top; WoR's yellow / star power cyan (2.12, 9.). SPK_FILL_H: the sprite's height (bar + glow)
+SPK_FILL_BAR, SPK_FILL_SIGMA, SPK_FILL_IN = 6.9, 0.9, 3.0
+SPK_FILL_H, SPK_FILL_DY = 14.0, -0.5
+SPK_FILL_RGB, SPK_FILL_SP_RGB = (247, 236, 34), (18, 201, 212)
 
 # ------------------------------------------------------------------------------------------------------------- 2.12
 # mock_vocal_wor_v3 (user 2026-11-29: "take into account the WOR full band gameplay ... it needs to be as accurate as
@@ -1859,7 +1795,7 @@ SPK_FILL_RGB, SPK_FILL_SP_RGB = NOTE_RGB, (40, 220, 255)
 V3_CAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'vocal_wor_v3.npz')
 CANVAS_Y0 = 29.59
 PITCH_Y0 = CANVAS_Y0 + 48.0
-LINE_DY = {'top': 3.1, 'bottom': 2.1}         # 1. the lines (fit of the whole rail profile), the arrowheads with them
+# 1. the lines moved down: LINE_DY (with NOW_BOX near the top)
 PANEL_D = (0.9, 4.0)                          # 2. the meter panel (box, lamps, xN, phrase box, SP tube): right, down
 DIV_K = 0.2                                   # 3. the dividers' grey x DIV_K (WoR ~13 against our 66)
 # 4. arrowheads: WoR's white part 6.0 wide x 7.0 tall (x SPIKE_K, the mock's calibration of our texture's box), its
@@ -1881,35 +1817,28 @@ SPIKE_PX = 8                                  # texels a unit while drawing
 # 2.13: run 020422 (1v) measured the top arrow 0.7 and the bottom 0.35 units higher than WoR from their lines (the
 # game draws sprites ~0.7 higher than the mock model): top 62.75 -> 63.45, bottom 157.0 -> 157.35.
 SPIKE_NEEDLE = dict(s=0.95, shadow_k=3.0, top={'down': 63.45, 'up': 157.35}, dx={'down': -0.2, 'up': 0.55})
-NOW_BOX = (NOW_BOX[0], NOW_BOX[1] + LINE_DY['top'], NOW_BOX[2], NOW_BOX[3] + LINE_DY['bottom'] - LINE_DY['top'])
-# 5. the green line's glow one-sided (NOW_G_HALO_PROF + WoR's glow minus 2.11's, by signed distance; out of the core)
-NOW_G_HALO_W = 56.0
+# 5. the green line's glow one-sided (NOW_G_HALO_PROF + WoR's glow minus 2.11's, by signed distance; out of the core;
+# NOW_G_HALO_W near the top)
 # 6. notes: WoR's measured cross-section (V) and end walls (Hw, as WoR: user "As WoR"); the game draws the sprite
 # NOTE_QK x the 17-row tube's 32/17 (calibrated on the 2.11 run)
 NOTE_QK = 1.15
 NOTE_END_HPEAK, NOTE_WALL_DX = 0.99, 0.9
-# 7. the sung fill: WoR's core colour, its edges falling as WoR's (a grey factor by the texel's alpha, so the star
-# power cyan keeps its hue)
-PAINT_RGB = (253, 231, 9)
-# 8. the phrase-end bars (vocals_create_phrase_marker: white, rgba 110,110,110,160): grey 73 (45 over a dark venue),
-# set by the plugin (kPhraseMarkRgba; a script swap of vocals_create_phrase_marker stopped the game at the song's start)
-PHRASE_MARK_RGBA = (73, 73, 73, 160)
-# 9. spoken: bumps touch (no line between them), caps 6.6, 10.9 high; the sung bar 6.9 tall centred 0.5 above the
-# line's bright row, soft (sigma 0.9), from 3 units inside the flat top; WoR's yellow / star power cyan
-SPK_H, SPK_CAP, SPK_GAP = 10.9, 6.6, 0.0
-SPK_LINE_TOP += LINE_DY['bottom']
-SPK_PIECE_Y = SPK_LINE_TOP - 15.0
-SPK_CAP_W = SPK_MARGIN + SPK_CAP + 1.5
-SPK_FILL_BAR, SPK_FILL_SIGMA, SPK_FILL_IN = 6.9, 0.9, 3.0
-SPK_FILL_H, SPK_FILL_DY = 14.0, -0.5
-SPK_FILL_RGB, SPK_FILL_SP_RGB = (247, 236, 34), (18, 201, 212)
+# 7. the sung fill: WoR's core colour (PAINT_RGB, with the 2.08 fill above)
+# 8. the phrase-end bars (vocals_create_phrase_marker: white, rgba 110,110,110,160), set by the plugin
+# (kPhraseMarkRgba; a script swap of vocals_create_phrase_marker stopped the game at the song's start): PHRASE_MARK_RGBA
+# in the 2.16 block (4.6; 2.12: grey 73)
+# 9. spoken: the SPK_* values with the 2.01 spoken notes above
 # 10. star power: WoR's top glow (aqua-white, Tv x Ex) and the glow under the lyrics (Lv x El), each a sprite short of
 # the canvas's full width (the ultrawide add-on stretches full-width sprites over the whole screen: 2.11's never faded
 # inside the 16:9 area); the blue fill +9 (WoR +8..14 over a dark venue; 2.11 +41)
-SP_GLOW_BOX = (386.0, 38.0, 1272.0, 102.0)        # canvas x0, y0, x1, y1 (WoR: nothing left of the panel's edge, x 388)
+SP_GLOW_BOX_212 = (386.0, 38.0, 1272.0, 102.0)    # canvas x0, y0, x1, y1 (WoR: nothing left of the panel's edge, x 388)
+# 2.19b (user 2026-12-02: "the star power blur on top of the vocal highway should spread behind the meters too, so it is
+# perfectly centered/mirrorred"; mock_top_glow_mirror_v1 approved): the whole strip, symmetric about the centre, behind
+# the meter panel; SP_GLOW_REF_EXT = the mock's screen (2560x1080: 213.3 canvas units each side of 16:9)
+SP_GLOW_BOX = (0.0, 38.0, 1280.0, 102.0)
+SP_GLOW_REF_EXT = (2560.0 / 1080.0 * 720.0 - 1280.0) / 2.0
 SP_LOW_TEX = 'WoR_HUD_vsp_glow2'
 SP_LOW_BOX = (96.0, 198.0, 1264.0, 230.0)
-SP_BG_RGB = (0, 0, 14)
 SP_BG_BOX = (0.0, 34.0 + LINE_DY['top'], 1280.0, 104.0 + LINE_DY['bottom'] - LINE_DY['top'])   # root (x from the canvas)
 
 # ------------------------------------------------------------------------------------------------------------- 2.16
@@ -1921,47 +1850,32 @@ DRAW_DY = 0.7
 # drew 10.1 x 40 / 64 = 6.3 units wide and the 16 x 56 fill 12.25 tall, 0.9 high. Now the caps are SPK_POT wide (art
 # left, the rest clear) and the fill SPK_POT tall (art centred); the desc dims grow so the art keeps its size and place
 SPK_POT = 64
-# 4.1: WoR's vocalist-only star power glow is saturated cyan (2.12's mint came from frames where the guitarists were in
-# star power too); the same shapes, the glow under the lyrics 1.24x as strong
-SP_GLOW_RGB, SP_GLOW_GAIN = (43, 255, 250), {'top': 1.0, 'low': 1.24}
+# 4.1: WoR's saturated cyan star power glow: SP_GLOW_RGB / SP_GLOW_GAIN near the top
 # 4.3: the green now line's glow vs WoR's by signed distance (units, negative = trailing): its green over the strip
 # (G over max(R, B)) x NOW_GAIN, no red or blue within NOW_CORE_HW of the line; the bolt pure green, 1.18x (2.12's
 # colours kept: the halo is refitted on 2.12's line)
 NOW_GAIN = ((-16, 1.0), (-14, 1.45), (-12, 1.53), (-9, 1.75), (-6, 1.63), (-4, 1.57), (-1.5, 1.18), (1.5, 1.18),
             (2, 2.8), (3, 2.8), (4, 2.3), (6, 1.6), (8, 1.0))
-NOW_CORE_HW, NOW_BOLT_K = 1.5, 1.18
-NOW_GLOW_212, NOW_CORE_212 = NOW_GLOW, NOW_CORE
-NOW_GLOW, NOW_CORE = (0, round(NOW_GLOW[1] * NOW_BOLT_K), 0), (0, round(NOW_CORE[1] * NOW_BOLT_K), 0)
+NOW_CORE_HW = 1.5                    # (the bolt: NOW_GLOW / NOW_CORE x NOW_BOLT_K, near the top)
 # 4.4: the strip under the top line as WoR's: transmission BG_T_TOP at the line easing to 1 - HIGHWAY_BG_ALPHA over
 # BG_T_RUN units from canvas y BG_T_Y (t = flat + (top - flat) (1 - dy / run)^1.5; bG becomes a black gradient
 # texture); no shadow under the top line (its own outline texture, rows OUTLINE_SHADOW clear). 4.5: both lines' bright
 # rows (OUTLINE_LINE, WoR's outline.png rows 1..6) x LINE_K
 BG_TEX, BG_T_TOP, BG_T_RUN, BG_T_Y = 'WoR_HUD_v_bg', 0.64, 13.0, 68.5
 OUTLINE_TOP_TEX, OUTLINE_LINE, OUTLINE_SHADOW, LINE_K = 'WoR_HUD_v_outline_top', (0, 7), (7, 16), 0.83
-# 4.12 / 4.13: the lyric colours: set with LYRIC_RGBA near the top (2.16a; SCRIPTS reads them at import)
-assert LYRIC_RGBA['upcoming'] == (243, 239, 224, 255) and LYRIC_RGBA['sung'] == (95, 81, 220, 255)
+# 4.12 / 4.13: the lyric colours: LYRIC_RGBA near the top (SCRIPTS reads them at import)
 # 4.14: the lyric band shaded as WoR's: LYRIC_BAND_SHADE[0] over its top rows easing to [1] by row [2] + [3], a soft
-# bottom (LYRIC_BAND_SOFT x the last opacity, a row each); 34 units tall (2.15: 32), its top where it was. The shading
-# rides in the texture, the sprite at alpha 1
-LYRIC_BAND_Y, LYRIC_BAND_H, LYRIC_BAND_A = LYRIC_BAND_Y + 1.0, 34.0, 1.0
+# bottom (LYRIC_BAND_SOFT x the last opacity, a row each); its size and place with LYRIC_BAND_Y near the top
 LYRIC_BAND_SHADE, LYRIC_BAND_SOFT = (0.89, 0.8, 172, 10.0), (0.75, 0.5, 0.25, 0.1)
-# 4.15: the meter box's left rim MB_DX further left (WoR 136.0, ours 141.3); the meter's red lamp drawn longer to meet
-# it, its right end (the meter art's first separator, texel column MB_SEP_U) fixed. 4.16: the stripe in WoR's darker
-# blue (x (64,71,121) / (79,98,157)), the star power multipliers' "x" grey-white (x (0.88, 1, 0.93) on its green),
-# the grade words 0.9 tall (WoR's EXCELLENT 18 rows, ours 20)
-MB_DX, MB_SEP_U = -5.3, 48.5
-BACKING = (BACKING[0] + MB_DX,) + BACKING[1:]
-STRIPE = (STRIPE[0] + MB_DX,) + STRIPE[1:]
-FRAME_BLUE = (62, 69, 118)
-MULT_STYLE['sp'] = ((207, 235, 219),) + MULT_STYLE['sp'][1:]
-WORD_H = 18.0
+# 4.15 / 4.16: the meter box's rim (MB_DX), the stripe's blue (FRAME_BLUE), the star power x (MULT_STYLE['sp']) and the
+# grade words' height (WORD_H): near the top
 # 4.6: the phrase-end bars as WoR's: grey PMARK_GREY over a dark venue (the DE's alpha 160 kept), no cap above the top
 # line, a hard start at drawn row PMARK_ROWS[0], full to [1], linear to 0 at [2] (the mock: 57 (165 - y) / 6 on pixel
 # rows 72..164). The DE's bar (vocals_create_phrase_marker: a child of note_scale, 7 x (30 + its 75) units, its top 15
 # above note_scale's: root PMARK_ROOT[0], PMARK_ROOT[1] long, in every layout; measured top edge at drawn row 62.0 in
 # run 023418 = root 33.1) keeps its place and size: the plugin gives it PMARK_TEX, whose alpha cuts it to WoR's rows
 PMARK_GREY = 57.0
-PHRASE_MARK_RGBA = (round(PMARK_GREY * 255 / 160),) * 3 + (160,)
+PHRASE_MARK_RGBA = (round(PMARK_GREY * 255 / 160),) * 3 + (160,)    # the plugin's kPhraseMarkRgba
 PMARK_ROWS = (72.0, 159.5, 165.5)
 PMARK_ROOT = (48.0 - 15.0, 30.0 + 75.0)
 PMARK_TEX = 'WoR_HUD_v_pmark'
@@ -2131,11 +2045,6 @@ def _box_blur(n, length, pad, sigma):
     return 0.5 * (erf((x - pad) / r) - erf((x - pad - length) / r))
 
 
-def fill_mid(i):
-    """band i's middle length (canvas units)"""
-    return FILL_BANDS[i] * 2 ** 0.25
-
-
 def _fill_tex(i):
     """1.94: the plugin's sung-note fill: white (tinted to the outline's colour). 2.08: the stretch's box blurred
     FILL_BLUR units on all four edges, for band i's middle length; the sprite spans the box + FILL_PAD each side (the
@@ -2230,6 +2139,11 @@ def _now_ghalo():
     core = np.abs(d) < NOW_CORE_HW
     tgt[:, 0], tgt[:, 2] = np.where(core, 0.0, halo[:, 0]), np.where(core, 0.0, halo[:, 2])
     new = np.clip(tgt - b_new, 0, None)
+    # 2.20a (user 2026-12-03: "you didnt fix the blur on the left ot the green vocal strike line"; mock_nowline_blur_v1
+    # A, approved "Build A"): the trailing side (d < 0) = the mirror of the leading side, no haze left of the line.
+    # The columns are symmetric about d = 0 (column i <-> w - 1 - i)
+    left = d < 0
+    new[left] = new[::-1][left]
     al = np.clip(new.max(1) / 255.0, 0, 1)
     rgb = np.where(al[:, None] > 1e-4, new / np.maximum(al[:, None], 1e-4), 0).clip(0, 255)
     row = np.concatenate([rgb, al[:, None] * 255], 1)
@@ -2397,21 +2311,6 @@ def _spk_fill():
     del y
     im = Image.fromarray(np.dstack([col, col, col, al]).round().clip(0, 255).astype(np.uint8), 'RGBA')
     return _pad_pot(im, h=SPK_POT)                       # 2.16: 56 -> 64 tall, centred (spk_dims)
-
-
-def _spk_fill_211():
-    """(2.11) The sung part of a spoken bump: a white bar 5.5 units tall (tinted by the plugin) with a soft glow above and
-    below, SPK_FILL_H tall, uniform across (the plugin stretches it)"""
-    import numpy as np
-    H = int(SPK_FILL_H * SPK_PX)
-    y = (np.arange(H) + 0.5) / SPK_PX - SPK_FILL_H / 2       # units from the centre
-    core = np.clip((2.75 - np.abs(y)) * SPK_PX / 1.5, 0, 1)
-    glow = 0.28 * np.exp(-np.maximum(np.abs(y) - 2.75, 0) ** 2 / (2 * 1.0 ** 2))
-    a = np.maximum(core, glow)
-    v = 255 * (0.82 + 0.18 * np.clip(1 - np.abs(y) / 2.0, 0, 1))
-    col = np.repeat(v[:, None], 16, 1)
-    al = np.repeat((a * 255)[:, None], 16, 1)
-    return Image.fromarray(np.dstack([col, col, col, al]).astype(np.uint8), 'RGBA')
 
 
 def _panel_in_v1(d, dy):

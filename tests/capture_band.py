@@ -13,6 +13,7 @@ import argparse, glob, os, shutil, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ingame_smoke as H  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 # line-up -> the layout the DE picks for it (docs/research/de_layouts.md, update_hud_layout)
 LINEUPS = {
@@ -145,7 +146,7 @@ def run(name, parts, a, out):
         # the DE's own AutoLaunch only runs for WTDE developers (WTDE_IsUser); [WoR_HUD] TestAutoLaunch=1 makes the
         # mod's title screen run the same AutoLaunch setup (build.py TEST_AUTOLAUNCH_SCRIPT, plugin 1.42)
         sets = [('WoR_HUD', 'TestAutoLaunch', '1'), ('AutoLaunch', 'Song', a.song), ('AutoLaunch', 'Players', str(len(parts))),
-                ('AutoLaunch', 'Venue', VENUE), ('AutoLaunch', 'HideHUD', '0'), ('Graphics', 'HUDTheme', 'ghwor'),
+                ('AutoLaunch', 'Venue', a.venue or VENUE), ('AutoLaunch', 'HideHUD', '0'), ('Graphics', 'HUDTheme', 'ghwor'),
                 ('AutoLaunch', 'GameMode', MODES.get(name, 'not_defined'))]
         for i, p in enumerate(parts):
             sfx = '' if i == 0 else str(i + 1)
@@ -174,6 +175,10 @@ def run(name, parts, a, out):
         sound = getattr(a, 'sound', False)
         if not sound:
             sets.append(('Audio', 'MuteStreams', '1'))
+        # --intro STYLE (user 2026-12-03: "use GH5 song intro theme"): the DE's Song Intro option ([Graphics]
+        # SongIntroStyle: ghwt ghshits ghm ghvh gh5 ghwor bh auto gh3 gh3_left wtde) for the run only
+        if getattr(a, 'intro', ''):
+            sets.append(('Graphics', 'SongIntroStyle', a.intro))
         for sec, k, v in sets:
             t = H.set_ini(t, sec, k, v)
         open(H.INI, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(t)
@@ -327,11 +332,31 @@ def fullscreen_app():
     return ''
 
 
+def dev_build_installed():
+    """'' when the installed mod and plugin carry the test harness (build.py --dev --install, plugin build.bat dev),
+    else what is missing. Release builds boot to the title screen: the run would never start."""
+    import struct
+    from gen_plugin_names import qbkey
+    missing = []
+    qb = os.path.join(H.GAME, 'DATA', 'MODS', 'WoR_HUD', 'WoR_HUD.qb.xen')
+    data = open(qb, 'rb').read() if os.path.exists(qb) else b''
+    # a script's name is its section header's checksum (big-endian in the .qb.xen)
+    if not all(struct.pack('>I', qbkey(n)) in data for n in ('WoR_HUD_test_autolaunch', 'WoR_HUD_ui_create_boot_iis')):
+        missing.append('the mod\'s test scripts (python build.py --dev --install)')
+    asi = os.path.join(H.GAME, 'wor_hud_fixes.asi')
+    if not (os.path.exists(asi) and b'TestAutoLaunch' in open(asi, 'rb').read()):
+        missing.append('the plugin\'s test harness (plugin\\build.bat dev, then copy the .asi)')
+    return ' and '.join(missing)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lineup', default='3g1v', choices=sorted(LINEUPS))
     ap.add_argument('--res', default='')                 # WxH for the run only (e.g. 2560x1080)
     ap.add_argument('--song', default='ontheroadagain')   # on-disc, short (user 2026-10-22); MODS songs load no notes via AutoLaunch
+    # 2026-12-03 (user: the showcase's vocal run "on infernall hall"): a venue zone other than VENUE for this run only
+    # (tb venuelist names, e.g. z_houseband = Infernal Hall, z_hell = Lou's Inferno)
+    ap.add_argument('--venue', default='')
     ap.add_argument('--wait', type=int, default=150)
     ap.add_argument('--frames', type=int, default=5)
     ap.add_argument('--until', type=int, default=0)     # seconds after the launch to close the game (0 = SHOT_UNTIL)
@@ -344,6 +369,8 @@ def main():
     ap.add_argument('--from', dest='shot_from', type=int, default=0)   # seconds after the launch for the first frame (0 = SHOT_FROM)
     ap.add_argument('--video', action='store_true')      # 30 fps screen video from the gameplay marker (or SHOT_FROM)
     ap.add_argument('--sound', action='store_true')      # the game's sound on (default: muted, user 2026-11-07)
+    ap.add_argument('--intro', default='', choices=['', 'ghwt', 'ghshits', 'ghm', 'ghvh', 'gh5', 'ghwor', 'bh', 'auto',
+                                                    'gh3', 'gh3_left', 'wtde'])   # [Graphics] SongIntroStyle for the run
     a = ap.parse_args()
     done = os.path.join(H.OUT, 'capture_band.done')
     if os.path.exists(done):
@@ -351,6 +378,10 @@ def main():
         return 2
     if H.game_running():
         print('REFUSED: the game is already running; close it first.')
+        return 2
+    missing = dev_build_installed()
+    if missing:
+        print(f'REFUSED: the installed build has no test harness: {missing}.')
         return 2
     fs = fullscreen_app()
     if fs:

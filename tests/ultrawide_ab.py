@@ -10,7 +10,7 @@ view is smaller by that factor (+-4%). It also writes a side-by-side image per f
 
 Usage:  python tests\\ultrawide_ab.py [--lineup 1g] [--until 112]      (asks nothing: only run it after the user's OK)
 """
-import argparse, glob, os, shutil, sys, time
+import argparse, glob, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import capture_band as C  # noqa: E402

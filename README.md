@@ -2,7 +2,7 @@
 
 By WitchDoctoR.
 
-A data-only HUD theme for *Guitar Hero World Tour: Definitive Edition* that rebuilds the Guitar Hero 5 /
+A HUD theme for *Guitar Hero World Tour: Definitive Edition* (a DE mod plus a small ASI plugin) that rebuilds the Guitar Hero 5 /
 Warriors of Rock gameplay HUD from the games' own art: rock meter and star power tubes on the WoR highway border,
 the score / star / note-streak panel, the multiplier badge and soft HUD shadows. It adds
 "Guitar Hero: Warriors of Rock" to the DE's HUD Theme options; nothing in the game is overwritten.
@@ -23,7 +23,7 @@ the zip's optional folder.
 |---|---|---|
 | HUD theme | `DATA\MODS\WoR_HUD\`, `DATA\PAK\hud_ghwor.pak.xen`, `DATA\PAK\gems_ghwor_hud.pak.xen` | HUD Theme = Warriors of Rock (no in-play messages, darker highway metal); the WoR border needs Gem Theme = WoR |
 | HUD fixes | `dinput8.dll` (Ultimate ASI Loader), `wor_hud_fixes.asi` | star power look, rock needle, score commas, multiplayer / battle pieces, WoR menus / popups / pause / YOU ROCK, crash fixes |
-| Ultrawide Fix 1.2 | `ghwtde_ultrawide.asi`, `ghwtde_ultrawide.ini` | [GHWT:DE Ultrawide Fix](https://github.com/jgoa156/ghwtde-ultrawide-fix): 16:9 vertical FOV for the 3D view, HUD and menus as a centred 16:9 picture; nothing at 16:9 |
+| Ultrawide Fix | `ghwtde_ultrawide.asi`, `ghwtde_ultrawide.ini` | [GHWT:DE Ultrawide Fix](https://github.com/jgoa156/ghwtde-ultrawide-fix): 16:9 vertical FOV for the 3D view, HUD and menus as a centred 16:9 picture; nothing at 16:9 |
 | Optional - ReShade (WoR shaders) | `d3d9.dll`, `ReShade.ini`, `GHWoRHudModPreset.ini`, `reshade-shaders\`, `ghwt_bgfx.addon32` | ReShade 6.8.0 + the WoR preset; the add-on keeps effects off the HUD |
 
 ## Building
@@ -36,9 +36,14 @@ lists (`GAME`, `GAME_CONFIG`, `GH_TOOLS`, `WOR_EXTRACT`, `DE_EXTRACT`, `GH5_VIDE
 ```
 python build.py              # build/WoR_HUD
 python build.py --install    # copy into the game folder
-python build.py --package    # dist/GH5-WoR_HUD_<version>.zip
+python build.py --package    # dist/GH5-WoR_HUD_<version>.zip (refuses a dev build)
+python build.py --dev        # + the test harness scripts (tests/capture_band.py needs them)
+plugin\build.bat             # plugin/build/wor_hud_fixes.asi (plugin\build.bat dev: + the test harness)
 python tests/run_offline.py  # offline checks (never launches the game)
 ```
+
+Versions: the zip's is `VERSION` in `build.py`; the plugin's is `plugin/src/version.h` (the first line of
+`wor_hud_fixes.log`); the Ultrawide Fix's is its own `src/version.h`. `docs/MODLOG.md` has what each changed.
 
 The add-on is built separately with `addon\build.bat` (Visual Studio C++ x86 tools; ReShade and Dear ImGui
 sources in `addon\deps`, see `addon/README.md`).

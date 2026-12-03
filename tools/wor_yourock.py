@@ -142,7 +142,7 @@ YR_GUARD = (
 def you_rock_sound(out_dir):
     """WoR's three YOU ROCK layers (Xbox FSB4 XMA in ZONES global_sfx) mixed to stereo, as the DE's sound format: a
     44.1 kHz stereo 320 kb/s MP3 named <sound>.wav.xen (pak entry = checksum of the name, registered by LoadSound)."""
-    import wor_menu_music as mm
+    import wor_audio as mm
     work = tempfile.mkdtemp(prefix='woryrsnd_')
     pcm = []
     for n in YR_SOUND_SRC:

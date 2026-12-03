@@ -1,4 +1,479 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~23:00 local, branch fix/vocal-fill-inside-note, **2.19 run on Deadbolt (runs 225211 3g1v + 225326 1v, 30 s, muted, clean): the vocal clock hook never ran (GHWTDE.dll owns the vtable slot it hangs off). Plugin 2.19a takes the slot instead: built + installed (670da0b5), NOT run yet. Next: with the user's go-ahead, the same two runs on 2.19a, then read the clock lines (0.0-new9 "Watch")**. 2.19's needle / swell / burst / YOU ROCK not yet checked on frames)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-03 ~02:00 local, branch fix/vocal-fill-inside-note, HUD 2.20a (plugin 2.20) + Ultrawide Fix 1.3 WIP; read "START HERE (2026-12-03)" first)
+
+## START HERE (2026-12-03)
+
+This section is the whole current state. Below it: the dated session log (0.0-new13, newest, down to 0.0b), then
+sections 0-7 (the 2026-12-02 base: rules in 1, build and run in 2, footage and code in 3, the WoR polish list in 4,
+method in 7), then HISTORY. Where anything below disagrees with this section, this section wins. Units: canvas units
+(u) = the HUD's 1280x720 canvas = 1.5 px of our 2560x1080 frames. Paths without a drive letter are under
+`E:\Dev\ghwt\ghwt-wor-hud`.
+
+### S.1 Code
+
+- **HUD repo** `E:\Dev\ghwt\ghwt-wor-hud`, branch `fix/vocal-fill-inside-note`: 2.19b + 2.20 + 2.20a + 2.21 + 2.22
+  (+ `capture_band.py --intro` / `--venue`) committed in one commit after `c150265` (2.19a) and the branch PUSHED to
+  `origin/fix/vocal-fill-inside-note` with the 24 commits before it (user 2026-12-03: "commit, push, then to the
+  vocal bohemian run again"). Contents: 2.19b (mirrored top glow, vocal lag frozen at +375 ms: 0.0-new11), 2.20 (code
+  review phases A + B: 0.0-new13), 2.20a (the green now line's glow symmetric: S.5 item 2), 2.21 (3-highway border
+  lean: S.5 item 7), 2.22 (vocal SP star only while singing: S.5 item 8). Not merged to `main`.
+- **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 (the vocal highways' "wide" mode) committed locally
+  as `1f11c89` (WIP, not pushed, not released). Review phases A + B uncommitted (`src\version.h`, `src\dev_dump.inl`,
+  `build.bat`, `package.py`, `src\ghwtde_ultrawide.cpp`).
+- **What 2.20 is:** 2.19b's HUD with the review's phase A + B clean-up. Behaviour changes are small: the stale
+  `kSites` checks and the diagnostics hook are gone, `hide_feathers()` replaces the feather placement, the glow cap's
+  alpha is 0 when hidden, and the test harness is dev-only (next bullet). The Python side (37 folded constants, 23 dead
+  functions, `wor_menu_music.py` -> `wor_audio.py`) builds byte-identical output (proof in S.6).
+- **Dev / release split (new in 2.20; every in-game test needs the dev builds):**
+  - `python build.py --dev` adds the test scripts to the QB (`WoR_HUD_test_autolaunch`, `WoR_HUD_ui_create_boot_iis`,
+    the star power / karaoke / bulb test hooks). `python build.py --package` refuses a dev build.
+  - `plugin\build.bat dev` compiles with `/DWOR_DEV` (the boot-screen swap and the `wor_hud_gameplay.flag` marker the
+    harness times frames by). The packager refuses a dev `.asi`.
+  - Ultrawide `build.bat dev` compiles with `/DUW_DEV` (element catalog, `DumpFrames`; release 188,416 B).
+  - `tests\capture_band.py` refuses to launch unless the installed QB and plugin are dev builds
+    (`dev_build_installed()`).
+  - **Before a release:** rebuild both without `dev`, then package.
+
+### S.2 Installed now
+
+**2.20a dev build (plugin 2.20 dev) + Ultrawide 1.3 release.** 2.20 installed 2026-12-03 ~00:42 with the game closed
+(`python build.py --dev --install`, `gen_plugin_names` (names.h unchanged), `plugin\build.bat dev`, Ultrawide
+`build.bat`, both .asi copied). 2.20a ~01:00: `python build.py --dev --install` only (names.h unchanged, so the plugin
+stays). Installed = built by sha1:
+
+| File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Note |
+|---|---|---|
+| `wor_hud_fixes.asi` (2.20 dev, 193,536 B) | b78df007 | 2.19b was 77a56047 |
+| `ghwtde_ultrawide.asi` (1.3 release, 188,416 B) | 1188f009 | was 72d51aa5 (the 2026-12-02 00:15 build, before the review) |
+| `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (995,572 B) | 5aed88f0 | **= 2.19b's**: the dev QB is byte-identical, as the review proof says |
+| `DATA\PAK\hud_ghwor.pak.xen` (4,145,152 B) | 1828e1f9 | **2.20a**: the symmetric green now-line glow `WoR_HUD_vnow_ghalo`; 2.20 / 2.19b was f3c829c3 |
+| `DATA\PAK\wor_hud_ui.pak.xen` | 503553e2 | = 2.19b's |
+| `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | = 2.19b's |
+
+The .asi hashes change on every rebuild (the linker's timestamp), so compare built vs installed, not against older
+notes. A release install needs `python build.py --install` and `plugin\build.bat` without `dev`.
+
+### S.3 Verified in game, and not
+
+- 2.19b: runs 233433 (3g1v) and 233604 (1v), 30 s each on Deadbolt (0.0-new13): the mirrored top glow, "lag +375 ms".
+  These are the comparison base for 2.20.
+- 2.20: run `band-20261203-004226` (3g1v, Deadbolt, full-song command, `--intro gh5 --video`; S.4). It boots, the
+  log's first line is "wor_hud_fixes 2.20 dev (GH5 / WoR HUD; test harness on)", the GH5 song intro shows, and frames
+  t039..t059 look like 2.19b's. The window was closed at ~T+69, so the song's end was not reached.
+- 2.20a (the green now line's glow symmetric, S.5 item 2): built = installed (S.2), only `hud_ghwor.pak.xen`
+  changed, `python tests\run_offline.py` 25 / 25. **Seen in run `band-20261203-010635`** (the final test, `--sound`;
+  S.4): green over max(R, B) left of the line on t048, 2.20 (run 004226 t043) -> 2.20a: −10 u 45 -> −5, −6 u 74 -> 2,
+  −4 u 92 -> 20; the right side as before. The haze is gone.
+- Not yet seen: YOU ROCK playing only WoR's sound (needs a run that reaches the song's end), the native star burst
+  (a 0.5 s effect between 5 s frames: use `--video` or `--every 1`), the needle and no-swell look on frames
+  (0.0-new9), 2.16d (no live test, user's call).
+
+### S.4 This session (2026-12-03)
+
+- User: "another session proceeded, while writing latest handoff it got cut short cause credits ended, pick it up and
+  finish it". The other session (asked "update handoff so we can continue in another session") had copied its review
+  proof files out of its scratchpad to `tests\results\review-2026-12\` (S.6) and stopped. This START HERE finishes it.
+- User: "if the build is already [done], I'd like to do a full run, full band, of deadbolt thrice, except I need you
+  to use GH5 song intro theme". "Deadbolt thrice" = the song Deadbolt by Thrice (the v1 final-test song, 0.0-new5), so
+  one run, not three.
+  - The song intro style is the DE's Graphics option `SongIntroStyle` (the user's INI has `ghwor`; values from the
+    DE's options menu: ghwt, ghshits, ghm, ghvh, gh5, ghwor, bh, auto, gh3, gh3_left, wtde).
+  - `tests\capture_band.py --intro gh5` sets it for the run only (the INI is restored afterwards, like `--res`).
+  - The intro shows before the first notes, and `--play` frames start 11 s after the gameplay marker, so the run
+    adds `--video` (30 fps from the marker).
+  - Run `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-004226\`:
+    `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --song deadbolt --play 420 --until 480 --every 5
+    --intro gh5 --video` (muted).
+    - Gameplay marker at T+37; the game in front 12 / 12 checks.
+    - `3g1v.mkv` (41 s at 30 fps, from T+27): at 2-4 s the GH5 intro, "Deadbolt / by Thrice, 2002" top left over the
+      venue fly-in; the highways from 6 s; vocals and lyrics from ~25 s.
+    - Frames `3g1v_t039..t059.png`; t064 / t068 are after the close (near-empty).
+    - The game closed at ~T+69, exit code 0: `Handle SDL_QUIT()` at line 18061 of `3g1v_debug.txt` = a window close
+      (Alt+F4 / the X), not a crash. YOU ROCK and the song's end not reached.
+    - Afterwards: "save restored (3 files, verified: True)"; the INI back to sha1 0945ccda3467 (`SongIntroStyle=ghwor`).
+- User: "you didnt fix the blur on the left ot the green vocal strike line" (the "blue" of 0.0-new13 was this blur).
+  Diagnosed and mocked (S.5 item 2). User: "Build A" -> 2.20a: `_now_ghalo()` in `tools\wor_vocals.py` mirrors the
+  glow's leading side onto its trailing side (the texture's 128 columns are symmetric about the line, column i <->
+  127 - i). Checked offline: the new texture's light = mock A's exactly (left minus mirrored right = 0 on every
+  channel). QB / paks only; the plugin is unchanged (still 2.20).
+- User: "Start it" -> the final test, run `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-010635\`:
+  `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --song deadbolt --play 420 --until 480 --every 5
+  --sound` (Song Intro: the user's own, WoR). Gameplay at T+31, foreground 13 / 13, frames t032..t067. The game quit
+  cleanly at T+73 ("Mod handler deinitializing... Thanks for playing!" in `3g1v_debug.txt`, no SDL_QUIT): the user
+  quit it; t073 is their desktop, with Explorer on a new screen recording "2026-12-03 01-06-14.mp4" (not found in
+  `C:\Users\rockb\OneDrive\Videos\` afterwards). Save restored (3 files, verified: True).
+- User, after that run: "jesus christ now you removed the borders on the highways, there's only the second border on
+  the bottom half of the highways now, check it, you'll notice it". **Open (S.5 item 7).**
+
+### S.5 Waiting on the user
+
+1. **Loading ball** (user: "the WOR loading screen sphere isnt exactly aligned to its black circle background"): mock
+   `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_load_wheel_v1.png` (`tools\mock_load_wheel_v1.py`): the ball round,
+   119.3 x 119.3 u, centred on the fitted hole (1013.57, 194.08), r 58.95 (0.0-new13). Approve -> build.
+2. **The blur left of the green vocal strikeline: APPROVED A ("Build A"), built as 2.20a (S.2, S.4), not seen in a
+   run yet.** (user; 0.0-new13 read it as "blue"): the green now line's halo,
+   `WoR_HUD_vnow_ghalo` (`tools\wor_vocals.py`: `_now_ghalo()` from `_now_ghalo_212()`, `NOW_G_HALO_W` 56 u, colour
+   `NOW_G_HALO_RGB` (30,255,5), shaped by `NOW_GAIN` since 2.16 / polish 4.3).
+   - It is one-sided. Its light on our frames by canvas units from the line: −20: 5, −16: 13, −13: 32, −10: 52,
+     −8: 69, −6: 83, −4: 104, −2: 93, 0: 115, +2: 91, +4: 39, +6: 12. So a soft green ramp ~20 u long on the left,
+     about 6 u on the right. It is static (not the bolt's flicker). On WoR's line the haze left of the line is not
+     visible.
+   - Mock `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_nowline_blur_v1.png` (`tools\mock_nowline_blur_v1.py <run dir>
+     <out.png> t039 t059 t043`; columns WoR | ours 2.20 | A | B; Add blend, so the halo's light is subtracted
+     exactly and replaced, rows 105 (half) and 106+):
+     - **A** (recommended): the left side = the mirror of the right (−8: 2, −6: 12, −4: 39, −2: 91). A tight,
+       symmetric glow, no haze.
+     - **B**: the left side halved (−10: 26, −6: 41, −4: 52). Haze still visible, weaker.
+     - WoR's band-video average (rows aligned on the green peak) still leans a little left (−8: 41, −12: 26). That
+       may be the video's compression smear and the sung fills, so the mock's look decides, not the number.
+   - Done: `_now_ghalo()` mirrors d > 0 onto d < 0, `python build.py --dev --install` (the QB / paks only; the plugin
+     doesn't change). Left: a 30 s 3g1v run to see it (ask first); compare with the mock's A column.
+3. **Sung bar vs its outline** +0.45 u vs WoR's +0.2 (2.18, 0.0-new6): `FILL_GLOW_GAIN` 0.27 -> ~0.18 was proposed.
+   2.19 turned the swell off since, so re-measure on a 2.19b+ run before asking again
+   (`tools\mock_note_height_v1.py measure`).
+4. **The user's screen recording of run 121532**: its path, for the precise comparison with
+   `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
+5. **Vocal lag:** frozen at +375 ms in 2.19b (the clock measurement wandered, 0.0-new10). The user hasn't tried it
+   with a mic.
+6. **Commits:** 2.19b + 2.20 + 2.20a (HUD) and the review changes (Ultrawide), locally, when asked. No push.
+7. **"The borders on the highways" (user, after run 010635; S.4): 2.20 changed nothing (2.19b = 2.20a). In the
+   3-highway layout the border slides under the outer-lane notes since 2.08 (11-10, K3). MOCK v1 APPROVED ("Approve,
+   build it"); built as plugin 2.21 + QB. DONE: run 022352 (30 s 3g1v Deadbolt), user: "its fixed".**
+   - Run `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-022352` (log: "band: generate_pos_table wrapped").
+     Border line fits (px, y 600 / 975) vs 2.07 mapped: L+ -0.2 / -0.8, L- -0.2 / +0.4, M+ -0.2 / -0.5, R+ -0.1 /
+     -0.5, R- +0.0 / +0.5; M- matches M+ mirrored within 0.5 (2.07's own M- fit is off: other pieces in the way).
+     2.20a was 14 / 4 off. Left highway's right lane, orange notes' right end - line: +3..+4 px (2.20a +11..+17,
+     mock -4..+4). Sheet: `border_221_check.png` in that run folder.
+   - Checked: the guitar highways' rails (the DE's sidebar with `WoR_HUD_border`, `build.py` ~230) and the side tubes
+     are pixel-identical between 2.19b (run 233433 t040) and 2.20a (run 010635 t038): their difference is black.
+     Proof image `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-010635\border_check.png` (2.19b | 2.20a |
+     difference). Runs back to 11-30 look the same, and so does WoR's band video (a dark rail the full length, the
+     tubes on the bottom half).
+   - What 2.20 changed that could touch drawing: nothing found. The HUD plugin's removed code was behind `#ifdef`s never
+     defined (Fix 9 / 10 / 11, the probe) or diagnostics; its other edits fold constants that were 0 (`cut_drop()`,
+     `kSoftEdge`, `kCapChargeK`, `kCapDX`). The QB and gem paks are byte-identical to 2.19b's. The Ultrawide review
+     build: the catalog / dumps moved under `UW_DEV`, and the FOV thunk now calls through `g_tan_thunk` (3D FOV only).
+   - The user's follow-ups: "look at the difference" (two crops: ours, the left highway at the multiplier, vs WoR's,
+     where a light silver line runs along the highway's edge the whole way past the multiplier); "WOR theme has 2
+     highway borders, the gems need to be aligned too so they don't appear on top of the borders, since the gems DO
+     seem aligned its clear you did remove the border I mentioned".
+   - Measured (per-pixel median of each run's frames with the HUD drawn, middle highway's right edge): the light line
+     along x = 1377 + 0.35 (y - 600) px reads 68 76 70 73 66 62 58 58 59 61 61 63 (y 600..820) in every run from
+     11-30 141649 to tonight's 010635, top of the highway (y ~590) to the strikeline. The edge's layout moved once,
+     between 11-10 and 11-11 (y 500: the tube rim 349 / 377 -> 360 / 383), and the line sits elsewhere in 11-11 /
+     11-26. The DE is the same build in every run (DLL 1.4.3.5, April 11 2026). The INI has no border switch
+     (`GH5_Highway`, `HighwayOpacity=100`, `BlackHighway=0`).
+   - WoR's border texture (`388dd606.png` = `WoR_HUD_border`) has no bright line: a dark gradient peaking at
+     (71,79,84), and our sidebar material is darkened x0.58 (`DARK_K`, since v0.21).
+   - Asked the user which build or run last showed the border right, to bisect from there. User: "2.19b, last
+     night".
+   - 2.19b (run 233433) vs 2.20a (run 010635) at the user's crop (left highway, right edge at the multiplier; their
+     crop of ours is 010635 t048): the same rail band, faint line and streak bars. Image
+     `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-010635\border_219b_vs_220a.png`. A static-pixel map
+     (pixels equal in every gameplay frame: drawn, not venue) shows no rail drawn in 2.19b and missing in 2.20a; it
+     is noisy (5 frames, the highway texture scrolls). Note: 010635's t073 is the user's desktop after the close, and
+     t057 is star power: leave both out of per-run medians / minimums.
+   - User rejected a mock: "why the fuck would you mock it again? WE ALREADY HAD IT WORKING, IT WORKED PRETTY MUCH
+     EVERY SINGLE BUILD PREVIOUS TO THE OPTIMIZATION". No mock.
+   - A min / range over 5 frames (middle highway's right edge, y 680) first looked like "static in 2.19b, not in 2.20".
+     WRONG: frame by frame those pixels are identical in 2.19b, 2.20 and 2.20a (24,30,38 / 38,44,51 / 57,63,67 ...).
+     The range came from notes, flashes and glows crossing them in single frames.
+   - User: "check build screenshots previous to this week if possible, i know it worked". Done, the user's spot (left
+     highway, right edge above the multiplier), clean frames: 11-10 204937 t118, 11-26 015039 t180, 11-30 010626 t096,
+     2.19b 233433 t040, 2.20 004226 t049, 2.20a 010635 t032. Rows y 620 / 660 / 700, x 770..862: the light line
+     (72-78) and the ~10 px dark band beside it (~44 23 36 30 39) are the same in 11-26, 11-30, 2.19b, 2.20 and 2.20a
+     (11-10 has the older, narrower layout, same parts). Images in `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-010635\`:
+     `border_history.png` (8 builds, 10-28 to 2.20a) and `border_edge_zoom.png` (2x zoom).
+   - The user's crop (2.20a t048) has orange notes in the right lane. They cover that band, so only the bottom tube
+     shows. 2.19b t050 (also orange notes there) looks the same: no build insets the notes from the border.
+   - User then sent a single-highway shot of an older build ("observe how the note doesnt appear on top of the border of
+     the highway and there clearly is the border i'm mentioning"). The 1-player layout still looks like that (test
+     11-08 152202 t042: the notes stay inside the band). The issue is the 3-highway layout only.
+   - When it started: 2.08 (2026-11-10, K3 0.945 + SEP3 3.4 in `WoR_HUD_get_highway_pos_and_scale`, mock_vocal_cal_v1
+     A; 0.915 since 2.13). Rightmost orange note pixel per row vs the band's light line, left highway's right lane
+     (px, 2560x1080): 10-28 .. 2.07 the notes reach ~line +0..4; 2.09 / 2.10 / 2.18 / 2.19b / 2.20a ~line +10..17,
+     over the whole ~10 px band. At the strikeline (rings) the gap barely moved (ring edge -> rail peak 22 px in 2.07,
+     16 in 2.19b / 2.20a). Likely cause, NOT verified: the K3 x scale narrows the lane spacing and the border, but the
+     gems' own width doesn't shrink with it. Deadbolt's orange streams put a note at almost every depth, so the band
+     looks gone along the whole length.
+   - Image: `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-010635\border_notes_before_after_208.png` (11-07,
+     2.07, 2.10, 2.19b, 2.20a).
+   - User: "Mock first". Measured on static medians, each highway mapped by its strike rings (centre + lane spacing):
+     notes, rings, strings, SP bars, tubes ALL scale with K3 (orange notes' right edge / width in lane-normalized px
+     equal in 11-07 .. 2.20a). Only the border band doesn't: on all six edges its line sits inward of 2.07's by 14 px
+     at y 600 down to 4 px at y 975, linear in y = the border keeps the K = 1 lean while the highway narrows (pivot
+     below the screen). So the earlier "notes reach +4 -> +11..17 past the line" is the border moving, not the notes.
+   - MOCK `E:\Dev\ghwt\ghwt-wor-hud\docs\mocks\mock_hw3_border_v1.png` (tool `tools\mock_hw3_border_v1.py <out.png>
+     [frame]`): 2.20a run 010635 t048 with each border strip replaced by 2.07's (run 223324 static median, mapped by
+     K = 91.25 / 99.5 about each highway centre 672.75 / 1280.1 / 1887.5 px), today's notes kept on top. Check: in
+     the mock the orange notes end -4..+3 px from the border line (2.07: +0..4); today +8..+17. The 2.07 strip's black
+     gap between the fretboard and the border (nothing drawn there) is shown as the venue in the mock: an
+     assumption, it was black in every K = 1 run (all before the 2.16 venue fix).
+   - User: "Approve, build it". The mechanism: the DE's `generate_pos_table` (name checksum 0x0ebf994a; the decompiled
+     `0x9ca0d975` after the name is NOT the swap key) sets the global arrays `sidebar_angle` / `sidebar_x` /
+     `sidebar_y` [player - 1] (+4 with `debug`) from the UNSCALED highway struct: angle = atan2 x = height y = (hbw -
+     top_w) / 2. `setup_highway` then creates `sidebar_container_left%p` / `right%p` at (sidebar_x, sidebar_y),
+     rot_angle +-sidebar_angle, with the border sprite inside. The engine adds that rotation without shearing it for
+     the parent's x scale (K3), so the lean stays K = 1 while the pivot (below the playline, playline + 0.25 height)
+     is mapped right: the line turns about the pivot = the measured 14 / 4 px.
+   - Built (2.21): QB `WoR_HUD_generate_pos_table` (`tools\wor_battle.py`, after the highway pos wrapper) runs the DE
+     script, then with our theme and `get_num_non_vocals_players_onscreen` = 3 sets `sidebar_angle[pos_index]` again
+     from atan2 x = height y = ((hbw - top_w) / 2) x K3. Plugin: `kScriptSwaps` entry `{ 0x0ebf994a, 0x382c6686,
+     0xefb9c9f6 /* _orig */ }` (`plugin\src\wor_hud_fixes.cpp`), `version.h` 2.21. Offline 25 / 25 pass. Installed
+     dev, game closed: `.asi` sha1 2501924975..., QB sha1 efc8fdbd37... (build = game). Log line to look for:
+     "band: generate_pos_table wrapped (3-highway border lean follows the narrowed highways)".
+   - Not changed: `sidebar_x` / `_y` (positions, the container scale already maps them), the theme offsets, the 1-
+     and 2-highway layouts, the battle highways (`create_battlemode_highway_effects` reads the same array; 2
+     highways, so untouched).
+   - Check in the run: border line vs 2.07 mapped (the mock tool's fit, `lines` print) ~0 on all six edges; outer
+     orange notes end -4..+4 px from the line; the 1-highway look unchanged.
+8. **The vocal SP star only while singing (user 2026-12-03: "the spinning star on vocals with SP on only appear when
+   the player sings, just like the vocal fireball, after this I think we're done, we'll need another 1v capture run
+   to make sure tho"). Built as plugin 2.22 (no mock: a visibility rule). DONE: 1v run 023527 works.**
+   - Run `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-023527` (43 frames, every 1 s; SP in t053..t059 and
+     t082..t088). Sheet `sp_star_sheet.png` there (now line, 2x): the star is out in t055 / t056 / t058 (SP on, no
+     note at the line: before 2.22 it showed there) and in on every sung note (t053, t059, t083, t085, t088); t082 /
+     t086 show it fading ~0.1 s after a note ended (the ~0.25 s fade-out). Log: 12 in / out switches, each with
+     "singing" flipping, and out when star power ended.
+   - Why: the DE's own SP star is one of the SP comet's `base` emitters (`vocals_comet_particle_effects`, the same
+     kind as the fireball's sparks), which the engine runs only while singing; our 2.10 sprite (`WoR_sp_star`,
+     texture `WoR_HUD_vstar_spr`) came in with the star power flag alone. The engine's emitter switch is native
+     (comet setup at 0x470e80 reads `base` / optional `miss`; the per-frame part sits behind the exe's protector:
+     not traced).
+   - Built: `vocal_sp_star()` in `plugin\src\wor_hud_fixes.cpp` (next to `vocal_sp_glow`): alpha target = star power
+     AND `vocal_singing_now()` = the scoring's on-pitch counter (hits [+c808] up in the last 0.06 s, no missed tick
+     since: the fills' rule, read live); in fast (x0.5 a frame), out over ~0.25 s (x0.15), still spinning. Log lines
+     "vocals: SP star in / out (star power, singing, t)". `version.h` 2.22. QB unchanged (sha1 efc8fdbd37...);
+     `.asi` sha1 2f5652fbf8....
+   - Open: the signal is ON PITCH. If WoR's / the DE's fireball also shows while singing off pitch (a real mic), the
+     star would stay out there; the bot sings on pitch, so the run can't tell. Ask the user if it matters.
+   - Run: `python tests\capture_band.py --lineup 1v --res 2560x1080 --song deadbolt --play 60 --every 1
+     --sp-states` (muted; SP states deploy star power every 28 s).
+   - Not committed: 2.19b + 2.20 + 2.20a + 2.21 + 2.22 all sit in the working tree (local commit when asked, no push).
+9. **Showcase runs (user 2026-12-03: "fucking perfect, to showcase the project we're gonna use a full run full band
+   non muted of deadbolt on fjord of sword with GH5 song intro just like that, and then another vocal only run on
+   infernall hall with GHWOR song intro with bohemian rhapsody"; "bohemian needs sound as well btw, the purpose is
+   to show how the game actually behaves").** The user records the screen themselves.
+   - `tests\capture_band.py` got `--venue` (default `VENUE` = z_norway, Fjord of Swords). From the DE's
+     `tb\scripts\guitar\venuelist.qb.xen`: Infernal Hall = `z_houseband` (Lou's Inferno = `z_hell`).
+   - Bohemian Rhapsody: the GH:WoR copy, `DATA\MODS\Guitar Hero_ Warriors of Rock\Main Setlist\Bohemian Rhapsody`,
+     Checksum=BohemianRhapsody (Rock Band 3 also has one, `num44rb3`).
+   - Run 1: `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --song deadbolt --play 420 --until 480
+     --every 5 --sound --intro gh5`.
+   - Run 2: `python tests\capture_band.py --lineup 1v --res 2560x1080 --song BohemianRhapsody --venue z_houseband
+     --play 450 --until 540 --every 5 --sound --intro ghwor`.
+   - Run 1 = `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-024231`: whole song, gameplay at T+39, frames
+     t040..t210 (t195 the outro on stage, t205 black, t210 the desktop), the game quit by itself at T+210 after the
+     song; foreground 40 / 41; save restored.
+   - Run 2 = `E:\Dev\ghwt\ghwt-wor-hud\tests\results\band-20261203-024618`: Infernal Hall loaded, the song started
+     (t052 "Get Ready!", t058 sung notes and fills), then the game shut down cleanly at T+62 ("Mod handler
+     deinitializing... Thanks for playing!", no crash, no SDL_QUIT; t062 is the desktop), 31 s into the song: closed
+     from outside, as in 010635. User: "I closed the game, I'm gonna try again later with Judy so the cutscene is
+     fully comparable". NOT rerun.
+   - For that retry: the INI's `[AutoLaunch]` has no character key (Enabled, HideHUD, SongTime, RawLoad, Players,
+     Venue, Song, Difficulty1-4, Part / Bot per player, GameMode), and the harness boots without the user's save, so
+     it can't pick Judy as it stands; no DE script reading AutoLaunch keys was found in `ghwt-extract`. Either the
+     user plays it by hand, or find the DE's AutoLaunch character setting first.
+
+### S.6 Next steps
+
+1. The strikeline blur (S.5 item 2, built as 2.20a): see it in the final test, the full-song Deadbolt 3g1v run with
+   `--sound` (S.7; ask first). A 30 s 1v run of 2.20a, compared with 233604, can go with it (ask first).
+   (Done: run 010635.) The 3-highway border fix (S.5 item 7, 2.21): done, run 022352, user "its fixed". The vocal
+   SP star only while singing (S.5 item 8, 2.22): done, 1v run 023527. User: "after this I think we're done". Left:
+   the commits (item 6), and the on-pitch question in item 8 if the user tests with a mic.
+2. **Review phases left, for a cheaper model** (user's rule, memory "stop-for-cheaper-model"; all in
+   `E:\Dev\ghwt\ghwt-wor-hud\docs\CODE_REVIEW_2026-12.md`, whose top has a status table):
+   - B8: `tools\` -> `tools\mocks\`, `tools\oneoff\`, `tools\calib\`;
+   - C: the plugin split into modules + `common\ghwt_patch.h`, an Element view, LOG_ONCE, a dispatch table, `map_ui`
+     split;
+   - D: `build.py` stages, the QB scripts into `qb\*.q`, a `wor_vocals` package, hoisted imports, a
+     `gen_plugin_names` table;
+   - E: needs runs on every layout; plan it with the WTDE port.
+   - Also: the rest of the plugin's version-tag comment slimming; delete `ghwtde-ultrawide-fix\deps\`; at the 1.3
+     release, the Ultrawide README.md / README.txt still document Catalog=1 / Ctrl+Shift+U as release features.
+   - **Proof that a refactor changed nothing that ships** (files in `E:\Dev\ghwt\ghwt-wor-hud\tests\results\review-2026-12\`,
+     local only: `tests\results` is gitignored):
+     - `python build.py --dev`, then
+       `python tools\build_hashes.py check E:\Dev\ghwt\ghwt-wor-hud\tests\results\review-2026-12\baseline_dev_prefold.json`:
+       27 files identical (2.20 matched it; since 2.20a, `WoR_HUD\hud_ghwor.pak.xen` differs too, by design: the
+       glow texture. Re-save the baseline after 2.20a's run passes). The only allowed difference is the audit file `texture_sources.json`
+       (temp-folder names; `texture_sources_prefold.json` is its pre-fold copy).
+     - Release: `python build.py`, then `check` against `baseline_release_220.json`. The release QB must not contain
+       `WoR_HUD_test_autolaunch` / `WoR_HUD_ui_create_boot_iis` / `WoR_HUD_test_sp_start`, and must keep
+       `WoR_HUD_setup_hud` (`scripts\qb_has.py`).
+     - `names.h` unchanged after `python tools\gen_plugin_names.py`; `python tests\run_offline.py` 25 / 25; both
+       plugins compile with no new warnings, release and dev.
+     - Audit scripts in `scripts\`: `py_audit.py` (AST: big functions, names assigned twice, local imports, dead
+       functions), `dup_consts.py`, `unused_imports.py`, `rm_defs.py` (removes top-level functions by name),
+       `qb_has.py`.
+3. Build the loading ball once approved (S.5 item 1).
+4. Mock C (WoR's highway shape): find a per-theme route first (0.4 item 3).
+5. Re-runs when asked: 1v karaoke, 3g1v karaoke, one 1920x1080 run (16:9 unchanged).
+6. Housekeeping: `tests\golden_textures.json` (last updated 2026-10-03); `docs\RELEASE_NOTES.md` line 44 (the bulb at
+   x1; hidden since the user's 2026-10-27 decision).
+
+### S.7 Build, install, run (PowerShell; never while the game runs; supersedes section 2's commands)
+
+```
+cd E:\Dev\ghwt\ghwt-wor-hud
+python build.py --dev --install        # ~10 min; the QB + the 6 paks into the game. Release: drop --dev
+python tools\gen_plugin_names.py       # plugin\src\names.h (after build.py)
+& cmd.exe /c "E:\Dev\ghwt\ghwt-wor-hud\plugin\build.bat" dev      # -> plugin\build\wor_hud_fixes.asi (release: no "dev")
+copy plugin\build\wor_hud_fixes.asi "D:\Games\Guitar Hero World Tour\wor_hud_fixes.asi"
+& cmd.exe /c "E:\Dev\ghwt\ghwtde-ultrawide-fix\build.bat"         # release Ultrawide; "dev" adds the catalog / dumps
+copy E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi "D:\Games\Guitar Hero World Tour\ghwtde_ultrawide.asi"
+Get-FileHash -Algorithm SHA1 plugin\build\wor_hud_fixes.asi, "D:\Games\Guitar Hero World Tour\wor_hud_fixes.asi"
+python tests\run_offline.py            # 25 tests
+```
+
+- **Before a run:** the game closed; no full-screen app in front (the harness refuses too); delete
+  `tests\results\capture_band.done`; dev builds installed; ask the user to keep the game focused.
+- **30 s check:** `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --song deadbolt --play 30 --every 5`
+  (or `--lineup 1v`).
+- **Full song (final tests on Deadbolt):** `--song deadbolt --play 420 --until 480 --every 5 --sound` (the game
+  quits by itself ~T+204). **The final test runs with sound on** (user 2026-12-03: "when you run the final test, sound
+  on"); 30 s checks stay muted. Options: `--video`, `--intro gh5` (S.4).
+- **After a run:** "save restored (N files, verified: True)" in the output, the INI's sha1 (0945ccda3467), and the
+  plugin log's first line (`<lineup>_wor_hud_fixes.log`: "wor_hud_fixes 2.20 (GH5 / WoR HUD)").
+
+## 0.0-new13 (2026-12-03 ~00:30): review phases A + B applied (not built for the game, not run, not committed)
+
+- **User: "proceed with ALL"** (all of `docs\CODE_REVIEW_2026-12.md`, phases A-E), then mid-turn: **"2 last fixes: the
+  green vocal strikeline has a weird blue to the left and the WOR loading screen sphere isnt exactly aligned to its
+  black circle background, leaving some pixels to the sides"**.
+- **2.19b was run** (after 0.0-new12): 233433 (3g1v) and 233604 (1v). Both logs show "wor_hud_fixes 2.19b", "lag
+  +375 ms" and "star power glow ... moved: canvas x 0.0 -> -213.3" (+ the 96.0 one). These two runs are the
+  comparison base for 2.20.
+- **Done (both repos, working tree only):** phase A and phase B, except B8 (tools reorg). Item by item: the review
+  doc's "Status" block at its top. In short:
+  - HUD plugin **2.20** (`plugin\src\version.h`, new): stale `kSites` checks + the diagnostics hook gone (H1, H2);
+    ~780 lines of dead code out (4,451 -> 3,672); `hide_feathers()` replaces the feather placement (the feather
+    windows stay in the desc: `our_tube_clip()` finds tubes by them); the glow cap's alpha is 0 when not shown.
+  - **Dev / release split:** the test harness is now dev-only:
+    - `python build.py --dev` adds the TEST_SCRIPTS QB (`--package` refuses `--dev`);
+    - `plugin\build.bat dev` adds `/DWOR_DEV` (boot-iis swap + `wor_hud_gameplay.flag` marker); `package()`
+      refuses a dev `.asi`;
+    - `tests\capture_band.py` refuses to run unless the installed QB + asi are dev builds.
+  - **Python:** `wor_vocals.py` 37 double definitions folded to one each (B1); no production import of a mock
+    (`font_render` now owns `text()` / `TITLE` / `TEXT`, B2); 23 dead functions + 9 unused imports out;
+    `wor_menu_music.py` -> `wor_audio.py` (only `wor_yourock` used it).
+  - **Ultrawide Fix 1.3 (WIP):**
+    - `src\version.h` is the one version (`package.py` reads it, U2);
+    - the tan thunks call through `g_tan_thunk` (U3);
+    - `build.bat` lost the `deps\` flags (U6);
+    - catalog / dump / `DumpFrames` moved to `src\dev_dump.inl`, built only with `build.bat dev` (`/DUW_DEV`, U7):
+      release 188,416 B, dev 197,120 B.
+    - **U1 not applied on purpose:** the game hooks stay at Direct3DCreate9. 0.51 users run plugin 1.82, which
+      still checks 0x5a05e0, and an early install there would make their HUD plugin inert.
+- **Proof:**
+  - `python build.py --dev`: `tools\build_hashes.py check` against the pre-fold baseline = identical (27 files). The
+    only diff is the audit file `texture_sources.json`, whose temp-dir names differ.
+  - `names.h` is unchanged by the folds.
+  - Release build (`python build.py`, no `--dev`): the QB has no `WoR_HUD_test_autolaunch` /
+    `WoR_HUD_ui_create_boot_iis` / `WoR_HUD_test_sp_start` section (qbkey count 0), and `WoR_HUD_setup_hud` is still
+    there. `tests\run_offline.py`: 25 passed, 0 failed.
+  - Plugin: compiles with 0 warnings (release and dev). Ultrawide: compiles (release and dev).
+- **On disk now:**
+  - `plugin\build\wor_hud_fixes.asi` = DEV build;
+  - `ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi` = release (sha1 D9BC736741CF...);
+  - `build\WoR_HUD` = release QB (last `build.py` without `--dev`).
+  - **Nothing installed**: the game still has 2.19b.
+- **Not yet seen in game:** 2.20 (feather hide, cap alpha, dev marker, no diagnostics hook) and Ultrawide's dev
+  gating. Next run, when allowed:
+  1. `python build.py --dev --install`;
+  2. `plugin\build.bat dev`, then copy the asi;
+  3. Ultrawide release asi;
+  4. 3g1v + 1v, compared with runs 233433 / 233604.
+- **Left for a cheaper model** (memory "stop-for-cheaper-model"; mechanical, provable offline):
+  - B8: `tools\` -> `tools\mocks\`, `tools\oneoff\`, `tools\calib\`.
+  - Phase C: plugin split into modules + `common\ghwt_patch.h`, Element view, LOG_ONCE, dispatch table, `map_ui`
+    split.
+  - Phase D: `build.py` stages, QB -> `qb\*.q`, `wor_vocals` package, hoisted imports, `gen_plugin_names` table.
+  - Phase E needs runs on every layout: plan it with the WTDE port.
+  - Also: the rest of the version-tag comment slimming in the plugin, and deleting `ghwtde-ultrawide-fix\deps\`.
+  - The Ultrawide README.md / README.txt still document Catalog=1 / Ctrl+Shift+U as release features: fix them at the
+    1.3 release.
+- **The user's two fixes:**
+  - **Loading ball:** mocked, `docs\mocks\mock_load_wheel_v1.png` (`tools\mock_load_wheel_v1.py`), awaiting approval.
+    - The ball is placed from the art's ring (an ellipse 103.75 x 116.7 canvas units at (1014.88, 195.61)).
+    - The drawn hole is a circle: (1013.57, 194.08), r 58.95 units. So the ball is ~11 px short of the black on each
+      side.
+    - Mock: round, 119.3 x 119.3 units, centred on the fitted hole.
+  - **Strikeline blue:** (2026-12-03: the user meant "blur"; diagnosed and mocked, START HERE S.5 item 2) not reproduced. No frame of runs 233433 / 233604 shows blue left of the green now line.
+    Asked the user when it shows (star power? which layout?) and for a screenshot.
+
+## 0.0-new12 (2026-12-02 ~23:55): full code review of both mods written, nothing applied
+
+- `E:\Dev\ghwt\ghwt-wor-hud\docs\CODE_REVIEW_2026-12.md`: covers the HUD plugin, the Python build, the tests, the
+  add-on and the Ultrawide Fix. It has prioritised findings and a phased plan (A..E) aimed at the WTDE integration.
+- **P0s:**
+  - The HUD plugin's `kSites` still checks 0x5a05e0 / 0x5a06b6, which it no longer patches. The Ultrawide Fix hooks
+    0x5a05e0, so a load-order change makes the whole HUD plugin inert.
+  - The Ultrawide `package.py` says VERSION 1.2 while the code is 1.3.
+  - `wor_vocals.py` assigns 37 constants 2-3 times.
+  - The build imports `mock_fail_popup`.
+- **Waiting on the user:** which phases to apply (recommended: A now, then B + D), and permission for the 2.19b
+  runs (0.0-new11).
+
+## 0.0-new11 (2026-12-02 ~23:25): 2.19b built + installed (mirrored top glow, frozen lag), not run
+
+- **User ~23:20: "approved, build both, freeze the lag too"** (on `docs\mocks\mock_top_glow_mirror_v1.png` and
+  0.0-new10's lag proposal), then a full code review of both mods (`docs\CODE_REVIEW_2026-12.md`, 0.0-new12).
+- **Top glow** (`tools\wor_vocals.py`): `SP_GLOW_BOX` is now the full strip `(0, 38, 1280, 102)`; the old box is kept
+  as `SP_GLOW_BOX_212` (386..1272) for `polish=False` and `tools\mock_polish_v1.py`. `_sp_glow_mirrored(Ex)` builds
+  the texture's envelope: per canvas column c, the 2.19a glow's light at the matching point of the right half
+  (right = 640 + |c - 640| x k, k = (1280 + 2 ext) / 1280 at the reference 2560x1080 ext 213.3), so on ultrawide the
+  drawn glow is the mock (the right half as before, the left its mirror). Checked offline against the mock's envelope:
+  symmetric, max diff 2.0 / 255, mean 0.30. The built desc: `WoR_sp_glow_0` Pos (-288, 8.41) in the vocal highway
+  root = canvas 0, dims 1280 x 64, z 2.5, Add (unchanged).
+- **Plugin 2.19b** (`plugin\src\wor_hud_fixes.cpp`): `uw_glow_widen` moves either glow to -ext when it isn't there
+  and stretches it to 1280 + 2 ext (the top glow now goes the under-glow's way; log "ultrawide: star power glow <p>
+  moved: ..."). The vocal lag is a constant: `vhw_time_hook` writes the engine's own value + `kVLagMs` (375);
+  `vocal_clock_measure()` and `g_vlag_*` are gone. The fill lead is still 0 while the clock is live
+  (`vocal_clock_live()`), else 118 units. Log lines "wor_hud_fixes 2.19b", "vocals: highway clock: vtable slot
+  00a11cb8 taken at the first vocal frame (lag +375 ms ...)".
+- **Built / installed** ~23:22-23:24, game not running: plugin 77a56047 (203,264 B; only the 2 old fopen C4996
+  warnings), QB `WoR_HUD.qb.xen` 5aed88f0 (995,572 B, same size: the glow's pos / dims), theme pak f3c829c3
+  (4,145,152 B, the glow texture); UI pak and the 4 gem paks unchanged. Installed = built (sha1).
+- **Risk to check in the first run:** the panel must draw OVER the glow. In hud_3g1v the meter panel is at z 11 (over
+  the glow's 2.5: fine). In hud_1v / 1g1v / 2g1v the panel is at z 2.0 (health 2.0 / 2.1, SP tube 4.0); z_priority
+  is compared screen-wide (MODLOG), so there the glow (2.5) may light up the panel's box. If it does, the glow's z
+  drops under 2.0 (it must stay over the vocal highway strip; check that z first) or the panel's goes up.
+- **Next run, when allowed** (foreground check, muted, `--res 2560x1080 --song deadbolt --play 30 --every 5`):
+  3g1v first (it reaches star power at ~t059: the glow symmetric about px 1280, behind the panel, px 899 no hard
+  edge), then 1v (no star power in 30 s on Deadbolt: only the log and the lag line; a longer run, if the user OKs it,
+  would show the glow vs the z 2.0 panel). Log: "wor_hud_fixes 2.19b", "lag +375", "star power glow ... moved".
+
+## 0.0-new10 (2026-12-02 ~23:20): 2.19a runs; the top glow mock (approved ~23:20, built as 2.19b: 0.0-new11)
+
+- **User "proceed"** (after 0.0-new9): runs 225926 (3g1v) and 230108 (1v) on 2.19a, same flags, both clean
+  (section 6). The game was closed after each; INI 0945ccda3467.
+- **The clock is live in both:** "slot 00a11cb8 taken (lag +375 ms to start), chaining to <p> (GHWTDE.dll +6b410)",
+  "VocalsVisualLag -315 ms -> 60 (+375)". No "(highway clock not live)".
+- **The measurement is unreliable, as feared in 0.0-new9.** The pairs that moved the lag were elements far from the
+  line (left 195.7, 255.9, 168.1; 68.6 the other way), so the lag wandered 375 -> 551 (3g1v) and 375 -> 495 -> 435 (1v).
+  The fill starts don't settle it either: they begin 0.1..4 units into the note on most notes at every lag value
+  from 375 to 551 (176 ms, ~60 units), so they don't depend on the lag (the fill seems to wait for the note to reach
+  the line). **Proposal (not asked yet / not done): freeze the lag at +375 and drop the measurement** (0.0-new9's
+  fallback). Only 2.19's earlier lead (118 units) vs 2.19a's (0 with the clock live) backs the +375 (~130 units).
+- **New request (user, while the 1v run was going): "the star power blur on top of the vocal highway should spread behind the meters too,
+  so it is perfectly centered/mirrorred".**
+  - Now: the top glow (`WoR_HUD_vsp_glow`, 16:9 box `SP_GLOW_BOX` canvas 386..1272, i.e. from the meter panel's right
+    end, as WoR hides it behind its panel) is stretched by `uw_glow_widen` to 386..1493.3 (x scale 1.25). It starts
+    hard at px ~899 (the panel's end / now line) and fades out at the right edge.
+  - Mock `docs\mocks\mock_top_glow_mirror_v1.png` (`tools\mock_top_glow_mirror_v1.py <out>`, on 225926 t059 and
+    225211 t060, the two star power frames): the glow over the whole strip (canvas -213.3..1493.3), the right half
+    (from the screen centre, px 1280) exactly as now and the left half its mirror, drawn **behind** the meter panel
+    (panel box px 525..899 x 43..96 and its SP tube 536..898 x 96..106; the panel is opaque: its backing stays static
+    across the run's frames). Between the now line and the centre the glow becomes the mirror of the centre's right
+    side (px 899: 186 instead of the hard start; px 1000: 190 vs 211).
+  - **Build plan once approved** (not started): `wor_vocals._sp_glow` builds the symmetric texture (the envelope right
+    of canvas 640 as now, mirrored left) and `SP_GLOW_BOX` becomes symmetric about 640 (e.g. 8..1272, or 0..1280); in
+    `uw_glow_widen` the top glow goes the under-glow way (pos to -ext, x scale to the full strip). Check in the first
+    run that the panel draws over the glow (the glow is in the vocal highway root at z 2.5, Add; the panel is in the
+    v1 container at the layout's z, 11 in hud_3g1v): if the glow lands over the panel, its z has to drop. 1v uses the
+    same sprite (it moves with the highway). Then build.py, gen_plugin_names (only if names change), plugin build,
+    install with the game closed.
 
 ## 0.0-new9 (2026-12-02 ~23:00): runs 225211 (3g1v) + 225326 (1v) on 2.19; vocal clock hook dead -> plugin 2.19a installed, not run yet
 
@@ -690,7 +1165,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~22:44, with the game not running). 2.19 changed the plugin, the
+- **Installed = built** (sha1 checked 2026-12-02 ~23:25, with the game not running). 2.19b changed the plugin, the
+  QB (the top glow's box) and the theme pak (its texture); 2.19a only the plugin. 2.19 changed the plugin, the
   mod QB (the band meter descs with the needle, the burst and YOU ROCK scripts, the sound container) and the UI pak
   (the burst textures); the theme pak and the 4 gem paks came out byte-identical to 2.18. 2.18 changed the plugin, the
   theme pak and the UI pak (the note, fill, swell and ring textures), nothing else. 2.17 changed the plugin and
@@ -705,12 +1181,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
-  | `wor_hud_fixes.asi` (2.19, 204,800 B) | 580bcf72 | 22:44 (= `plugin\build\wor_hud_fixes.asi`; 2.18: 2341e7f1, 2.17a: b083674e) |
+  | `wor_hud_fixes.asi` (2.19b, 203,264 B) | 77a56047 | 23:24 (= `plugin\build\wor_hud_fixes.asi`; 2.19a: 670da0b5, 2.19: 580bcf72, 2.18: 2341e7f1) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.18 = 2.19, 4,145,152 B: 49 KB under the 4 MiB cap) | 393595fc | 21:11; re-installed 22:44, unchanged (2.17: 9b1edc97) |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.19b, 4,145,152 B: 49 KB under the 4 MiB cap) | f3c829c3 | 23:23 (2.18 = 2.19: 393595fc, 2.17: 9b1edc97) |
   | `DATA\PAK\wor_hud_ui.pak.xen` (2.19, 20,692,992 B) | 503553e2 | 22:44 (2.18: 235d86ae) |
   | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.19) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 22:44, unchanged |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.19, 995,572 B; + `Mod.ini` 3780e375) | 10688920 | 22:44 (2.16d-2.18: 0806c238) |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.19b, 995,572 B; + `Mod.ini` 3780e375) | 5aed88f0 | 23:23 (2.19: 10688920, 2.16d-2.18: 0806c238) |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -1124,6 +1600,8 @@ Not compared: the Get Ready text (our captures start at 90 s).
 | band-20261202-212901 | 2.18 | 3g1v | `--song deadbolt --sound --play 420 --until 480 --every 5` (user "run again, full song full audio"): the whole song, quit by itself T+204, 34 frames t035..t200, foreground 35/39, save restored (3 files, verified), INI 0945ccda3467: **Deadbolt loads via AutoLaunch**; outline 13.75, hole 5.92, walls 3.93 (WoR 13.72 / 5.80 / 3.96), **sung bar 14.20, +0.45 over the outline** (WoR +0.2); sheet `docs\mocks\run_2.18_deadbolt_strip.png` |
 | band-20261202-225211 | 2.19 | 3g1v | `--song deadbolt --play 30 --every 5`, muted (user "far cry closed, run them"): marker T+33, 6 frames t034..t060, foreground 9/9, save restored (3 files, verified), INI 0945ccda3467, log "wor_hud_fixes 2.19": **the highway clock hook never ran** (every engine note "highway clock not live"; no per-highway clock line): GHWTDE.dll owns the vtable slot -> 2.19a (0.0-new9). Fills still at the line by 1.97's lead (left 108..118 of 118); one unambiguous note measurement +96.7 units = +302 ms |
 | band-20261202-225326 | 2.19 | 1v | same flags: marker T+33, 6 frames t034..t060, foreground 9/9, save restored (3 files, verified), INI 0945ccda3467: same as 225211 (clock not live; one unambiguous measurement +96.7 units = +302 ms) |
+| band-20261202-225926 | 2.19a | 3g1v | same flags: marker T+32, 6 frames t033..t059 (t059 in star power), foreground 12/12, save restored (3 files, verified), INI 0945ccda3467: slot taken (chaining to GHWTDE.dll +6b410), lag -315 -> 60 (+375); measured lag 375 -> 435 -> 495 -> 435 -> 551 from pairs at left 195.7 / 255.9 / 68.6 / 168.1; fills start 0.1..3.8 into the note on most notes (15..29 on a few) |
+| band-20261202-230108 | 2.19a | 1v | same flags: marker T+32, 6 frames t033..t059, foreground 12/12, save restored (3 files, verified), INI 0945ccda3467, game closed: same lines; lag 375 -> 435 -> 495 -> 435 (pairs at left 195.4 / 257.0 / 73.8); fills 0.1..4.1 into the note on most notes (14..24 on a few) |
 
 (The plugin's version string wasn't always bumped: the 2.12b / 2.12c logs print "wor_hud_fixes 2.12" and the 2.13 logs
 "wor_hud_fixes 2.13". From run 023418 on, the log names the build: 2.14 there, 2.15 next.)

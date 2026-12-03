@@ -94,22 +94,15 @@ def main():
     for i in range(0, n + 1, 4):
         out.append('	' + ' '.join(f'{{ {x:.2f}f, {k:.4f}f }},' for x, k in fit[i:i + 4]))
     out += ['};', '']
-    # battle (tools/wor_battle.py): the needle slider, its stand-in ids (extendcrc'd per player), its stops; the cards
-    big_card, _ = wor_battle.card_sizes()
+    # battle (tools/wor_battle.py): the needle slider, its stand-in ids (extendcrc'd per player), its stops
     nd = wor_battle._pow2(wor_battle.NEEDLE_BOX * wor_battle.SS) / wor_battle.SS / wor_battle.SCALE
     out += ['// battle (tools/wor_battle.py): our needle (texture, layout dims), the DE-turned stand-in ids (p1, p2), the',
-            '// needle offsets from the stand-in on the WoR LED stops (layout units), the slot card size and its container',
+            '// needle offsets from the stand-in on the WoR LED stops (layout units)',
             f'static const uint32_t kBNeedleTex = 0x{qbkey(wor_battle.NEEDLE_TEX):08x};   // {wor_battle.NEEDLE_TEX}',
             f'static const float kBNeedleDims = {nd:.4f}f;',
             'static const uint32_t kBNeedleId[2] = { ' + ', '.join(f'0x{qbkey("HUD2D_rock_needle" + p):08x}' for p in ('p1', 'p2'))
             + ' };   // HUD2D_rock_needle + p1 / p2',
-            'static const float kBNeedleD[4][2] = { ' + ', '.join(f'{{ {x:.4f}f, {y:.4f}f }}' for x, y in wor_battle.plugin_needle()) + ' };',
-            f'static const float kBCard = {big_card:.4f}f;   // guitar_battle cards are 64x64',
-            '// per slot (P1 big, mid, small, P2 big, mid, small): stock morph target, our slot centre, card size (screen)',
-            'static const float kBSlot[6][5] = {']
-    out += [f'\t{{ {s[0]:.2f}f, {s[1]:.2f}f, {c[0]:.2f}f, {c[1]:.2f}f, {k:.2f}f }},' for s, c, k in wor_battle.plugin_cards()]
-    out += ['};',
-            f'static const uint32_t kBattlemodeContainer = 0x{qbkey("battlemode_container"):08x};', '']
+            'static const float kBNeedleD[4][2] = { ' + ', '.join(f'{{ {x:.4f}f, {y:.4f}f }}' for x, y in wor_battle.plugin_needle()) + ' };', '']
     # multi-highway layouts (tools/wor_mp.py): the per-player rock needle on the 1-player tube for the DE's 2- and 3+-
     # highway paths (anchor scale, DE path, our stops; 1 highway = the 1-player side meter's), the multiplier textures
     # (the x1 badge replaces the DE's highway instrument icon) and those icon names
@@ -155,12 +148,9 @@ def main():
             f'static const uint32_t kVSpGlow = 0x{qbkey(wor_vocals.SP_GLOW_TEX):08x};',
             f'static const uint32_t kVSpGlow2 = 0x{qbkey(wor_vocals.SP_LOW_TEX):08x};   // {wor_vocals.SP_LOW_TEX}: 2.12 SP glow under the lyrics',
             f'static const uint32_t kVocalSpFlag = 0x{qbkey("WoR_HUD_vocal_sp"):08x};',
-            # 1.93: + HUD_Z, which lift() adds to every 1g element (1.92 looked for 3.2013, the desc holds 13.2013: never matched)
-            f'static const float kStreakNumZ = {wor_1g.STREAK_NUM_Z + wor_1g.HUD_Z:.4f}f;   // the note streak under the score (shown from 10)',
             f'static const float kPaintH = {wor_vocals.PAINT_H:.2f}f;',
             f'static const uint32_t kPaintRgba = 0x{(255 << 24) | (wor_vocals.PAINT_RGB[2] << 16) | (wor_vocals.PAINT_RGB[1] << 8) | wor_vocals.PAINT_RGB[0]:08x};   // r, g, b, a bytes',
             f'static const uint32_t kPaintSpRgba = 0x{(255 << 24) | (wor_vocals.PAINT_SP_RGB[2] << 16) | (wor_vocals.PAINT_SP_RGB[1] << 8) | wor_vocals.PAINT_SP_RGB[0]:08x};',
-            f'static const uint32_t kVFill = 0x{qbkey(wor_vocals.FILL_TEX):08x};   // {wor_vocals.FILL_TEX}: 1.92 sung-note fill pool',
             '// 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite',
             '// FILL_PAD wider than the stretch each side',
             f'static const uint32_t kVFillTex[{len(wor_vocals.FILL_TEXS)}] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.FILL_TEXS) + ' };',
@@ -189,7 +179,7 @@ def main():
             f'static const uint32_t kVSpkSrc = 0x{qbkey(wor_vocals.SPK_SRC_TEX):08x};   // {wor_vocals.SPK_SRC_TEX}',
             f'static const uint32_t kVSpk[4] = {{ ' + ', '.join(f'0x{qbkey(n):08x}' for n in wor_vocals.SPK_TEX) + ' };',
             f'static const int kVSpkPool = {wor_vocals.SPK_POOL};',
-            f'static const float kVSpkH = {wor_vocals.SPK_H:.2f}f, kVSpkCap = {wor_vocals.SPK_CAP:.2f}f, kVSpkTopMin = {wor_vocals.SPK_TOP_MIN:.2f}f, kVSpkGap = {wor_vocals.SPK_GAP:.2f}f;',
+            f'static const float kVSpkCap = {wor_vocals.SPK_CAP:.2f}f, kVSpkTopMin = {wor_vocals.SPK_TOP_MIN:.2f}f, kVSpkGap = {wor_vocals.SPK_GAP:.2f}f;',
             f'static const float kVSpkPieceY = {wor_vocals.SPK_PIECE_Y:.2f}f, kVSpkMargin = {wor_vocals.SPK_MARGIN:.2f}f, kVSpkCapW = {wor_vocals.SPK_CAP_W:.2f}f;',
             f'static const float kVSpkFillY = {wor_vocals.SPK_LINE_TOP + 2.5 + wor_vocals.SPK_FILL_DY:.2f}f;   // the fill centre (root y)',
             f'static const uint32_t kWhiteTex = 0x{qbkey("white"):08x};   // 2.12: the phrase-end bars (white)',
@@ -198,20 +188,12 @@ def main():
             f'static const float kVSpkFillIn = {wor_vocals.SPK_FILL_IN:.2f}f;   // 2.12: the fill starts / ends this far inside the flat top',
             f'static const uint32_t kVSpkRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_RGB[2] << 16) | (wor_vocals.SPK_FILL_RGB[1] << 8) | wor_vocals.SPK_FILL_RGB[0]:08x};',
             f'static const uint32_t kVSpkSpRgba = 0x{(255 << 24) | (wor_vocals.SPK_FILL_SP_RGB[2] << 16) | (wor_vocals.SPK_FILL_SP_RGB[1] << 8) | wor_vocals.SPK_FILL_SP_RGB[0]:08x};',
-            '// 1.94: each note band\'s rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),',
-            '// and how far the fill reaches into the walls (canvas units)',
-            f'static const float kVNoteIn[{len(wor_vocals.NOTE_BANDS)}][4] = {{ '
-            + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_interior(i)) + ' }'
-                        for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
             '// 2.14: each note band outline box (the sung fill covers it), fractions of the note sprite (left, right, top, bottom)',
             f'static const float kVNoteOut[{len(wor_vocals.NOTE_BANDS)}][4] = {{ '
             + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_outer(i)) + ' }'
                         for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
-            '// 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline',
-            f'static const float kVFillIn[{len(wor_vocals.NOTE_BANDS)}][2] = {{ '
-            + ', '.join('{ ' + ', '.join(f'{v:.5f}f' for v in wor_vocals.note_fill_span(i)) + ' }'
-                        for i in range(len(wor_vocals.NOTE_BANDS))) + ' };',
-            f'static const float kVFillOverlap = {wor_vocals.FILL_OVERLAP:.3f}f, kVFillOverlapY = {wor_vocals.FILL_OVERLAP_Y:.3f}f;   // 2.05: up / down',
+            '// how far the fill reaches into the note walls (canvas units): up / down',
+            f'static const float kVFillOverlap = {wor_vocals.FILL_OVERLAP:.3f}f, kVFillOverlapY = {wor_vocals.FILL_OVERLAP_Y:.3f}f;',
             f'static const float kVNowRootX = {wor_vocals.now_line_root_x():.3f}f;   // 1.93: the visible now line, highway root x',
             f'static const float kVLineL = {wor_vocals.SP_GLOW_X[0]:.2f}f, kVLineR = {wor_vocals.SP_GLOW_X[1]:.2f}f;   // the highway lines\' ends (root x)',
             # the vocal panel's "xN" box: z 0.2 (wor_vocals.mult_desc, unique) at its size (2.05: COMBO x BOX_K)

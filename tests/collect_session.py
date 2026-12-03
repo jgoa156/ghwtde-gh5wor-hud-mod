@@ -3,7 +3,7 @@
 Every INTERVAL s: grab the game window into <out>/shots/. When the game exits: copy debug.txt, ReShade.log
 and any new CrashDumps files into <out>. Usage: python collect_session.py <out_dir>
 """
-import ctypes, glob, os, shutil, subprocess, sys, time
+import ctypes, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 import paths  # noqa: E402
 from ctypes import wintypes

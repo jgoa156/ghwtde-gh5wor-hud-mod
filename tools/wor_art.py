@@ -82,26 +82,6 @@ def tint_rgb(png, rgb):
     Image.fromarray(np.clip(a + 0.5, 0, 255).astype('uint8'), 'RGBA').save(png)
 
 
-def electrify(band_png, bolt_png, frame, cols, out_png, height=128, strength=0.9, frames=16):
-    """The fill band with a lightning wire inside it (GH5's charged star power look): WoR's crackle sheet (16
-    horizontal frames, white on black, added on top) turned to run along the tube and fitted to the fill columns.
-    The band is stretched to `height` rows first so the wire keeps its detail; alpha is the band's."""
-    import numpy as np
-    band = Image.open(band_png).convert('RGBA')
-    w = band.size[0]
-    band = np.asarray(band.resize((w, height), Image.BICUBIC)).astype(float)
-    sheet = Image.open(bolt_png).convert('L')
-    fh = sheet.size[1] // frames
-    wire = sheet.crop((0, frame * fh, sheet.size[0], (frame + 1) * fh)).transpose(Image.ROTATE_90)
-    cw = cols[1] - cols[0] + 1
-    wire = np.asarray(wire.resize((cw, height), Image.BICUBIC)).astype(float) / 255.0
-    lum = np.zeros(band.shape[:2])
-    lum[:, cols[0]:cols[1] + 1] = wire
-    inside = band[..., 3] > 0
-    band[..., :3] = np.where(inside[..., None], band[..., :3] + lum[..., None] * strength * 255.0, band[..., :3])
-    Image.fromarray(np.clip(band + 0.5, 0, 255).astype('uint8'), 'RGBA').save(out_png)
-
-
 def slant_band(png, geom, cols, h_canvas, w_canvas, out_h=32):
     """Turn the fill band (64 x 16, content columns cols) into a parallelogram on a 64 x out_h canvas: every column
     keeps the band's colour profile, shifted down by slope * (column offset from the content centre). The sprite
@@ -123,27 +103,6 @@ def slant_band(png, geom, cols, h_canvas, w_canvas, out_h=32):
             if 0.0 <= v < 1.0:
                 op[x, y] = src[x, min(h - 1, int(v * h))]
     out.save(png)
-
-
-def tube_glow(fill_png, out_png, rgb, spread=3, blur=5.0, core=0.35, ramp=None):
-    """Glow for the star power fill: the fill's alpha grown by `spread` px and blurred, in `rgb`, plus a faint copy
-    of the fill's own shape (`core`) so the glass reads lit from inside. Drawn additively over the fill.
-    ramp (y0, y1): keep only the rows below y0, fading in up to y1 (GH5's charging bar glows at its bottom end)."""
-    import numpy as np
-    from PIL import ImageFilter
-    a = Image.open(fill_png).convert('RGBA').split()[3]
-    halo = a.filter(ImageFilter.MaxFilter(2 * spread + 1)).filter(ImageFilter.GaussianBlur(blur))
-    h = np.asarray(halo).astype(float) / 255.0
-    c = np.asarray(a).astype(float) / 255.0 * core
-    lum = np.clip(h * 0.85 + c, 0.0, 1.0)
-    if ramp:
-        y = np.arange(lum.shape[0], dtype=float)[:, None]
-        t = np.clip((y - ramp[0]) / (ramp[1] - ramp[0]), 0.0, 1.0)
-        lum = lum * (t * t * (3 - 2 * t))
-    out = np.zeros(lum.shape + (4,))
-    out[..., :3] = np.array(rgb[:3], float)
-    out[..., 3] = lum * 255.0
-    Image.fromarray(np.clip(out + 0.5, 0, 255).astype('uint8'), 'RGBA').save(out_png)
 
 
 def plasma_frames(fill_png, glow_png, noise_png, n, base, hot, dark, contrast=1.0, loop_tiles=((0, 1), (1, -1)),
@@ -329,38 +288,6 @@ def fire_frames(glow_png, noise_png, n, strength=2.0, flick=0.4, scale=0.18, siz
     return out
 
 
-def edge_strip(src_png, box, out_png, size=(16, 16)):
-    """A black strip whose alpha ramps 255 -> 0 top to bottom (smooth, anti-aliased edge for rotated masks), cut from
-    an extracted texture's region `box` (only its footprint is used; the colour is forced to black)."""
-    import numpy as np
-    src = Image.open(src_png).convert('RGBA').crop(box).resize(size, Image.BICUBIC)
-    a = np.asarray(src).astype(float)
-    ramp = np.linspace(255.0, 0.0, size[1])[:, None] * np.ones((1, size[0]))
-    a[..., :3] = 0.0
-    a[..., 3] = ramp
-    Image.fromarray(a.astype('uint8'), 'RGBA').save(out_png)
-
-
-def wedge_strip(src_png, box, out_png, size=(256, 16), left=0.4, pad=1, ss=8):
-    """GH5's star-progress bar shape: a white wedge with a flat bottom whose top edge rises from `left` of the height at
-    the left end to the full height at the right, anti-aliased (ss x supersampled), on a transparent canvas of `size`
-    with `pad` px clear rows top and bottom. Cut from an extracted texture's footprint `box` (the colour is forced to
-    white: the DE tints the filler)."""
-    import numpy as np
-    w, h = size
-    Image.open(src_png).convert('RGBA').crop(box)          # provenance: the shape lives in WoR's score meter slot
-    W, H = w * ss, h * ss
-    yy, xx = np.mgrid[0:H, 0:W].astype(float)
-    top0, bottom = pad * ss, (h - pad) * ss
-    hgt = (bottom - top0) * (left + (1.0 - left) * (xx + 0.5) / W)
-    inside = (yy + 0.5 >= bottom - hgt) & (yy + 0.5 < bottom)
-    a = inside.reshape(h, ss, w, ss).mean(axis=(1, 3)) * 255.0
-    out = np.zeros((h, w, 4))
-    out[..., :3] = 255.0
-    out[..., 3] = a
-    Image.fromarray(np.clip(out + 0.5, 0, 255).astype('uint8'), 'RGBA').save(out_png)
-
-
 def comet(lead_png, out_png, tail_rgb, size=(64, 16), head=0.8, tail_len=0.32, tail_a=0.9, head_r=3.2):
     """The progress-bar dot with a tail (WoR's HUD_star_lead / hud_progression_bar_lead on both bars): the extracted lead
     sprite's blob, white and glowing, at `head` of the width, plus a soft tail of `tail_rgb` trailing to its left (it
@@ -421,62 +348,6 @@ def bolt_sheet(arc_png, out_png, cells=8, cell=(128, 512), core=(200, 255, 255),
             fr.save(cell_pngs[c])
     if out_png:
         out.save(out_png)
-
-
-def shrink_into(src_png, out_png, canvas, content, alpha=1.0):
-    """The extracted sprite scaled to `content` px, centred on a transparent `canvas` px square (the game draws the
-    canvas at its own scale, so the art comes out content/canvas as big), alpha multiplied by `alpha`."""
-    im = Image.open(src_png).convert('RGBA').resize((content, content), Image.LANCZOS)
-    if alpha != 1.0:
-        im.putalpha(im.getchannel('A').point(lambda v: int(v * alpha + 0.5)))
-    out = Image.new('RGBA', (canvas, canvas), (0, 0, 0, 0))
-    out.alpha_composite(im, ((canvas - content) // 2, (canvas - content) // 2))
-    out.save(out_png)
-
-
-def neon_needle_layers(needle_png, width, rgb, halo_blur=3.0, mirror=False):
-    """WoR's tube needle (SB_TubeNeedle01, the star power tube's half divider arc) flattened to the tube's
-    cross-section (texture frame) and stretched to `width` px: (core, halo) RGBA images of the same size, the core
-    white, the halo `rgb` and blurred, both padded by the blur."""
-    from PIL import ImageFilter
-    nd = Image.open(needle_png).convert('RGBA').rotate(-16.7, Image.BICUBIC)
-    if mirror:   # the arc's tilt mirrored left-right (user 2026-10-09: it ran against the tube end's slant)
-        nd = nd.transpose(Image.FLIP_LEFT_RIGHT)
-    # only the needle's bright line glows (its darker band read as a second arc); cropped to that line so the arc
-    # spans the fill's whole width
-    from PIL import ImageChops
-    lum = nd.convert('L').point(lambda v: max(0, min(255, int((v - 100) * 255 / 60))))
-    a0 = ImageChops.multiply(nd.split()[3], lum)
-    peak = max(1, a0.getextrema()[1])
-    nd.putalpha(a0.point(lambda v: 0 if v < 48 else min(255, int(v * 255 / peak))))
-    nd = nd.crop(nd.split()[3].getbbox())
-    nd = nd.resize((width, max(3, round(nd.size[1] * width / nd.size[0]))), Image.LANCZOS)
-    pad = int(halo_blur * 3)
-    a = Image.new('L', (nd.size[0] + 2 * pad, nd.size[1] + 2 * pad), 0)
-    a.paste(nd.split()[3], (pad, pad))
-    core = Image.new('RGBA', a.size, (255, 255, 255, 255))
-    core.putalpha(a)
-    halo = Image.new('RGBA', a.size, tuple(rgb) + (255,))
-    halo.putalpha(a.filter(ImageFilter.GaussianBlur(halo_blur)).point(lambda v: min(255, int(v * 2.6))))
-    return core, halo, pad
-
-
-def neon_bottom(img, needle_png, rgb, halo_blur=1.6, mirror=False):
-    """A neon needle along the bottom edge of a tube fill texture (64x256 frame): the arc spans the fill's width at
-    its last rows and its lowest point sits exactly on the fill's bottom edge."""
-    import numpy as np
-    a = np.asarray(img.split()[3])
-    rows = np.where(a.max(1) > 128)[0]
-    bottom = rows[-1]
-    xs = np.where(a[bottom - 3] > 128)[0]          # the glass width just above the edge
-    core, halo, pad = neon_needle_layers(needle_png, int(xs[-1] - xs[0] + 1), rgb, halo_blur, mirror)
-    ca = np.asarray(core.split()[3])
-    low = np.where(ca.max(1) > 128)[0][-1]          # the arc's lowest opaque row in its own image
-    x, y = int(xs[0]) - pad, int(bottom) - int(low)
-    out = img.copy()
-    out.alpha_composite(halo, (x, y)) if x >= 0 and y >= 0 else out.paste(halo, (x, y), halo)
-    out.alpha_composite(core, (x, y)) if x >= 0 and y >= 0 else out.paste(core, (x, y), core)
-    return out
 
 
 def neon_sprite(needle_png, out_core, out_halo, rgb, halo_blur=1.4, halo_gain=1.8, core_blur=1.5, core_gain=1.8):
@@ -555,18 +426,6 @@ def recolour(png, rgb):
     """Every texel of `png` takes `rgb`, its alpha kept (a white glow core tinted, compare_wor 2026-10-28)."""
     im = Image.open(png).convert('RGBA')
     Image.merge('RGBA', (*Image.new('RGB', im.size, tuple(rgb)).split(), im.getchannel('A'))).save(png)
-
-
-def glow_tint(src_png, out_png, rgb, gain=1.0):
-    """A glow drawn on black for additive blending (WoR's SB_Tubeglow01) as an alpha sprite: every texel `rgb`, alpha
-    its brightness x `gain` (2026-10-28: the star power tube's bottom arc)."""
-    import numpy as np
-    a = np.asarray(Image.open(src_png).convert('RGBA')).astype(float)
-    lum = a[..., :3].max(-1) * (a[..., 3] / 255.0)
-    out = np.zeros(a.shape, np.uint8)
-    out[..., :3] = rgb
-    out[..., 3] = np.clip(lum * gain, 0, 255).astype(np.uint8)
-    Image.fromarray(out, 'RGBA').save(out_png)
 
 
 def glow_ellipse(out_png, size, rgb, blur, frame=64, gain=1.0):

@@ -46,9 +46,6 @@ static const float kFillSY = 0.7000f;
 static const float kLevel0 = 607.6238f;
 static const float kLevel50 = 528.0000f;
 static const float kLevel100 = 471.1043f;
-static const float kEdgeX0 = 840.3499f;
-static const float kEdgeY0 = 497.2265f;
-static const float kEdgeSlope = 0.5051f;
 
 // GH5 star power lifecycle (tools/wor_1g.py, docs/GH5_STAR_POWER_REFERENCE.md)
 static const float kPlasmaFps = 60.0f;
@@ -145,22 +142,11 @@ static const float kEdgeFit[65][2] = {
 };
 
 // battle (tools/wor_battle.py): our needle (texture, layout dims), the DE-turned stand-in ids (p1, p2), the
-// needle offsets from the stand-in on the WoR LED stops (layout units), the slot card size and its container
+// needle offsets from the stand-in on the WoR LED stops (layout units)
 static const uint32_t kBNeedleTex = 0x443208ca;   // WoR_HUD_bneedle
 static const float kBNeedleDims = 85.3333f;
 static const uint32_t kBNeedleId[2] = { 0x011d1690, 0x9814472a };   // HUD2D_rock_needle + p1 / p2
 static const float kBNeedleD[4][2] = { { 0.0000f, 0.0000f }, { 27.4643f, -56.3283f }, { 48.3311f, -99.1252f }, { 63.5208f, -130.2788f } };
-static const float kBCard = 27.9346f;   // guitar_battle cards are 64x64
-// per slot (P1 big, mid, small, P2 big, mid, small): stock morph target, our slot centre, card size (screen)
-static const float kBSlot[6][5] = {
-	{ 306.00f, 214.00f, 602.67f, 579.10f, 27.93f },
-	{ 262.00f, 225.00f, 585.59f, 553.18f, 23.74f },
-	{ 253.00f, 251.00f, 570.91f, 530.95f, 20.11f },
-	{ 980.00f, 214.00f, 1105.11f, 579.10f, 27.93f },
-	{ 1026.00f, 227.00f, 1088.03f, 553.18f, 23.74f },
-	{ 1033.00f, 253.00f, 1073.35f, 530.95f, 20.11f },
-};
-static const uint32_t kBattlemodeContainer = 0xe2ef4f36;
 
 // multi-highway layouts (tools/wor_mp.py): per-player rock needle (2 and 3+ instrument highways) and multiplier
 static const float kMpNeedleAX = 1.880504f, kMpNeedleAY = 1.486107f;
@@ -201,11 +187,9 @@ static const uint32_t kVNow[2][8] = { { 0xb7c84163, 0xc0cf71f5, 0x59c6204f, 0x2e
 static const uint32_t kVSpGlow = 0x1bbc4b8d;
 static const uint32_t kVSpGlow2 = 0x5bc51256;   // WoR_HUD_vsp_glow2: 2.12 SP glow under the lyrics
 static const uint32_t kVocalSpFlag = 0xa9aedfd3;
-static const float kStreakNumZ = 13.2013f;   // the note streak under the score (shown from 10)
 static const float kPaintH = 11.00f;
 static const uint32_t kPaintRgba = 0xff09e7fd;   // r, g, b, a bytes
 static const uint32_t kPaintSpRgba = 0xffffff38;
-static const uint32_t kVFill = 0x62710102;   // WoR_HUD_vfill_0: 1.92 sung-note fill pool
 // 2.08: the fill soft on all four edges: one texture per length band (lower edges, canvas units), the sprite
 // FILL_PAD wider than the stretch each side
 static const uint32_t kVFillTex[19] = { 0x62710102, 0x15763194, 0x8c7f602e, 0xfb7850b8, 0x651cc51b, 0x121bf58d, 0x8b12a437, 0xfc1594a1, 0x6caa8930, 0x1badb9a6, 0xd1ae11c0, 0xa6a92156, 0x3fa070ec, 0x48a7407a, 0xd6c3d5d9, 0xa1c4e54f, 0x38cdb4f5, 0x4fca8463, 0xdf7599f2 };
@@ -233,7 +217,7 @@ static const float kVStarSpin = 5.026548f;   // rad/s (288 deg/s)
 static const uint32_t kVSpkSrc = 0x884ed9a9;   // WoR_HUD_vspk_src
 static const uint32_t kVSpk[4] = { 0x67f9cf28, 0x10feffbe, 0x9df6f24b, 0x872c2636 };
 static const int kVSpkPool = 12;
-static const float kVSpkH = 10.90f, kVSpkCap = 6.60f, kVSpkTopMin = 32.00f, kVSpkGap = 0.00f;
+static const float kVSpkCap = 6.60f, kVSpkTopMin = 32.00f, kVSpkGap = 0.00f;
 static const float kVSpkPieceY = 120.10f, kVSpkMargin = 2.00f, kVSpkCapW = 10.10f;
 static const float kVSpkFillY = 137.10f;   // the fill centre (root y)
 static const uint32_t kWhiteTex = 0xbd30325b;   // 2.12: the phrase-end bars (white)
@@ -242,14 +226,10 @@ static const uint32_t kPhraseMarkRgba = 0xa05b5b5b;
 static const float kVSpkFillIn = 3.00f;   // 2.12: the fill starts / ends this far inside the flat top
 static const uint32_t kVSpkRgba = 0xff22ecf7;
 static const uint32_t kVSpkSpRgba = 0xffd4c912;
-// 1.94: each note band's rectangle inside its walls, fractions of the note sprite (left, right, top, bottom),
-// and how far the fill reaches into the walls (canvas units)
-static const float kVNoteIn[12][4] = { { 0.24463f, 0.75537f, 0.37500f, 0.60156f }, { 0.21704f, 0.78296f, 0.37500f, 0.60156f }, { 0.19727f, 0.80273f, 0.37500f, 0.60156f }, { 0.15723f, 0.84277f, 0.37500f, 0.60156f }, { 0.11157f, 0.88843f, 0.37500f, 0.60156f }, { 0.07910f, 0.92090f, 0.37500f, 0.60156f }, { 0.05566f, 0.94434f, 0.37500f, 0.60156f }, { 0.03955f, 0.96045f, 0.37500f, 0.60156f }, { 0.02808f, 0.97192f, 0.37500f, 0.60156f }, { 0.01953f, 0.98047f, 0.37500f, 0.60156f }, { 0.01416f, 0.98584f, 0.37500f, 0.60156f }, { 0.01025f, 0.98975f, 0.37500f, 0.60156f } };
 // 2.14: each note band outline box (the sung fill covers it), fractions of the note sprite (left, right, top, bottom)
 static const float kVNoteOut[12][4] = { { 0.00000f, 1.00000f, 0.28444f, 0.71556f }, { 0.03418f, 0.96582f, 0.28444f, 0.71556f }, { 0.06836f, 0.93164f, 0.28444f, 0.71556f }, { 0.06641f, 0.93359f, 0.28444f, 0.71556f }, { 0.04688f, 0.95312f, 0.28444f, 0.71556f }, { 0.03320f, 0.96680f, 0.28444f, 0.71556f }, { 0.02344f, 0.97656f, 0.28444f, 0.71556f }, { 0.01660f, 0.98340f, 0.28444f, 0.71556f }, { 0.01172f, 0.98828f, 0.28444f, 0.71556f }, { 0.00781f, 0.99219f, 0.28444f, 0.71556f }, { 0.00586f, 0.99414f, 0.28444f, 0.71556f }, { 0.00391f, 0.99609f, 0.28444f, 0.71556f } };
-// 2.07: the hit fill reach along each band sprite (left, right fractions): the 2.05 inside, not the outline
-static const float kVFillIn[12][2] = { { 0.29492f, 0.70508f }, { 0.20801f, 0.79199f }, { 0.14844f, 0.85156f }, { 0.10547f, 0.89453f }, { 0.07422f, 0.92578f }, { 0.05273f, 0.94727f }, { 0.03711f, 0.96289f }, { 0.02637f, 0.97363f }, { 0.01953f, 0.98047f }, { 0.01465f, 0.98535f }, { 0.00977f, 0.99023f }, { 0.00684f, 0.99316f } };
-static const float kVFillOverlap = 0.750f, kVFillOverlapY = 3.600f;   // 2.05: up / down
+// how far the fill reaches into the note walls (canvas units): up / down
+static const float kVFillOverlap = 0.750f, kVFillOverlapY = 3.600f;
 static const float kVNowRootX = 118.000f;   // 1.93: the visible now line, highway root x
 static const float kVLineL = -221.00f, kVLineR = 880.00f;   // the highway lines' ends (root x)
 static const float kVNixieZ = 0.2f, kVNixieW = 34.20f, kVNixieH = 21.60f;

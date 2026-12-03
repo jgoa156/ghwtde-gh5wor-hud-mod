@@ -7,48 +7,12 @@ import os, sys
 from PIL import Image, ImageEnhance
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import font_render  # noqa: E402
+
+from font_render import TEXT, TITLE, text  # noqa: E402,F401  (mock_battle uses fonts.text too)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-PAK = os.path.join(ROOT, 'build', 'pak_src', 'wor_hud_ui')
 PREVIEW = os.path.join(ROOT, 'build', 'preview')
-TITLE, TEXT = os.path.join(PAK, 'WoR_HUD_title_a1.fnt.xen'), os.path.join(PAK, 'WoR_HUD_text_a1.fnt.xen')
 GOLD, WHITE, RED, CREAM, BROWN = (238, 190, 92), (255, 255, 255), (232, 36, 44), (232, 214, 170), (60, 34, 14)
-
-
-def _strip(font, s):
-    """Glyphs laid out on a common baseline (bottoms aligned); spaces only advance."""
-    b, glyphs, tex = font_render.load(font)
-    tw, th = tex.size
-    parts, x, cap = [], 0, 0
-    for ch in s:
-        g = glyphs[font_render.glyph_index(b, ch)]
-        if ch == ' ':
-            x += int(g[4] * 0.45)
-            continue
-        u0, v0, u1, v1, w = g[:5]
-        crop = tex.crop((round(u0 * tw), round(v0 * th), round(u1 * tw), round(v1 * th)))
-        parts.append((x, crop))
-        x += max(int(w), crop.size[0]) - 4
-        cap = max(cap, crop.size[1])
-    out = Image.new('RGBA', (max(x + 4, 1), cap), (0, 0, 0, 0))
-    for px, c in parts:
-        out.alpha_composite(c, (px, cap - c.size[1]))
-    return out
-
-
-def text(font, s, height, colour, shadow=False):
-    im = _strip(font, s)
-    im = im.resize((max(1, round(im.width * height / im.height)), height), Image.LANCZOS)
-    r, g, b, a = im.split()
-    out = Image.merge('RGBA', [c.point(lambda v, m=m: v * m // 255) for c, m in zip((r, g, b), colour)] + [a])
-    if shadow:
-        sh = Image.new('RGBA', (out.width + 4, out.height + 4), (0, 0, 0, 0))
-        black = Image.merge('RGBA', [a.point(lambda v: 0)] * 3 + [a])
-        sh.alpha_composite(black, (3, 4))
-        sh.alpha_composite(out, (0, 0))
-        out = sh
-    return out
 
 
 def centre(img, im, cx, cy):

@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import desc_gen, paths, wor_1g  # noqa: E402
+import desc_gen, paths  # noqa: E402
 from desc_gen import E  # noqa: E402
 sys.path.insert(0, paths.GH_TOOLS)
 import x360img  # noqa: E402

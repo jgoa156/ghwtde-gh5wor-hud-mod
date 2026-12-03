@@ -113,14 +113,12 @@ RAIL_Z = {'rm_shadow': 3.01, 'sp_shadow': 3.01, 'rm_gap0': 3.012, 'rm_gap1': 3.0
           'rm_back': 3.015, 'sp_back': 3.015, 'lights_bg': 3.02, 'red_light': 3.04, 'yellow_light': 3.04,
           'green_light': 3.04, 'sp_base': 3.02, 'sp_marker': 3.08,
           'needle_anchor': 3.09, 'side_meter_needle': 3.09, 'side_meter_red_ON': 3.06, 'nixie': 0.05,
-          'nixie_stick': 0.049}   # under the ring; not 0.05: the plugin's badge test (is_our_badge)
-RAIL_Z.update({f'sp_seg{i}': 3.05 for i in range(6)})
-RAIL_Z['sp_clip'] = 3.05
-RAIL_Z.update({f'sp_feather{k}': 3.05 for k in range(32)})
-RAIL_Z.update({f'sp_feather_fill{k}': 3.05 for k in range(32)})
-RAIL_Z.update({'sp_glow_bottom': 3.055, 'sp_cap_w': 3.06, 'sp_cap_c': 3.06, 'sp_burst0': 3.07, 'sp_burst1': 3.07,
-               'sp_burst2': 3.07})
-RAIL_Z.update({f'{t}_void{n}': 0.04 for t in ('rm', 'sp') for n in ('', '1', '2', '3')})
+          'nixie_stick': 0.049,   # under the ring; not 0.05: the plugin's badge test (is_our_badge)
+          **{f'sp_seg{i}': 3.05 for i in range(6)}, 'sp_clip': 3.05,
+          **{f'sp_feather{k}': 3.05 for k in range(32)}, **{f'sp_feather_fill{k}': 3.05 for k in range(32)},
+          'sp_glow_bottom': 3.055, 'sp_cap_w': 3.06, 'sp_cap_c': 3.06, 'sp_burst0': 3.07, 'sp_burst1': 3.07,
+          'sp_burst2': 3.07,
+          **{f'{t}_void{n}': 0.04 for t in ('rm', 'sp') for n in ('', '1', '2', '3')}}
 
 
 def edge_angle(edge):
@@ -587,8 +585,7 @@ def plugin_geometry():
     x, y, w, h = sp_clip_rect()
     return {'kClipX': x, 'kClipY': y, 'kClipW': w, 'kClipH': h,
             'kFillX': RIGHT.pos[0], 'kFillY': RIGHT.pos[1], 'kFillSX': RIGHT.sx, 'kFillSY': RAIL_SY,
-            'kLevel0': sp_level_points()[0], 'kLevel50': sp_level_points()[1], 'kLevel100': sp_level_points()[2],
-            **dict(zip(('kEdgeX0', 'kEdgeY0', 'kEdgeSlope'), sp_wall_line()))}
+            'kLevel0': sp_level_points()[0], 'kLevel50': sp_level_points()[1], 'kLevel100': sp_level_points()[2]}
 
 
 def sp_wall_line():

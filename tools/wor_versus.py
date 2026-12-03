@@ -140,12 +140,6 @@ def _sp_body_ids():
 _BOX = {}
 
 
-def sp_tube_box(textures_dir=None):
-    if 'box' not in _BOX:
-        textures(textures_dir)
-    return _BOX['box']
-
-
 def segments(n=6):
     """[(anchor (bottom centre), rot deg, width, height)] of the star power fill segments on P1's tube, screen px:
     the 1-player tube's six segments (wor_1g.sp_segments, in its band meter desc + game calibration) mapped by the
@@ -192,7 +186,7 @@ def _num_a2_font():
 def mult_text(label):
     """'x' + the multiplier value, white, bottoms aligned (WoR's mult_X + multiplier_number)."""
     from PIL import Image
-    import mock_fail_popup as fonts
+    import font_render as fonts
     x = fonts.text(fonts.TEXT, 'x', VSMULT_X_H, (255, 255, 255))
     n = fonts.text(_num_a2_font(), label, VSMULT_NUM_H, (255, 255, 255))
     x, n = x.crop(x.getbbox()), n.crop(n.getbbox())

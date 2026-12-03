@@ -1,6 +1,6 @@
 """List a GH:WT .pak.xen (big-endian 32-byte entries) and the textures inside its .tex dictionaries.
 usage: python pak_list.py <pak.xen> [--dump outdir]"""
-import os, struct, sys
+import struct, sys
 
 
 def entries(d):
@@ -37,16 +37,3 @@ if __name__ == '__main__':
         tx = textures(blob) if b'DDS ' in blob else []
         print('type %08x full %08x short %08x size %8d %s' % (e['type'], e['full'], e['short'], e['size'],
               ' '.join('%dx%d%s' % (w, h, f.decode('latin1')) for _, w, h, f in tx[:12]) + (' ...(%d)' % len(tx) if len(tx) > 12 else '')))
-
-
-def tex_dict(blob):
-    """Entries of a .tex dictionary (40-byte records starting 0a281300): checksum, w, h, dds offset, size."""
-    import re
-    out = []
-    for m in re.finditer(rb'\x0a\x28\x13\x00', blob):
-        p = m.start()
-        chk, w, h = struct.unpack('>IHH', blob[p + 4:p + 12])
-        off, size = struct.unpack('>II', blob[p + 28:p + 36])
-        if blob[off:off + 4] == b'DDS ':
-            out.append(dict(rec=p, checksum=chk, w=w, h=h, off=off, size=size))
-    return out

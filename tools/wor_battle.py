@@ -683,24 +683,6 @@ def card_offsets():
     return out
 
 
-def plugin_cards():
-    """For the plugin, per slot (P1 big / mid / small, then P2): where guitar_battle sends a card with the stock
-    offsets (screen), our slot centre (screen) and the card size there. Test 2026-10-21: the wrapper's $change$ of
-    battle_hud_2d_elements' card offsets didn't reach the cards (they landed on the stock spots), so the plugin moves
-    each card's morph target from the stock spot to ours."""
-    slots = slots_on_tube()
-    out = []
-    for p in (1, 2):
-        rx, ry = ROCK_POS[p]
-        c1 = STOCK_CARD_OFFS[f'card_1_off_p{p}']
-        big = (rx + c1[0], ry + c1[1])
-        stock = [big] + [(big[0] + STOCK_CARD_OFFS[f'card_{n}_off_p{p}'][0], big[1] + STOCK_CARD_OFFS[f'card_{n}_off_p{p}'][1])
-                         for n in (2, 3)]
-        for (key, c, _, r_in), s in zip(slots, stock):
-            out.append((s, c if p == 1 else _p2(c), 2 * r_in * CARD_FILL))
-    return out
-
-
 def plugin_needle():
     """For the plugin: the needle's local offsets (layout units) from the stand-in (at the health-0 stop) per stop."""
     st = needle_stops()
@@ -780,7 +762,8 @@ def gamertag_desc(vh_desc):
     return d[:d.index('SectionStruct 0x18689997')].rstrip() if 'SectionStruct 0x18689997' in d else d
 
 
-def scripts():
+def scripts(dev=False):
+    """dev: the setup_hud wrapper also starts the test harness's star power (build.py --dev)"""
     def changes(offs, scales):
         return (''.join(f'\t\t:i $change$$structurename$ = $battle_hud_2d_elements$${k}$ = %vec2({v[0]:.1f},{v[1]:.1f})\n'
                         for k, v in offs.items())
@@ -933,6 +916,39 @@ def scripts():
             '\t:i $printf$%s("WoR_HUD: highway pos placeholder ran, plugin swap missing")\n'
             '\t:i return$Pos$ = %vec2(0.0,0.0)$Scale$ = %vec2(1.0,1.0)\n'
             '\t:i endfunction\n]\n\n'
+            # 2.21 (user 2026-12-03, mock_hw3_border_v1 approved): since 2.08 the 3 instrument highways are K3 as wide
+            # (above), but the border (the DE's sidebar sprite, our WoR_HUD_border) sits in a container rotated by
+            # sidebar_angle, which the engine doesn't shear for the parent's x scale: it kept the 1-highway lean and
+            # slid inward under the outer-lane notes toward the top (14 px at the top of the highway, 4 at the
+            # strikeline, all six edges). generate_pos_table sets sidebar_angle = atan2(height, (hbw - top_w) / 2) for
+            # setup_highway; the wrapper runs it, then sets the angle again with the horizontal part x K3 (the lean
+            # the scaled highway has). The pivot (sidebar_x / _y) is a position, so the scale already maps it.
+            'Script WoR_HUD_generate_pos_table [\n'
+            '\t:i $WoR_HUD_generate_pos_table_orig$ isNull\n'
+            f'\t:i if {is_ours}\n'
+            '\t\t:i $get_num_non_vocals_players_onscreen$\n'
+            '\t\t:i if (%GLOBAL%$num_non_vocals_players$ = %i(3))\n'
+            '\t\t\t:i %GLOBAL%$WoR_pi$ = (%GLOBAL%$player$ - %i(1))\n'
+            '\t\t\t:i if $GotParam$$debug$\n'
+            '\t\t\t\t:i %GLOBAL%$WoR_pi$ = (%GLOBAL%$WoR_pi$ + %i(4))\n'
+            '\t\t\t:i endif\n'
+            '\t\t\t:i %GLOBAL%$WoR_pt$ = (~$highway_pos_table$:a{%GLOBAL%$WoR_pi$:a})\n'
+            '\t\t\t:i %GLOBAL%$WoR_tw$ = (%GLOBAL%$WoR_pt$->$highway_top_width$)\n'
+            '\t\t\t:i %GLOBAL%$WoR_bw$ = (%GLOBAL%$WoR_tw$ + (%GLOBAL%$WoR_tw$ * (%GLOBAL%$WoR_pt$->$widthoffsetfactor$)))\n'
+            '\t\t\t:i if (~$[2dbd2d27]$ = %i(1))\n'
+            '\t\t\t\t:i %GLOBAL%$WoR_h$ = (%GLOBAL%$WoR_pt$->$[238727a0]$)\n'
+            '\t\t\t:i else \n'
+            '\t\t\t\t:i %GLOBAL%$WoR_h$ = (%GLOBAL%$WoR_pt$->$highway_height$)\n'
+            '\t\t\t:i endif\n'
+            f'\t\t\t:i $atan2$$x$ = %GLOBAL%$WoR_h$$y$ = (((%GLOBAL%$WoR_bw$ - %GLOBAL%$WoR_tw$) / %f(2.0)) * %f({K3:.4f}))\n'
+            '\t\t\t:i $SetArrayElement$$globalarray$$arrayName$ = $sidebar_angle$$index$ = %GLOBAL%$WoR_pi$'
+            '$newValue$ = %GLOBAL%$atan$\n'
+            '\t\t:i endif\n'
+            '\t:i endif\n'
+            '\t:i endfunction\n]\n\n'
+            'Script WoR_HUD_generate_pos_table_orig [\n'
+            '\t:i $printf$%s("WoR_HUD: pos table placeholder ran, plugin swap missing")\n'
+            '\t:i endfunction\n]\n\n'
             # 2026-10-22 (user item 0): the battle pieces fade in like every other mode's HUD. The other modes fade
             # hud_root (created at alpha 0, faded to 1 over 0.25 s by move_2d_elements_to_default after its intro
             # loop); battle's layout has no desc_interface, so no hud_root, and HUD_2D_Container<p> sits at full alpha.
@@ -940,7 +956,7 @@ def scripts():
             # script and fades both containers at the moment it fades hud_root.
             'Script WoR_HUD_setup_hud [\n'
             '\t:i $WoR_HUD_setup_hud_orig$ isNull\n'
-            '\t:i $WoR_HUD_test_sp_start$ isNull\n'   # test harness only (build.py TEST_AUTOLAUNCH_SCRIPT)
+            + ('\t:i $WoR_HUD_test_sp_start$ isNull\n' if dev else '') +   # test harness (build.py --dev)
             '\t:i $WoR_HUD_vocals_globals$ isNull\n'  # the DE's vocal globals for this theme (tools/wor_vocals.py)
             '\t:i $WoR_HUD_vocal_health_start$ isNull\n'   # the vocalist's health meter in 4-player band (wor_vocals)
             f'\t:i if {is_ours}\n'

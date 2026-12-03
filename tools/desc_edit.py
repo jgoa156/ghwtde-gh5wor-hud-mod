@@ -84,10 +84,3 @@ def set_flag(desc, local_id, key, value):
     if n != 1:
         raise ValueError(f'{local_id}: no {key} field')
     return desc[:a] + blk + desc[b:]
-
-
-def get_elem(desc, local_id):
-    """The props block of an element (for tests and inspection)."""
-    m = re.search(rf'StructQBKey local_id = {re.escape(local_id)}\s*\n', desc)
-    a, b = _block_bounds(desc, m.start())
-    return desc[a:b]

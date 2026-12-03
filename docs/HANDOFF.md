@@ -1,6 +1,38 @@
-# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~20:45 local, branch fix/vocal-fill-inside-note, HUD 2.17a built + installed + committed locally; run 202444 (2.17a): **K verified**; every user-flagged item of 0.0-new seen in game. NEW: `docs\mocks\mock_note_height_v1.png` (WoR's thinner note walls + the sung bar to its outline), waiting on the user, nothing built)
+# GH5 / WoR HUD mod: session handoff (updated 2026-12-02 ~21:20 local, branch fix/vocal-fill-inside-note, **HUD 2.18 built + installed + committed locally, NOT seen in game**: WoR's thinner note walls + the sung bar to its outline (mock_note_height_v1 A + B, user "Build A + B"); 2.17a's K verified in run 202444. **Final v1 tests: the song Deadbolt by Thrice** (`--song deadbolt`, a MODS song: AutoLaunch risk, 0.0-new5))
 
-## 0.0-new4 (2026-12-02 ~20:45): mock of the note walls and the sung bar, NOT approved, nothing built
+## 0.0-new5 (2026-12-02 ~21:20): 2.18 built (A + B), NOT seen in game; the final tests use Deadbolt
+
+- **User ~20:50: "Build A + B"** (on `docs\mocks\mock_note_height_v1.png`, 0.0-new4). Built + installed as 2.18 (0.1).
+  - A: `tools\note_outline_218.py` (new) thins 2.16's drawn walls x0.770 about each wall's centre and re-solves the
+    32 texels (`tools\data\note_outline_218.npz`; `wor_vocals.note_outline_216()` reads it from 2.18 on, the 2.16 npz
+    kept). The drawing model (2.16's fit + a 0.35 capture blur) reproduces 2.16's measured walls (outer 14.76 /
+    hole 4.76 / walls 5.00 vs measured 14.64-14.68 / 4.72 / 5.0) and predicts 2.18: outer -0.92, hole +1.06, walls
+    -0.99 (WoR - ours: -0.92 / +1.08 / ~-1.0). rms vs the thinned target 8 lum (the texels are ~1 a unit). The end
+    walls' span across the note (`_note` ywin) scaled about the wall centre the same: gone at 5.56 -> 5.42 texture
+    units, fade 1.2 -> 0.92 (npz end_y / end_ramp). Band 6's middle column: 2.16 `.. 58, 89, 253, 251, 255, 254,
+    145, 55, 16` -> 2.18 `.. 14, 42, 184, 255, 255, 228, 67, 16, 17`.
+  - B: `FILL_SIDE_TH` 0.4 -> 0.5, `FILL_GLOW_GAIN` 0.35 -> **0.27** (not the mock's "~0.2": with A's steeper walls two
+    1D models predict bar - outline +0.04 / +0.50 at 0.30 and -0.10 / +0.38 at 0.25; 0.27 sits on +0.2 between them;
+    their spread is ~0.45, so the run decides). The fill box (`note_outer`, drawn) 15.06 -> 14.00 units;
+    `kVNoteOut` top / bottom 0.26810 / 0.73190 -> 0.28444 / 0.71556 (the only names.h change).
+  - The swell keeps WoR's absolute widths (SWELL_FW 28 -> 14 by 100 units back, now meeting the ~13.9 bar); the star
+    power ring (RING_W) follows the fill box.
+  - Checked offline: `build\preview\WoR_HUD_vnote_6.png` and `WoR_HUD_vfill_0.png` (built 21:11) = the 2.18 profiles.
+    Offline tests on 2.18: **25 / 25** (~21:20). Theme pak 4,145,152 B (unchanged size).
+  - **Next run** (if the user allows): outline ~13.72, hole ~5.8, walls ~3.9-4.0, settled bar ~13.9 (+0.2), with
+    `tools\mock_note_height_v1.py` (`measure`, `wall_stats`); if bar - outline is off by more than ~0.15, retune
+    FILL_GLOW_GAIN (0.25 / 0.30 bracket it). Also look at slides (not checked) and the star power fill ring.
+- **User ~21:15: "for the final tests I need you to use deadbolt by thrice instead".** The v1 final (release) tests
+  run on **Deadbolt**, not `ontheroadagain`: `D:\Games\Guitar Hero World Tour\DATA\MODS\Guitar Hero 5\Main
+  Setlist\Deadbolt\song.ini` Checksum=deadbolt -> `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --song
+  deadbolt ...` (with the venue on, 1). **Risk:** it is a MODS song, and the harness notes say songs from DATA\MODS
+  loaded no notes through AutoLaunch (num917rb2dlc, a Rock Band 2 conversion, played on empty highways; one data
+  point). The hook starts the song 1 s after the title screen (build.py `WoR_HUD_test_autolaunch`): maybe before the
+  DE registers mod songs, or the mod's chart loads by another route. Untested for Deadbolt: a 30 s check run with
+  `--song deadbolt` would tell (needs the user's OK). Fallbacks if it fails: fix the hook (wait for the mod song list
+  / load the song's pak), the DE's debug AutoPlay from the menu, or the user plays while the harness captures.
+
+## 0.0-new4 (2026-12-02 ~20:45): mock of the note walls and the sung bar, approved "Build A + B" ~20:50 (2.18, 0.0-new5)
 
 User ~20:32: "Yes, mock both" (the note height, and tightening the sung bar). Mock
 `docs\mocks\mock_note_height_v1.png` (`tools\mock_note_height_v1.py <run> <t> <WoR 720p frame> <out>`; made from run
@@ -430,6 +462,10 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   K never ran. **2.17a** (plugin only, ~20:11; seen in run 202444, 0.0-new3: K works): K's correction no longer
   behind `any_star_bar()`; logs the first 4 particle systems created (material, parent, pos, container scale). Log
   line "wor_hud_fixes 2.17a".
+  **2.18** (plugin + data; user "Build A + B" on `docs\mocks\mock_note_height_v1.png`; built + installed ~21:11-21:15,
+  NOT seen in game; 0.0-new5): the note outline's walls x0.77 about their centres (`tools\note_outline_218.py`,
+  `tools\data\note_outline_218.npz`), the end walls' span with them; `FILL_SIDE_TH` 0.5, `FILL_GLOW_GAIN` 0.27; the
+  plugin only for the new `kVNoteOut`. Log line "wor_hud_fixes 2.18".
 - **2.15** (built, installed, committed locally; seen in runs 034326 and 053641):
   - `tools\wor_vocals.py`, mock A:
     - The DE's 3-piece lyric band becomes one plain black band: `bg_middle` takes `WoR_HUD_lyric_band` at alpha 0.92,
@@ -451,7 +487,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
       the dims and scale it sees while star power shows.
   - Mock C (highways on WoR's rails) is NOT built. It needs the per-theme highway route first (0.4).
 - **Ultrawide Fix repo** `E:\Dev\ghwt\ghwtde-ultrawide-fix`: 1.3 is committed locally as `1f11c89` (WIP), not pushed.
-- **Installed = built** (sha1 checked 2026-12-02 ~19:41, with the game not running). 2.17 changed the plugin and
+- **Installed = built** (sha1 checked 2026-12-02 ~21:15, with the game not running). 2.18 changed the plugin, the
+  theme pak and the UI pak (the note, fill, swell and ring textures), nothing else. 2.17 changed the plugin and
   the two paks that hold the sung fill textures (`WoR_HUD_vfill_0` in the theme pak, the rest in the UI pak), nothing
   else. Before 2.17 (~14:00): 2.16a changed only
   `WoR_HUD.qb.xen` (2.16's 093402f1); 2.16b only the 4 gem paks (2.16 / 2.16a: ee00de39 / e257dda6 / 9e13c076 /
@@ -463,12 +500,12 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
 
   | File (under `D:\Games\Guitar Hero World Tour\`) | sha1 | Built / installed |
   |---|---|---|
-  | `wor_hud_fixes.asi` (2.17a, 203,264 B) | b083674e | 20:11 / ~20:12 (= `plugin\build\wor_hud_fixes.asi`; 2.17: f86da127, 2.16: 2603c63c) |
+  | `wor_hud_fixes.asi` (2.18, 203,264 B) | 2341e7f1 | 21:14 / ~21:15 (= `plugin\build\wor_hud_fixes.asi`; 2.17a: b083674e, 2.17: f86da127) |
   | `ghwtde_ultrawide.asi` (1.3) | 72d51aa5 | 00:15 (= `E:\Dev\ghwt\ghwtde-ultrawide-fix\build\ghwtde_ultrawide.asi`) |
-  | `DATA\PAK\hud_ghwor.pak.xen` (2.17, 4,145,152 B: 49 KB under the 4 MiB cap) | 9b1edc97 | 19:39 (2.16: 92566073) |
-  | `DATA\PAK\wor_hud_ui.pak.xen` (2.17) | 137836ff | 19:39 (2.16: 6a7e41b0) |
-  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.17) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 19:39, unchanged |
-  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d = 2.17; + `Mod.ini` 3780e375) | 0806c238 | 13:58; re-installed 19:39, unchanged |
+  | `DATA\PAK\hud_ghwor.pak.xen` (2.18, 4,145,152 B: 49 KB under the 4 MiB cap) | 393595fc | 21:11 (2.17: 9b1edc97) |
+  | `DATA\PAK\wor_hud_ui.pak.xen` (2.18) | 235d86ae | 21:11 (2.17: 137836ff) |
+  | `DATA\PAK\gems_ghwor_hud / gems_gh3_hud / gems_ghwt_hud / gems_flat_hud .pak.xen` (2.16d = 2.18) | 79322fd0 / c322ebd3 / 35576c73 / 0be4de0a | 13:58; re-installed 21:11, unchanged |
+  | `DATA\MODS\WoR_HUD\WoR_HUD.qb.xen` (2.16d = 2.18; + `Mod.ini` 3780e375) | 0806c238 | 13:58; re-installed 21:11, unchanged |
 
   The theme pak's size didn't change from 2.15a (the trail textures left, the swell / ring / phrase-mark ones went to
   the UI pak, and the pak is aligned); checked in the pak's source listing.
@@ -480,8 +517,8 @@ be stale. Units: "canvas units" (u) = the HUD's 1280x720 canvas = 1 px of WoR's 
   - Highway settings: `PreferredGuitaristHighway`, `PreferredBassistHighway` and `PreferredDrummerHighway` are
     `GH5_Highway`; `BlackHighway=0` (see 4.20).
   - The copy under `C:\Users\rockb\Documents\My Games\` is an older one, not the live file.
-- **Tests:** the offline tests on 2.17 pass **25 / 25** (2026-12-02 ~19:44; 2.16d ~14:03, 2.16a-c too; the vspk textures
-  padded, user Q2).
+- **Tests:** the offline tests on 2.18 pass **25 / 25** (2026-12-02 ~21:20; 2.17 ~19:44, 2.16d ~14:03, 2.16a-c too;
+  the vspk textures padded, user Q2).
   - `tests\golden_textures.json` was last updated 2026-10-03.
 
 ### 0.2 Verified in game, and not
@@ -531,9 +568,9 @@ approved as mocked (built in 2.16), 4.20 keep GH5_Highway.
 
 1. (Answered ~13:50: drop the 4.19 texture cut, no live test: 2.16d, 0.0. The 2.16c check run is done: run 131848.)
 2. (Answered ~19:30: "All three, glows B": built as 2.17, 0.0-new. ~20:32 "Yes, mock both": the note height and the
-   bar.) **Mocked, waiting:** `docs\mocks\mock_note_height_v1.png` (0.0-new4): A = WoR's thinner walls (outline
-   14.6 -> 13.7, hole 4.7 -> 5.8), B = the sung bar to its outline +0.2 (FILL_SIDE_TH 0.5 + a weaker glow), A + B
-   both. Build A, B, both, or neither?
+   bar. ~20:50 "Build A + B" on `docs\mocks\mock_note_height_v1.png`: built as 2.18, 0.0-new5.) **Open:** a 30 s
+   run to see 2.18? And whether that run (or a separate one) should be on `--song deadbolt`, to find out early if
+   the final tests' song loads its notes through AutoLaunch (0.0-new5)?
 3. (Answered ~20:24: "Yes, run 30 s": run 202444, K verified, 0.0-new3.)
 4. **The user's screen recording of run 121532** ("a full recording so we can do a more precise comparison"): its
    path, for the comparison against `C:\Users\rockb\OneDrive\Videos\GH\WOR Full Band.mp4`.
@@ -574,9 +611,10 @@ Still open:
 ### 0.4 Next steps, in order, once allowed
 
 1. (Done: 4.19 fixed in 2.16c and seen; 2.16d seen in run 202444 t056, flat venue outside the rails. 2.17 seen in
-   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) Nothing built is unseen now. The note
-   walls / sung bar mock (0.0-new4) waits on the user (0.3 item 2); build what is approved, then one 30 s run if
-   allowed (measure outline / hole / walls / bar with `tools\mock_note_height_v1.py`'s `measure` and `wall_stats`).
+   run 200742: G OK, S 15.4; 2.17a seen in run 202444: K works, 0.0-new3.) **2.18 is not seen** (0.0-new5): one
+   30 s run if allowed (measure outline / hole / walls / bar with `tools\mock_note_height_v1.py`'s `measure` and
+   `wall_stats`; targets 13.72 / 5.8 / ~4.0 / ~13.9). **The final v1 tests run on Deadbolt** (`--song deadbolt`,
+   venue on); check early that AutoLaunch loads its notes (a MODS song, 0.0-new5).
 2. The precise comparison with the user's recording (0.3 item 4), once given.
 3. Mock C: find how to apply WoR's highway shape per theme, then build it. Candidates: the DE's `highway_guitar1/2/3`
    structs in `scripts/guitar/guitar_tweaks.qb`, a `$change$ structurename = highway_guitarN` route, or
@@ -639,6 +677,8 @@ python tests\run_offline.py        # 25 tests, ~5-8 min
   (defaults: the song `ontheroadagain`, a frame every 15 s from +90 s).
   - **30 s check runs:** `python tests\capture_band.py --lineup 3g1v --res 2560x1080 --play 30 --every 5` (6 frames;
     without `--every 5` only 2, run 110407).
+  - **Final v1 tests (user 2026-12-02 ~21:15): the song Deadbolt by Thrice**, `--song deadbolt` (a MODS song; whether
+    AutoLaunch loads its notes is untested, 0.0-new5), with the venue on.
   - Dense star power frames: add `--sp-states --until 300 --every 2`. Vocals only: `--lineup 1v`. Karaoke:
     `--karaoke`. Video: `--video`. First frame later: `--from N`. All flags: `add_argument` lines in
     `tests\capture_band.py`.

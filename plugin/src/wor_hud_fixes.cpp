@@ -4254,7 +4254,7 @@ namespace
 		sprintf_s(prev, "%.*s.prev.log", static_cast<int>(strlen(path) - 4), path);
 		const bool kept_log = CopyFileA(path, prev, FALSE) != 0;
 		fopen_s(&g_log, path, "w");
-		log("wor_hud_fixes 2.17a (GH5 / WoR HUD)");
+		log("wor_hud_fixes 2.18 (GH5 / WoR HUD)");
 		log("previous session log kept: wor_hud_fixes.prev.log %s", kept_log ? "yes" : "no");
 		watch_crashes();
 		if (!sites_match())

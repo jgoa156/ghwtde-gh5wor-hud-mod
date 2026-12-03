@@ -927,14 +927,19 @@ def note_fill_span(i):
 
 
 NOTE_OUTLINE_216 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'note_outline_216.npz')
+# 2.18 (mock_note_height_v1 row A, user "Build A + B"): WoR's walls, ~1 unit thinner about the same centres (outer 14.64
+# -> 13.72, hole 4.72 -> 5.8): tools/note_outline_218.py re-solves 2.16's texels thinned x0.77 about each wall's centre,
+# and the end walls' span across the note (end_y / end_ramp) with them. The 2.16 data stays for reference.
+NOTE_OUTLINE_218 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'note_outline_218.npz')
 NOTE_RGB_216 = (255, 248, 50)                                # 4.8: WoR's outline yellow (2.12's drew 244,228,37)
 _NO216 = {}
 
 
 def note_outline_216():
+    """the note outline's solved texels (2.18's since 2.18; the name kept from 2.16)"""
     import numpy as np
     if not _NO216:
-        with np.load(NOTE_OUTLINE_216) as d:
+        with np.load(NOTE_OUTLINE_218) as d:
             _NO216.update({k: d[k] for k in d.files})
     return _NO216
 
@@ -958,7 +963,8 @@ def _note(i):
     top = c['texels'][:, None] * win[None, :]
     ed, ev = c['end_d'], c['end_v']
     hh = np.interp(xs - xe0, ed, ev, left=0, right=0) + np.interp(xe1 - xs, ed, ev, left=0, right=0)
-    ywin = np.clip((4.66 + 0.9 - np.abs(ys)) / 1.2, 0, 1)
+    # 2.18: the end walls' span scaled with the thinner walls (2.16: 4.66 + 0.9, 1.2)
+    ywin = np.clip((float(c.get('end_y', 4.66 + 0.9)) - np.abs(ys)) / float(c.get('end_ramp', 1.2)), 0, 1)
     lum = np.clip(np.maximum(top, hh[None, :] * ywin[:, None]), 0, 255)
     rgb = np.broadcast_to(np.array(NOTE_RGB_216, float), (H, W, 3))
     return Image.fromarray(np.dstack([rgb, lum]).round().astype(np.uint8), 'RGBA')
@@ -1789,6 +1795,13 @@ FILL_EDGE, FILL_GLOW, FILL_GLOW_GAIN = 0.4, 1.6, 0.55
 # changed here.)
 FILL_GLOW_GAIN = 0.35
 FILL_END_TH, FILL_SIDE_TH = 0.1, 0.4                  # of the walls' peak alpha
+# 2.18 (mock_note_height_v1 row B, user "Build A + B"): the settled bar to its outline + 0.2 (WoR's relation; 2.17
+# measured +0.76: 15.4 over 14.64). WoR's bar flank lies on its outline's; ours sat ~0.5 further out each side with a
+# longer glow tail. The fill box at half the walls' peak (note_outer: 0.16 in each side on 2.16's walls) and a weaker
+# glow. With 2.18's thinner walls (row A) two 1D models (bar_model, scratch; outline weight under the bar 1 / 0.5)
+# predict bar - outline +0.04 / +0.50 at gain 0.30 and -0.10 / +0.38 at 0.25 (their spread ~0.45): 0.27 sits on +0.2
+# between them. To be confirmed by a run's yel-metric measurement.
+FILL_SIDE_TH, FILL_GLOW_GAIN = 0.5, 0.27
 FILL_BANDS = [2 ** (i / 2) for i in range(19)]      # 1 .. 512 units
 FILL_TEXS = [f'WoR_HUD_vfill_{i}' for i in range(len(FILL_BANDS))]
 # the trail (WoR: the stretch just sung swells behind the now line, 23-28 units tall 8 units back, 22-24 at 30, 16-19

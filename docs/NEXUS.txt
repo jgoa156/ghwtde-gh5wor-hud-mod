@@ -78,4 +78,5 @@ Changelog (Nexus changelog field)
 Screenshots (2560x1080, from the final test runs)
 
 E:\Dev\ghwt\nexus-screenshots\full-band_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band in star power)
+E:\Dev\ghwt\nexus-screenshots\full-band-no-sp_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band without star power)
 E:\Dev\ghwt\nexus-screenshots\vocals_bohemian-rhapsody_infernal-hall_2560x1080.png  (Bohemian Rhapsody, Infernal Hall, vocals in star power)

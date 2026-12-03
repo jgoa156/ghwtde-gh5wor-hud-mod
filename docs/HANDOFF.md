@@ -17,8 +17,10 @@
   and texture_sources.json.
 - Shipped readme: BETA dropped, MENU OPTIONS and NOT INCLUDED sections, Ultrawide 1.3; the practice crash is no
   longer a known issue (fixed by practice crash guard 2, see item 12 below).
-- Left for the user: merging this branch to `main`, the GitHub Releases entries, posting the Nexus pages
-  (`docs\NEXUS.txt` in both repos; the Ultrawide page's `NEXUS_LINK_TO_THE_HUD_PAGE` needs the HUD page's link).
+- Done 2026-12-03: user tested pause > Practice in-game (works); GitHub Releases published: HUD `v1.0`
+  (Latest, tag at ff8984c) and Ultrawide Fix `v1.3` (Latest, tag at 92f3810), assets hash-checked against
+  `releases\`. Left for the user: posting the Nexus pages (`docs\NEXUS.txt` in both repos; the Ultrawide page's
+  `NEXUS_LINK_TO_THE_HUD_PAGE` needs the HUD page's link).
 - Merged to `main` (fast-forward) and pushed. The game now has exactly the 1.0 zip's files (dev QB / asi gone,
   verified by hash; the release ghwt_bgfx.addon32 too; the user's ReShade.ini kept; old dev logs and
   wor_hud_gameplay.flag deleted). capture_band.py refuses this install (it needs a dev build): reinstall with
